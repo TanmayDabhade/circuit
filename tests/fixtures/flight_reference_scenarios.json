@@ -1,6 +1,6 @@
 {
  "provenance": "flight_port.py at assessed commit 42b3ad2; flat local frame, so the v^2/R curvature term present in the Rust ECEF loop is absent",
- "capture_from_original": "not executed: standing user instruction forbids cargo; see 16_REGRESSION_TESTING.md section 5",
+ "capture_from_original": "not executed: standing user instruction forbids cargo; see docs/specifications/VALIDATION.md",
  "scenarios": [
   {
    "id": "ST-1",
@@ -108,7 +108,7 @@
     "attitude_deg": 0.001,
     "fuel_kg": 0.0001,
     "event_ticks": 1,
-    "level_2_physics": "compare against the physical source with the band in 16_REGRESSION_TESTING.md, never against the old program"
+    "level_2_physics": "compare against the physical source with the band in docs/specifications/VALIDATION.md, never against the old program"
    },
    "physical_source": "Cessna 172S POH (sea level: 126 kt, 730 ft/min, 960 ft ground roll, 53/48 KCAS stall, 14,000 ft)"
   },
@@ -219,7 +219,7 @@
     "attitude_deg": 0.001,
     "fuel_kg": 0.0001,
     "event_ticks": 1,
-    "level_2_physics": "compare against the physical source with the band in 16_REGRESSION_TESTING.md, never against the old program"
+    "level_2_physics": "compare against the physical source with the band in docs/specifications/VALIDATION.md, never against the old program"
    },
    "physical_source": "USAF fact sheet (27,000 lbf class thrust, 19,700 lb empty, 9 g); full flight-manual data not obtained"
   },
@@ -332,7 +332,7 @@
     "attitude_deg": 0.001,
     "fuel_kg": 0.0001,
     "event_ticks": 1,
-    "level_2_physics": "compare against the physical source with the band in 16_REGRESSION_TESTING.md, never against the old program"
+    "level_2_physics": "compare against the physical source with the band in docs/specifications/VALIDATION.md, never against the old program"
    },
    "physical_source": "US Navy fact file (figures not retrieved); NASA HARV aerodynamic reports are candidate sources"
   },
@@ -452,7 +452,7 @@
     "attitude_deg": 0.001,
     "fuel_kg": 0.0001,
     "event_ticks": 1,
-    "level_2_physics": "compare against the physical source with the band in 16_REGRESSION_TESTING.md, never against the old program"
+    "level_2_physics": "compare against the physical source with the band in docs/specifications/VALIDATION.md, never against the old program"
    },
    "physical_source": "Cessna 172S POH (sea level: 126 kt, 730 ft/min, 960 ft ground roll, 53/48 KCAS stall, 14,000 ft)"
   },
@@ -572,7 +572,7 @@
     "attitude_deg": 0.001,
     "fuel_kg": 0.0001,
     "event_ticks": 1,
-    "level_2_physics": "compare against the physical source with the band in 16_REGRESSION_TESTING.md, never against the old program"
+    "level_2_physics": "compare against the physical source with the band in docs/specifications/VALIDATION.md, never against the old program"
    },
    "physical_source": "US Navy fact file (figures not retrieved); NASA HARV aerodynamic reports are candidate sources"
   },
@@ -685,7 +685,7 @@
     "attitude_deg": 0.001,
     "fuel_kg": 0.0001,
     "event_ticks": 1,
-    "level_2_physics": "compare against the physical source with the band in 16_REGRESSION_TESTING.md, never against the old program"
+    "level_2_physics": "compare against the physical source with the band in docs/specifications/VALIDATION.md, never against the old program"
    },
    "physical_source": "Cessna 172S POH (sea level: 126 kt, 730 ft/min, 960 ft ground roll, 53/48 KCAS stall, 14,000 ft)"
   },
@@ -807,7 +807,7 @@
     "attitude_deg": 0.001,
     "fuel_kg": 0.0001,
     "event_ticks": 1,
-    "level_2_physics": "compare against the physical source with the band in 16_REGRESSION_TESTING.md, never against the old program"
+    "level_2_physics": "compare against the physical source with the band in docs/specifications/VALIDATION.md, never against the old program"
    },
    "physical_source": "USAF fact sheet (27,000 lbf class thrust, 19,700 lb empty, 9 g); full flight-manual data not obtained"
   },
@@ -919,7 +919,7 @@
     "attitude_deg": 0.001,
     "fuel_kg": 0.0001,
     "event_ticks": 1,
-    "level_2_physics": "compare against the physical source with the band in 16_REGRESSION_TESTING.md, never against the old program"
+    "level_2_physics": "compare against the physical source with the band in docs/specifications/VALIDATION.md, never against the old program"
    },
    "physical_source": "Diamond DA40 tech-specs page (154 kt TAS at 16,000 ft MCP, 651 ft/min, 397 m ground roll, 52 KIAS/58 KCAS landing stall, 16,400 ft)"
   },
@@ -1031,7 +1031,7 @@
     "attitude_deg": 0.001,
     "fuel_kg": 0.0001,
     "event_ticks": 1,
-    "level_2_physics": "compare against the physical source with the band in 16_REGRESSION_TESTING.md, never against the old program"
+    "level_2_physics": "compare against the physical source with the band in docs/specifications/VALIDATION.md, never against the old program"
    },
    "physical_source": "US Navy fact file (figures not retrieved); NASA HARV aerodynamic reports are candidate sources"
   },
@@ -1145,7 +1145,7 @@
     "attitude_deg": 0.001,
     "fuel_kg": 0.0001,
     "event_ticks": 1,
-    "level_2_physics": "compare against the physical source with the band in 16_REGRESSION_TESTING.md, never against the old program"
+    "level_2_physics": "compare against the physical source with the band in docs/specifications/VALIDATION.md, never against the old program"
    },
    "physical_source": "USAF fact sheet (27,000 lbf class thrust, 19,700 lb empty, 9 g); full flight-manual data not obtained"
   },
@@ -1259,7 +1259,7 @@
     "attitude_deg": 0.001,
     "fuel_kg": 0.0001,
     "event_ticks": 1,
-    "level_2_physics": "compare against the physical source with the band in 16_REGRESSION_TESTING.md, never against the old program"
+    "level_2_physics": "compare against the physical source with the band in docs/specifications/VALIDATION.md, never against the old program"
    },
    "physical_source": "Cessna 172S POH (sea level: 126 kt, 730 ft/min, 960 ft ground roll, 53/48 KCAS stall, 14,000 ft)"
   },
@@ -1381,7 +1381,7 @@
     "attitude_deg": 0.001,
     "fuel_kg": 0.0001,
     "event_ticks": 1,
-    "level_2_physics": "compare against the physical source with the band in 16_REGRESSION_TESTING.md, never against the old program"
+    "level_2_physics": "compare against the physical source with the band in docs/specifications/VALIDATION.md, never against the old program"
    },
    "physical_source": "Cessna 172S POH (sea level: 126 kt, 730 ft/min, 960 ft ground roll, 53/48 KCAS stall, 14,000 ft)"
   },
@@ -1503,7 +1503,7 @@
     "attitude_deg": 0.001,
     "fuel_kg": 0.0001,
     "event_ticks": 1,
-    "level_2_physics": "compare against the physical source with the band in 16_REGRESSION_TESTING.md, never against the old program"
+    "level_2_physics": "compare against the physical source with the band in docs/specifications/VALIDATION.md, never against the old program"
    },
    "physical_source": "US Navy fact file (figures not retrieved); NASA HARV aerodynamic reports are candidate sources"
   },
@@ -1616,7 +1616,7 @@
     "attitude_deg": 0.001,
     "fuel_kg": 0.0001,
     "event_ticks": 1,
-    "level_2_physics": "compare against the physical source with the band in 16_REGRESSION_TESTING.md, never against the old program"
+    "level_2_physics": "compare against the physical source with the band in docs/specifications/VALIDATION.md, never against the old program"
    },
    "physical_source": "USAF fact sheet (27,000 lbf class thrust, 19,700 lb empty, 9 g); full flight-manual data not obtained"
   },
@@ -1729,7 +1729,7 @@
     "attitude_deg": 0.001,
     "fuel_kg": 0.0001,
     "event_ticks": 1,
-    "level_2_physics": "compare against the physical source with the band in 16_REGRESSION_TESTING.md, never against the old program"
+    "level_2_physics": "compare against the physical source with the band in docs/specifications/VALIDATION.md, never against the old program"
    },
    "physical_source": "USAF fact sheet (27,000 lbf class thrust, 19,700 lb empty, 9 g); full flight-manual data not obtained"
   },
@@ -1843,7 +1843,7 @@
     "attitude_deg": 0.001,
     "fuel_kg": 0.0001,
     "event_ticks": 1,
-    "level_2_physics": "compare against the physical source with the band in 16_REGRESSION_TESTING.md, never against the old program"
+    "level_2_physics": "compare against the physical source with the band in docs/specifications/VALIDATION.md, never against the old program"
    },
    "physical_source": "Diamond DA40 tech-specs page (154 kt TAS at 16,000 ft MCP, 651 ft/min, 397 m ground roll, 52 KIAS/58 KCAS landing stall, 16,400 ft)"
   },
@@ -1958,7 +1958,7 @@
     "attitude_deg": 0.001,
     "fuel_kg": 0.0001,
     "event_ticks": 1,
-    "level_2_physics": "compare against the physical source with the band in 16_REGRESSION_TESTING.md, never against the old program"
+    "level_2_physics": "compare against the physical source with the band in docs/specifications/VALIDATION.md, never against the old program"
    },
    "physical_source": "Cessna 172S POH (sea level: 126 kt, 730 ft/min, 960 ft ground roll, 53/48 KCAS stall, 14,000 ft)"
   },
@@ -2071,7 +2071,7 @@
     "attitude_deg": 0.001,
     "fuel_kg": 0.0001,
     "event_ticks": 1,
-    "level_2_physics": "compare against the physical source with the band in 16_REGRESSION_TESTING.md, never against the old program"
+    "level_2_physics": "compare against the physical source with the band in docs/specifications/VALIDATION.md, never against the old program"
    },
    "physical_source": "US Navy fact file (figures not retrieved); NASA HARV aerodynamic reports are candidate sources"
   },
@@ -2156,7 +2156,7 @@
     "attitude_deg": 0.001,
     "fuel_kg": 0.0001,
     "event_ticks": 1,
-    "level_2_physics": "compare against the physical source with the band in 16_REGRESSION_TESTING.md, never against the old program"
+    "level_2_physics": "compare against the physical source with the band in docs/specifications/VALIDATION.md, never against the old program"
    },
    "physical_source": "Cessna 172S POH (sea level: 126 kt, 730 ft/min, 960 ft ground roll, 53/48 KCAS stall, 14,000 ft)"
   },
@@ -2241,7 +2241,7 @@
     "attitude_deg": 0.001,
     "fuel_kg": 0.0001,
     "event_ticks": 1,
-    "level_2_physics": "compare against the physical source with the band in 16_REGRESSION_TESTING.md, never against the old program"
+    "level_2_physics": "compare against the physical source with the band in docs/specifications/VALIDATION.md, never against the old program"
    },
    "physical_source": "US Navy fact file (figures not retrieved); NASA HARV aerodynamic reports are candidate sources"
   },
@@ -2362,7 +2362,7 @@
     "attitude_deg": 0.001,
     "fuel_kg": 0.0001,
     "event_ticks": 1,
-    "level_2_physics": "compare against the physical source with the band in 16_REGRESSION_TESTING.md, never against the old program"
+    "level_2_physics": "compare against the physical source with the band in docs/specifications/VALIDATION.md, never against the old program"
    },
    "physical_source": "Cessna 172S POH (sea level: 126 kt, 730 ft/min, 960 ft ground roll, 53/48 KCAS stall, 14,000 ft)"
   },
@@ -2483,7 +2483,7 @@
     "attitude_deg": 0.001,
     "fuel_kg": 0.0001,
     "event_ticks": 1,
-    "level_2_physics": "compare against the physical source with the band in 16_REGRESSION_TESTING.md, never against the old program"
+    "level_2_physics": "compare against the physical source with the band in docs/specifications/VALIDATION.md, never against the old program"
    },
    "physical_source": "USAF fact sheet (27,000 lbf class thrust, 19,700 lb empty, 9 g); full flight-manual data not obtained"
   }

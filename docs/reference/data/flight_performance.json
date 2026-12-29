@@ -1,0 +1,404 @@
+{
+ "f16c": {
+  "mass_full_kg": 12000.0,
+  "wing_loading_kg_m2": 430.6,
+  "stall_clean_kt": 144.4,
+  "stall_alpha_clean_deg": 19.1,
+  "stall_max_LEF_kt": 134.1,
+  "stall_alpha_max_LEF_deg": 22.3,
+  "alpha_limiter_deg": 25.0,
+  "stall_landing_kt": 125.8,
+  "rotate_kt": 145.1,
+  "max_L_over_D": 10.7,
+  "best_glide_kt": 263.5,
+  "T_over_W_static_mil": 0.646,
+  "fuel_flow_SL_mil_kg_min": 98.167,
+  "full_fuel_endurance_SL_mil_min": 32.3,
+  "vmax_mil_0m": {
+   "tas_kt": 685.7,
+   "mach": 1.037,
+   "eas_kt": 685.7
+  },
+  "vmax_mil_6096m": {
+   "tas_kt": 663.3,
+   "mach": 1.08,
+   "eas_kt": 484.2
+  },
+  "vmax_mil_10973m": {
+   "tas_kt": 676.9,
+   "mach": 1.18,
+   "eas_kt": 369.6
+  },
+  "vmax_mil_15240m": {
+   "tas_kt": 660.4,
+   "mach": 1.151,
+   "eas_kt": 257.7
+  },
+  "climb_SL_mil": {
+   "fpm": 24088,
+   "at_kt": 563
+  },
+  "service_ceiling_mil_ft": 58071,
+  "T_over_W_static_max": 1.113,
+  "fuel_flow_SL_max_kg_min": 272.333,
+  "full_fuel_endurance_SL_max_min": 11.7,
+  "vmax_max_0m": {
+   "tas_kt": 771.7,
+   "mach": 1.167,
+   "eas_kt": 771.7
+  },
+  "vmax_max_6096m": {
+   "tas_kt": 887.4,
+   "mach": 1.444,
+   "eas_kt": 647.7
+  },
+  "vmax_max_10973m": {
+   "tas_kt": 990.4,
+   "mach": 1.726,
+   "eas_kt": 540.7
+  },
+  "vmax_max_15240m": {
+   "tas_kt": 1073.5,
+   "mach": 1.872,
+   "eas_kt": 418.8
+  },
+  "climb_SL_max": {
+   "fpm": 51277,
+   "at_kt": 585
+  },
+  "service_ceiling_max_ft": 71522,
+  "max_sustained_turn_0m": {
+   "deg_s": 19.3,
+   "at_kt": 323,
+   "g": 5.79
+  },
+  "max_sustained_turn_4572m": {
+   "deg_s": 12.8,
+   "at_kt": 346,
+   "g": 4.19
+  },
+  "takeoff_max_power": {
+   "ground_roll_m": 393,
+   "t_s": 8.63,
+   "liftoff_kt": 175.3,
+   "pitch_deg": 9.2
+  },
+  "takeoff_mil_power": {
+   "ground_roll_m": 614,
+   "t_s": 14.35,
+   "liftoff_kt": 163.9,
+   "pitch_deg": 11.2
+  },
+  "landing_roll_full_brake_m": 546,
+  "landing_roll_t_s": 14.2,
+  "approach_3deg": {
+   "throttle": 0.183,
+   "alpha_deg": 14.2
+  },
+  "hands_off_60s_level": {
+   "v0_kt": 350,
+   "dalt_m": 4.0,
+   "v_kt": 349.8,
+   "pitch_deg": 3.12
+  },
+  "bank45_hands_off_20s": {
+   "dalt_m": 24.4,
+   "bank_deg": 50.6,
+   "g": 1.57
+  },
+  "stall_full_aft_15s_idle": {
+   "alpha_max_deg": 26.4,
+   "vmin_kt": 108.1,
+   "dalt_m": 96,
+   "alpha_end_deg": 24.6,
+   "pitch_end_deg": 10.7
+  },
+  "roll_step": {
+   "t_to_90_s": 0.5,
+   "peak_deg_s": 269.3
+  },
+  "timestep_error_20s_m": {
+   "30": 71.08,
+   "60": 35.06,
+   "120": 17.01,
+   "240": 7.93
+  }
+ },
+ "f18c": {
+  "mass_full_kg": 16000.0,
+  "wing_loading_kg_m2": 430.6,
+  "stall_clean_kt": 136.4,
+  "stall_alpha_clean_deg": 19.3,
+  "stall_max_LEF_kt": 127.6,
+  "stall_alpha_max_LEF_deg": 22.2,
+  "alpha_limiter_deg": 24.0,
+  "stall_landing_kt": 114.4,
+  "rotate_kt": 140.7,
+  "max_L_over_D": 10.5,
+  "best_glide_kt": 249.2,
+  "T_over_W_static_mil": 0.624,
+  "fuel_flow_SL_mil_kg_min": 134.913,
+  "full_fuel_endurance_SL_mil_min": 36.5,
+  "vmax_mil_0m": {
+   "tas_kt": 672.6,
+   "mach": 1.017,
+   "eas_kt": 672.6
+  },
+  "vmax_mil_6096m": {
+   "tas_kt": 651.2,
+   "mach": 1.06,
+   "eas_kt": 475.3
+  },
+  "vmax_mil_10973m": {
+   "tas_kt": 628.3,
+   "mach": 1.095,
+   "eas_kt": 343.1
+  },
+  "vmax_mil_15240m": {
+   "tas_kt": 623.5,
+   "mach": 1.087,
+   "eas_kt": 243.3
+  },
+  "climb_SL_mil": {
+   "fpm": 21376,
+   "at_kt": 525
+  },
+  "service_ceiling_mil_ft": 58071,
+  "T_over_W_static_max": 1.007,
+  "fuel_flow_SL_max_kg_min": 323.513,
+  "full_fuel_endurance_SL_max_min": 15.2,
+  "vmax_max_0m": {
+   "tas_kt": 716.8,
+   "mach": 1.084,
+   "eas_kt": 716.8
+  },
+  "vmax_max_6096m": {
+   "tas_kt": 777.1,
+   "mach": 1.265,
+   "eas_kt": 567.2
+  },
+  "vmax_max_10973m": {
+   "tas_kt": 893.7,
+   "mach": 1.557,
+   "eas_kt": 487.9
+  },
+  "vmax_max_15240m": {
+   "tas_kt": 972.9,
+   "mach": 1.696,
+   "eas_kt": 379.6
+  },
+  "climb_SL_max": {
+   "fpm": 43163,
+   "at_kt": 575
+  },
+  "service_ceiling_max_ft": 67585,
+  "max_sustained_turn_0m": {
+   "deg_s": 19.1,
+   "at_kt": 291,
+   "g": 5.19
+  },
+  "max_sustained_turn_4572m": {
+   "deg_s": 12.7,
+   "at_kt": 314,
+   "g": 3.78
+  },
+  "takeoff_max_power": {
+   "ground_roll_m": 399,
+   "t_s": 9.17,
+   "liftoff_kt": 166.9,
+   "pitch_deg": 8.9
+  },
+  "takeoff_mil_power": {
+   "ground_roll_m": 595,
+   "t_s": 14.4,
+   "liftoff_kt": 157.6,
+   "pitch_deg": 10.5
+  },
+  "landing_roll_full_brake_m": 434,
+  "landing_roll_t_s": 12.6,
+  "approach_3deg": {
+   "throttle": 0.232,
+   "alpha_deg": 13.9
+  },
+  "hands_off_60s_level": {
+   "v0_kt": 350,
+   "dalt_m": 3.6,
+   "v_kt": 349.9,
+   "pitch_deg": 2.81
+  },
+  "bank45_hands_off_20s": {
+   "dalt_m": 23.1,
+   "bank_deg": 50.0,
+   "g": 1.55
+  },
+  "stall_full_aft_15s_idle": {
+   "alpha_max_deg": 25.0,
+   "vmin_kt": 104.4,
+   "dalt_m": 66,
+   "alpha_end_deg": 23.7,
+   "pitch_end_deg": 7.2
+  },
+  "roll_step": {
+   "t_to_90_s": 0.58,
+   "peak_deg_s": 217.7
+  },
+  "timestep_error_20s_m": {
+   "30": 47.61,
+   "60": 23.5,
+   "120": 11.41,
+   "240": 5.33
+  }
+ },
+ "c172s": {
+  "mass_full_kg": 1050.0,
+  "wing_loading_kg_m2": 64.8,
+  "stall_clean_kt": 50.3,
+  "stall_alpha_clean_deg": 14.6,
+  "stall_max_LEF_kt": 50.3,
+  "stall_alpha_max_LEF_deg": 14.6,
+  "alpha_limiter_deg": 0.0,
+  "stall_landing_kt": 44.3,
+  "rotate_kt": 52.8,
+  "max_L_over_D": 12.2,
+  "best_glide_kt": 74.5,
+  "T_over_W_static_max": 0.165,
+  "fuel_flow_SL_max_kg_min": 0.603,
+  "full_fuel_endurance_SL_max_min": 240.5,
+  "vmax_max_0m": {
+   "tas_kt": 122.9,
+   "mach": 0.186,
+   "eas_kt": 122.9
+  },
+  "vmax_max_2438m": {
+   "tas_kt": 117.1,
+   "mach": 0.182,
+   "eas_kt": 103.8
+  },
+  "climb_SL_max": {
+   "fpm": 704,
+   "at_kt": 93
+  },
+  "service_ceiling_max_ft": 15748,
+  "max_sustained_turn_0m": {
+   "deg_s": 20.9,
+   "at_kt": 75,
+   "g": 1.74
+  },
+  "takeoff_max_power": {
+   "ground_roll_m": 367,
+   "t_s": 24.3,
+   "liftoff_kt": 55.4,
+   "pitch_deg": 9.6
+  },
+  "landing_roll_full_brake_m": 131,
+  "landing_roll_t_s": 8.0,
+  "approach_3deg": {
+   "throttle": 0.405,
+   "alpha_deg": 0.7
+  },
+  "hands_off_60s_level": {
+   "v0_kt": 100,
+   "dalt_m": -63.7,
+   "v_kt": 108.7,
+   "pitch_deg": -0.69
+  },
+  "bank45_hands_off_20s": {
+   "dalt_m": -105.7,
+   "bank_deg": 37.7,
+   "g": 1.17
+  },
+  "stall_full_aft_15s_idle": {
+   "alpha_max_deg": 19.4,
+   "vmin_kt": 52.3,
+   "dalt_m": -36,
+   "alpha_end_deg": 19.3,
+   "pitch_end_deg": 18.6
+  },
+  "roll_step": {
+   "t_to_90_s": 1.55,
+   "peak_deg_s": 68.7
+  },
+  "timestep_error_20s_m": {
+   "30": 13.67,
+   "60": 6.71,
+   "120": 3.26,
+   "240": 1.52
+  }
+ },
+ "da40ng": {
+  "mass_full_kg": 1200.0,
+  "wing_loading_kg_m2": 88.6,
+  "stall_clean_kt": 58.8,
+  "stall_alpha_clean_deg": 14.9,
+  "stall_max_LEF_kt": 58.8,
+  "stall_alpha_max_LEF_deg": 14.9,
+  "alpha_limiter_deg": 0.0,
+  "stall_landing_kt": 51.6,
+  "rotate_kt": 60.6,
+  "max_L_over_D": 17.3,
+  "best_glide_kt": 83.9,
+  "T_over_W_static_max": 0.178,
+  "fuel_flow_SL_max_kg_min": 0.479,
+  "full_fuel_endurance_SL_max_min": 185.7,
+  "vmax_max_0m": {
+   "tas_kt": 153.1,
+   "mach": 0.231,
+   "eas_kt": 153.1
+  },
+  "vmax_max_2438m": {
+   "tas_kt": 147.7,
+   "mach": 0.23,
+   "eas_kt": 131.0
+  },
+  "climb_SL_max": {
+   "fpm": 1096,
+   "at_kt": 90
+  },
+  "service_ceiling_max_ft": 21982,
+  "max_sustained_turn_0m": {
+   "deg_s": 26.3,
+   "at_kt": 91,
+   "g": 2.41
+  },
+  "takeoff_max_power": {
+   "ground_roll_m": 419,
+   "t_s": 24.55,
+   "liftoff_kt": 63.9,
+   "pitch_deg": 9.3
+  },
+  "landing_roll_full_brake_m": 159,
+  "landing_roll_t_s": 8.9,
+  "approach_3deg": {
+   "throttle": 0.208,
+   "alpha_deg": 3.1
+  },
+  "hands_off_60s_level": {
+   "v0_kt": 120,
+   "dalt_m": -55.5,
+   "v_kt": 124.7,
+   "pitch_deg": 1.06
+  },
+  "bank45_hands_off_20s": {
+   "dalt_m": -174.0,
+   "bank_deg": 35.3,
+   "g": 1.4
+  },
+  "stall_full_aft_15s_idle": {
+   "alpha_max_deg": 20.6,
+   "vmin_kt": 63.9,
+   "dalt_m": -33,
+   "alpha_end_deg": 20.5,
+   "pitch_end_deg": 17.4
+  },
+  "roll_step": {
+   "t_to_90_s": 1.52,
+   "peak_deg_s": 72.3
+  },
+  "timestep_error_20s_m": {
+   "30": 7.59,
+   "60": 3.74,
+   "120": 1.82,
+   "240": 0.85
+  }
+ }
+}

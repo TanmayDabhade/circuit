@@ -1,6 +1,6 @@
 # Roadmap
 
-Each version is done when every criterion is demonstrated on macOS and Windows, by a test where one is possible.
+Tasks for each version are in `docs/engineering/BACKLOG.md`. Each version is done when every criterion is demonstrated on macOS and Windows, by a test where one is possible.
 
 ## v0.0.1 Foundation
 

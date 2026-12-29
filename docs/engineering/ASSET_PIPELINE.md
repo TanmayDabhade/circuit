@@ -1,8 +1,12 @@
 # Asset pipeline
 
 Runtime files live in `assets/`, are copied by the build and verified by checksum at startup. Origins and licences are
-listed in `assets/CREDITS.md`, which ships with the game. Editable sources stay outside this repository for now
-(`flightsim/F16C/F16C_Refined.blend`).
+listed in `assets/CREDITS.md`, which ships with the game. Everything needed to build, run and
+test is in this repository. The editable Blender file and the unused detail levels are not; fetch them, checked by SHA-256, with
+
+```sh
+cmake -P tools/fetch_aircraft_sources.cmake      # into .deps/aircraft-sources
+```
 
 ## Adding a file
 
@@ -34,14 +38,14 @@ each control, right-handed about that line. `tests/test_aircraft_and_world.cpp` 
 
 | | |
 | --- | --- |
-| Source | `flightsim/F16C/F16C_Refined_LOD0.glb`, with the tail lettering corrected |
+| Source | [`F16C/F16C_Refined_LOD0.glb`](https://github.com/TanmayDabhade/flightsim/tree/42b3ad228dd80cccdd7b221553d5266519fce96e/F16C) of the Rust simulator, with the tail lettering corrected |
 | SHA-256, original | `7504b333216ae6b6db922ad2718a97842cfd46b8c1e4c419a5d251515f931c69` |
 | SHA-256, shipped | `38eb5f8e2b36269c16367d62731611096636bd28e3b9431552a47971de34c5bb` |
 | Size | 15.06 m long, 4.88 m high, 9.96 m clean span |
 | Contents | 93,636 triangles, 32 meshes, 20 materials, 1 skin, 13 embedded PNGs, 4 animation clips |
 | Axes | nose -X, +Y up, left wing +Z, wheels touch y = 0 |
 
-Not used yet: LOD1 (42,145 triangles), LOD2 (15,933), the collision proxies and the animation clips.
+Joints, gear poses and materials: `docs/reference/F16C_MODEL.md`. Not used yet: LOD1 (42,145 triangles), LOD2 (15,933), the collision proxies and the animation clips.
 
 ### Tail lettering
 
@@ -50,7 +54,8 @@ The original puts one picture on both sides of the fin and rudder, which mirrors
 turned round. Geometry, stripe and panel lines are unchanged, and the original is only read.
 
 ```sh
-python3 tools/fix_f16c_tail_lettering.py <flightsim>/F16C/F16C_Refined_LOD0.glb assets/aircraft/f16c/f16c_lod0.glb
+cmake -P tools/fetch_aircraft_sources.cmake
+python3 tools/fix_f16c_tail_lettering.py .deps/aircraft-sources/F16C_Refined_LOD0.glb assets/aircraft/f16c/f16c_lod0.glb
 ```
 
 Another version of Python's zlib may pack the picture differently and so change the checksum, but not the picture. Treat LOD1

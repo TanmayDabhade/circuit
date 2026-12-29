@@ -21,8 +21,15 @@ Version 0.0.1 is not tagged or released. It waits for validation on Windows.
 - Checksum-verified data files, settings, log file, and a relocatable macOS package.
 - Reference for porting flight dynamics: the old equations, aircraft data and 22 scenarios.
 - Unit, rendering, window and damaged-installation tests; sanitizer presets; CI configuration (not yet run).
+- Linux: simulation, logic and tests build without graphics libraries; `tools/setup_cloud.sh` prepares a fresh machine.
+- `docs/reference/`: performance, world generation, networking, gameplay and defects of the Rust simulator, with runnable reference
+  calculations in `tools/reference/`.
+- Backlog to v0.1.0, module ownership, cloud development guide and a stricter pull request template.
+- `tools/check_package.sh` checks a finished package; `tools/fetch_aircraft_sources.cmake` fetches the original model files.
 
 ### Fixed
+
+- Catch2 files already in `.deps/` are verified again each time instead of being trusted.
 
 - The lettering on the right side of the F-16C's tail is no longer mirrored as it was in the original model.
 

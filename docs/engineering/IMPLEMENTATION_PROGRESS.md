@@ -27,6 +27,13 @@ Status: Pending, In progress, Completed, Blocked, Requires manual verification.
 | 8 Packaging | Windows package | Requires manual verification | Rules written; never run |
 | 9 Validation | Tests, sanitizers, lint, format, damaged installs | Completed | See the last section |
 | 10 Documentation | README, roadmap, tracker, decisions | Completed | docs/ |
+| 11 Cloud development | Linux headless build, tests, format, lint | Completed | Ubuntu 24.04 container, GCC 13.3, from a clean clone with tools/setup_cloud.sh |
+| 11 Cloud development | Knowledge from the old simulator in the repository | Completed | docs/reference, docs/specifications/VALIDATION.md; derived data reproduced by tools/reference |
+| 11 Cloud development | No dependence on local folders | Completed | Searched; the F-16C file was reproduced from the public download |
+| 11 Cloud development | Cloud guide, ownership, backlog, pull request template | Completed | docs/engineering, .github |
+| 11 Cloud development | Package check script | Completed | tools/check_package.sh, run on macOS |
+| 11 Cloud development | CI: Linux jobs, package check, reference data check | Pending | Existing workflow covers macOS and Windows and has never run |
+| 11 Cloud development | Publication | Requires manual verification | Repository is public; licence and model markings need the owner's decision |
 
 ## Verification on 2026-12-29
 
@@ -42,3 +49,6 @@ Machine: Intel Mac described in `BUILD_GUIDE.md`, against the final code. "Drawi
 | Package | Checksum and ad-hoc signature valid; only system libraries; no personal paths in it |
 | Relocated package | Drew the same picture as the build tree, bit for bit, with an empty environment and with the desktop folder and network blocked |
 | Relocated package with one altered texture | Refused to start, exit code 1 |
+| Linux container, Ubuntu 24.04, GCC 13.3 | `tools/setup_cloud.sh` in 2 min 5 s; `headless-debug` and `headless-sanitize` 38 of 38 each; format and lint clean |
+| `tools/check_package.sh` | Passed on the macOS package |
+| Derived reference data | Scenarios and performance figures regenerated without a difference |

@@ -37,6 +37,22 @@ tools\dev.cmd package
 
 The first run needs a graphics driver with Vulkan support.
 
+Unpack or clone into a short path such as `C:\src\circuit`: the longest file below `.deps` adds about 170 characters, and some
+tools stop at 260.
+
+## Linux: simulation and tests only
+
+There is no Linux application, but simulation, aircraft data, world, core and game logic build and pass their tests, without SDL,
+Filament, a GPU or a display. This is what cloud agents use.
+
+```sh
+tools/setup_cloud.sh               # installs a compiler, CMake and Ninja with apt if missing, fetches everything, builds
+tools/dev test                     # headless-debug
+tools/dev test headless-sanitize
+```
+
+Needs a compiler and standard library with `<format>`. Tested with GCC 13.3 on Ubuntu 24.04; Clang on Linux was not tried.
+
 ## Presets
 
 `cmake --preset <name>`, `cmake --build --preset <name>`, `ctest --preset <name>`; output goes to `build/<name>`.
@@ -81,6 +97,7 @@ Ninja 1.13.2, clang-format and clang-tidy 23.1.8.
 
 | Symptom | Cause and remedy |
 | --- | --- |
+| "The graphical application supports macOS and Windows only" | On Linux use a `headless-` preset |
 | "Filament is not built for this Intel Mac yet" | Run `tools/dev setup` |
 | Checksum mismatch while fetching | A damaged or altered download. Delete the file in `.deps/downloads` and retry |
 | "is not a material for this version and platform" | Materials from another Filament version. Rebuild; do not copy shaders between builds |

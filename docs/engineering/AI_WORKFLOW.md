@@ -5,32 +5,18 @@ follow `AGENTS.md`; Claude Code reads it through `CLAUDE.md`.
 
 ## Dividing work
 
-| Area | Lead | Paths |
-| --- | --- | --- |
-| Engine, rendering, platform, assets, packaging, build | Claude Code | `engine/ game/ world/ shaders/ assets/ cmake/ tools/ .github/` |
-| Flight dynamics, engines, ground handling, atmosphere, numerical tests | Codex | `simulation/*.cpp` and new files there, `tests/test_simulation*.cpp`, `tests/fixtures/` |
-| Contracts between the two | agreed first, one writer | existing `simulation/*.h`, `aircraft/aircraft_definition.*`, `docs/specifications/` |
-| Aircraft data | whoever owns the keys | `aircraft.cfg`: physics keys Codex, `model.*` and `surface.*` Claude Code |
+`MODULE_OWNERSHIP.md` says who leads which paths, and `BACKLOG.md` lists tasks ready to assign. Work that crosses the line is split: for
+example, Codex supplies the atmosphere function, Claude Code calls it from `game/`. A task's list of allowed paths is what counts.
 
-Work that crosses the line is split: for example, Codex supplies the atmosphere function, Claude Code calls it from `game/`.
+## Where work happens
 
-The lead is a default. A task's list of allowed paths is what counts.
-
-## Worktrees
-
-```sh
-git worktree add ../circuit-<task> -b feat/<task>
-cd ../circuit-<task>
-cmake --preset headless-debug -DCIRCUIT_DEPS_DIR=/path/to/Circuit/.deps
-```
-
-- One agent per worktree, one branch per task. Never edit another agent's worktree.
-- The shared dependency folder is safe: fetching is locked, and nothing in it is modified afterwards.
-- Remove your own worktree when the branch is merged: `git worktree remove ../circuit-<task>`.
+GitHub is the only meeting point. Each agent has its own clone, in the cloud or on a computer, and one branch for each task. What is not
+pushed does not exist for the others: no agent can see another's files, conversation or build. `CLOUD_DEVELOPMENT.md` describes the
+cloud environments. On one computer, use a worktree for each branch.
 
 ## A task from start to finish
 
-1. The owner or lead fills in `TASK_TEMPLATE.md`: base commit, allowed paths, acceptance criteria, stop condition.
+1. The owner picks a task from `BACKLOG.md` and fills in `TASK_TEMPLATE.md`: base commit, allowed paths, acceptance criteria, stop condition.
 2. The agent restates the criteria as tests and makes them fail.
 3. It implements, runs the checks in `CONTRIBUTING.md`, and opens a pull request.
 4. The other agent or the owner reviews with `REVIEW_TEMPLATE.md`, reproducing at least one claim independently.

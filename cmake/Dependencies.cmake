@@ -38,6 +38,7 @@ if(CIRCUIT_BUILD_TESTS)
     set(catch_dir "${CIRCUIT_DEPS_DIR}/catch2-3.16.1")
     set(catch_release https://github.com/catchorg/Catch2/releases/download/v3.16.1)
     set(catch_extras https://raw.githubusercontent.com/catchorg/Catch2/v3.16.1/extras)
+    file(LOCK "${CIRCUIT_DEPS_DIR}/fetch.lock" TIMEOUT 3600)
     foreach(file_and_hash
             ${catch_release}/catch_amalgamated.hpp=f354576b9fe94f110dc4cc2210e6288c8d4915132f9ff97a57e61798eb9ad541
             ${catch_release}/catch_amalgamated.cpp=51cbc6feeb16cdc8f37d757161526983409b4a82f96463f886e65528a2eff39b
@@ -47,10 +48,10 @@ if(CIRCUIT_BUILD_TESTS)
         list(GET parts 0 url)
         list(GET parts 1 hash)
         cmake_path(GET url FILENAME file_name)
-        if(NOT EXISTS "${catch_dir}/${file_name}")
-            file(DOWNLOAD "${url}" "${catch_dir}/${file_name}" EXPECTED_HASH SHA256=${hash})
-        endif()
+        # Checks a file that is already there, and downloads only if its hash differs.
+        file(DOWNLOAD "${url}" "${catch_dir}/${file_name}" EXPECTED_HASH SHA256=${hash})
     endforeach()
+    file(LOCK "${CIRCUIT_DEPS_DIR}/fetch.lock" RELEASE)
     list(APPEND CMAKE_MODULE_PATH "${catch_dir}")
     add_library(catch2 STATIC "${catch_dir}/catch_amalgamated.cpp")
     target_include_directories(catch2 SYSTEM PUBLIC "${catch_dir}")

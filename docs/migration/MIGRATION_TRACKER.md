@@ -1,6 +1,6 @@
 # Migration from the Rust simulator
 
-Source: `flightsim/game/src` at commit `42b3ad2` (read-only). Status values: **Done**, **Partial**, **Planned**, **Not planned**.
+Source: [`game/src`](https://github.com/TanmayDabhade/flightsim/tree/42b3ad228dd80cccdd7b221553d5266519fce96e/game/src) of the Rust simulator at commit `42b3ad2` (history; never changed). Status values: **Done**, **Partial**, **Planned**, **Not planned**.
 "Done" means implemented here and covered by a test or looked at; it never means that code was translated line by line.
 
 ## Simulation
@@ -11,7 +11,8 @@ Source: `flightsim/game/src` at commit `42b3ad2` (read-only). Status values: **D
 | Local frames | `geo.rs` `ecef_to_local` | Done | `LocalFrame` |
 | Offsets, distance, bearing | `geo.rs` `add_en`, `distance_m`, `bearing_deg` | Planned v0.0.6 | Needs a version without the pole failure (N04) |
 | Fixed 60 Hz step, interpolation | `sim.rs`, `main.rs` | Done | `FixedStepScheduler`, `interpolated` |
-| Control limits | `input.rs`, `sim.rs` | Done | `sanitized`; fixes N01 and N02 |
+| Control limits | `input.rs`, `sim.rs` | Done | `sanitized`; fixes N02 |
+| Input independent of frame rate | `input.rs` | Partial | Ramps run in the step; sampling is still per frame (N01) |
 | Surface and gear travel | `flight.rs` `step_systems` | Done | Flaps, hook and spool-up are not included |
 | Atmosphere | `flight.rs` | Planned v0.0.3 | Codex |
 | Lift, drag, stall, flaps | `flight.rs` | Planned v0.0.3 | Codex |
@@ -59,7 +60,7 @@ Source: `flightsim/game/src` at commit `42b3ad2` (read-only). Status values: **D
 | Flight bag, flight plan | `efb.rs`, `plan.rs` | Planned after v0.1.0 | |
 | Challenges and best times | `game.rs` | Planned after v0.1.0 | |
 | Multiplayer | `net/` | Planned after v0.1.0 | Contracts already use ticks and copies |
-| Theatre map | `theater/` | Not planned | Reconsider after v0.1.0 |
+| Generated world and its 22 airfields | `theater/`, `bases.rs` | Decision with v0.0.5 | Algorithm kept in `docs/reference/WORLD_GENERATION.md` |
 
 ## Deliberate differences
 

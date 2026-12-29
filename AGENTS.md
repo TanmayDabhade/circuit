@@ -47,7 +47,7 @@ One writer at a time for each shared file. Changing one needs the owner's agreem
 - build: `CMakeLists.txt`, `CMakePresets.json`, `cmake/`, `.github/`
 - this file
 
-A task lists the paths it may change. Need another one? Stop and ask. Never overwrite, reformat or revert someone
+Who leads which paths: `docs/engineering/MODULE_OWNERSHIP.md`. A task lists the paths it may change. Need another one? Stop and ask. Never overwrite, reformat or revert someone
 else's uncommitted work.
 
 ## Code
@@ -96,11 +96,12 @@ Cargo. Filament's version is locked to the compiled material format: upgrade it 
 ## Commands
 
 ```sh
-tools/dev setup                     # once; Intel Macs build Filament here
-tools/dev build | run | test        # preset macos-debug unless you name another
+tools/setup_cloud.sh                # once on Linux and in cloud sessions
+tools/dev setup                     # once on a Mac; Intel Macs build Filament here
+tools/dev build | run | test        # default preset macos-debug; headless-debug on Linux
 tools/dev test headless-debug       # seconds, no graphics libraries needed
 tools/dev format | lint
-tools/dev package                   # dist/*.zip
+tools/dev package                   # dist/*.zip, then tools/check_package.sh
 ```
 
 Windows: `tools\dev.cmd`, same commands apart from setup, format and lint. More in `docs/engineering/BUILD_GUIDE.md`.
@@ -113,17 +114,30 @@ choices that are expensive to reverse. Write for someone who was not there.
 
 ## Git
 
-- One task, one branch, one worktree: `git worktree add ../circuit-<task> -b <type>/<task>`.
+- One task, one branch from current `origin/main`: `git switch -c <type>/<task> origin/main`. Never reuse a merged branch.
+- Every pull request targets `main`, not another branch.
 - Conventional Commits: `feat(simulation): ...`, `fix(rendering): ...`. Small commits that each build.
-- Never commit to `main`, force-push, or merge your own pull request. The project owner merges.
+- Never push to `main`, force-push, or merge your own pull request. The project owner merges.
+- Never create a tag, release or published package without the owner's explicit authorization.
 - Do not mention AI tools or assistants in commit messages or pull requests.
-- Never commit credentials, build output, `.deps/`, `dist/` or personal paths.
+- Never commit credentials, tokens, keys, development secrets, build output, `.deps/`, `dist/` or personal paths.
+
+## Cloud sessions
+
+Details: `docs/engineering/CLOUD_DEVELOPMENT.md`.
+
+- Assume nothing outside this repository: no local folders, no earlier conversation, no other agent's files.
+- Prepare with `tools/setup_cloud.sh`. Linux builds and tests everything except the application; it cannot draw.
+- Run every test that can run there. In the pull request list what could not: macOS, Windows, drawing, windows, sound.
+- Do not change another agent's modules without agreeing on the shared interface first, in a pull request of its own.
+- Keep a pull request to one change that can be reviewed alone. Push work in progress before the session ends.
 
 ## Reference material
 
-The old Rust simulator (`flightsim`) and the assessments (`circuit-assessments`) are read-only. Read them, port
-behaviour deliberately, cite the function, and list known defects instead of copying them. Use
-`git --no-optional-locks` there: even `git status` writes otherwise.
+What is known from the old Rust simulator is in `docs/reference/` and `docs/migration/`; start with `docs/reference/README.md`. Numbers there are
+labelled transcribed, derived, published or measured: keep the label when you use one, and never call a derived value verified.
+The source is history at https://github.com/TanmayDabhade/flightsim (commit `42b3ad2`). Port behaviour deliberately, cite
+the function, and record known defects instead of copying them. Never change that repository.
 
 ## Review
 

@@ -10,12 +10,15 @@ airfield already work and should need no changes.
 3. `docs/migration/FLIGHT_MODEL_REFERENCE.md`: every equation, constant and aircraft parameter of the old model
 4. `tests/fixtures/flight_reference_scenarios.json`: 22 scenarios with inputs and expected values
 
-These are enough to work without the old repositories. If you have them, the originals are `flightsim/game/src/flight.rs`,
-`sim.rs` and `aircraft.rs`, and the analysis is in `circuit-assessments` (`claude/reports/03_FLIGHT_DYNAMICS.md`,
-`16_REGRESSION_TESTING.md`, `codex/reports/06_FLIGHT_PHYSICS_AUDIT.md`). Both are read-only.
+5. `docs/specifications/VALIDATION.md`: tolerances, and what the reference numbers do and do not prove
+6. `docs/reference/KNOWN_DEFECTS.md` and `docs/reference/FLIGHT_PERFORMANCE.md`; `tools/reference/flight_port.py` is a runnable copy of the
+   old equations
+
+These are enough; no other repository is needed. The original source is public for the rare unclear point:
+[`game/src/flight.rs`, `sim.rs`, `aircraft.rs`](https://github.com/TanmayDabhade/flightsim/tree/42b3ad228dd80cccdd7b221553d5266519fce96e/game/src).
 
 ```sh
-git worktree add ../circuit-flight-model -b feat/flight-model
+git switch -c feat/<task>           # one branch for each step below
 tools/dev test headless-debug       # no graphics libraries, no setup needed
 tools/dev test headless-sanitize
 ```
@@ -27,7 +30,7 @@ tools/dev test headless-sanitize
 | Yours | `simulation/*.cpp` and new files there, `tests/test_simulation*.cpp`, `tests/fixtures/`, `assets/aircraft/*/aircraft.cfg` (physics keys) |
 | Yours, additions only | source lists in `simulation/CMakeLists.txt` and `tests/CMakeLists.txt` |
 | Agree first | existing headers in `simulation/`, `aircraft/aircraft_definition.*`, `docs/specifications/` |
-| Not in this task | `engine/`, `game/`, `world/`, `shaders/`, `cmake/`, `CMakePresets.json`, `.github/`, the reference repositories |
+| Not in this task | `engine/`, `game/`, `world/`, `shaders/`, `cmake/`, `CMakePresets.json`, `.github/` |
 
 `AircraftConfiguration` has to grow (wing, drag, engine, flaps, gear). Do that first, as a pull request of its own that raises
 `kContractVersion` to 2 and extends the parser and the specification. Decide in the same pull request:
@@ -87,11 +90,11 @@ To compare with the old values, run the scenarios with gravity 9.81; make it a t
 
 ## Known defects: do not port silently
 
-From the assessments. For each, either fix it and record the difference, or keep it with a comment and a test that names it.
+Details, inputs and tests: `docs/reference/KNOWN_DEFECTS.md`. For each, either fix it and record the difference, or keep it with a comment and a test that names it.
 
 | Id | Defect |
 | --- | --- |
-| N01 | Input was sampled per rendered frame, so handling depended on frame rate. The contract here prevents it |
+| N01 | Input was sampled and ramped per rendered frame, so handling depended on frame rate. Here the simulation does the ramps, but `game/application.cpp` still samples once per frame. Queuing input by step is a separate task in `game/` |
 | N02 | Sensitivity above 1 commanded more than full deflection. `sanitized()` prevents it |
 | N03 | Speed jumps by cos(pitch) when the aircraft leaves or meets the ground |
 | N04 | `add_en` divides by cos(latitude) and fails at the poles |

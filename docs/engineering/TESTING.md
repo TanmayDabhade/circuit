@@ -19,6 +19,9 @@ ctest --preset macos-release -LE "graphics|window"  # leave out what needs a GPU
 | Real windows: resize, fullscreen, focus, close | `test_window.cpp` | desktop session (label `window`) |
 | Missing and corrupted data files | `CheckDamagedInstall.cmake` | built application |
 
+`tests/fixtures/flight_reference_scenarios.json` holds the 22 flight scenarios, **derived** values that no test uses yet. Tolerances and their
+meaning: `docs/specifications/VALIDATION.md`. `tools/check_package.sh` checks a finished package.
+
 ## Writing tests
 
 - Test names are sentences about behaviour. The name alone should tell a reader what broke.
@@ -42,4 +45,4 @@ finished moving after 60 frames. Attach pictures to pull requests that change th
 
 `.github/workflows/ci.yml` builds and tests the headless presets on macOS and Windows, checks formatting, and builds and
 packages the application. Drawing and window tests are left out because hosted runners have no dependable GPU. The
-workflow has not run yet: the repository has no remote.
+workflow has not run yet.

@@ -4,7 +4,9 @@ set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
 command="${1:-help}"
-preset="${2:-macos-debug}"
+# Linux builds the simulation, logic and tests; the application is for macOS and Windows.
+if [[ "$(uname -s)" == "Darwin" ]]; then default_preset=macos-debug; else default_preset=headless-debug; fi
+preset="${2:-$default_preset}"
 venv=".tools/venv"
 
 sources() {
@@ -34,6 +36,7 @@ setup)
 configure) cmake --preset "$preset" ;;
 build) build ;;
 run)
+    [[ "$(uname -s)" == "Darwin" ]] || { echo "The application runs on macOS and Windows only." >&2; exit 2; }
     build
     shift $(( $# > 1 ? 2 : 1 ))
     exec "build/$preset/game/Circuit.app/Contents/MacOS/Circuit" "$@"
@@ -60,8 +63,10 @@ lint)
     build
     extra=()
     if [[ "$(uname -s)" == "Darwin" ]]; then extra=("--extra-arg=-isysroot$(xcrun --show-sdk-path)"); fi
-    # Tests are left out: Catch2's macros trip checks that are not about our code.
+    # Tests are left out: Catch2's macros trip checks that are not about our code. So are files this preset does not
+    # compile, such as the renderer in a headless one.
     sources | grep '\.cpp$' | grep -v '^tests/' |
+        while read -r file; do grep -qF "/$file\"" "build/$preset/compile_commands.json" && echo "$file"; done |
         xargs -P 4 -n 4 "$venv/bin/clang-tidy" -p "build/$preset" --quiet --warnings-as-errors='*' "${extra[@]}"
     ;;
 *)
@@ -74,7 +79,9 @@ tools/dev test      [preset]
 tools/dev package   [preset]       writes dist/ (default preset: macos-release)
 tools/dev format | check-format | lint [preset]
 
-Presets: cmake --list-presets. The default is macos-debug.
+Presets: cmake --list-presets. The default is macos-debug, and headless-debug on Linux.
+A fresh Linux machine or cloud session: tools/setup_cloud.sh
+Check a package from dist/: tools/check_package.sh
 HELP
     [[ "$command" == "help" ]] || exit 2
     ;;

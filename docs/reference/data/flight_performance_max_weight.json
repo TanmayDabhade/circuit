@@ -1,0 +1,18 @@
+{
+ "c172s": {
+  "mass": 1157.0,
+  "stall_clean": 52.8,
+  "stall_land": 46.5,
+  "climb": 591.4,
+  "ceiling_ft": 13451.4,
+  "roll_m": 455.9
+ },
+ "da40ng": {
+  "mass": 1310.0,
+  "stall_clean": 61.5,
+  "stall_land": 53.9,
+  "climb": 963.9,
+  "ceiling_ft": 19685.0,
+  "roll_m": 505.7
+ }
+}

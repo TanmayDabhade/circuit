@@ -11,6 +11,7 @@ follow the keyboard, and you can look at it from any side. It cannot fly: there 
 | macOS 13.3+, Intel | Builds, tested, packaged and run |
 | macOS 13.3+, Apple Silicon | Prepared, never built |
 | Windows 10+ x64 | Prepared, never built |
+| Linux | Simulation and tests only; no application |
 
 ## Build and run
 
@@ -55,6 +56,8 @@ precision, Catch2 for tests. The simulation runs at a fixed 60 Hz and does not k
 - [Architecture](docs/architecture/OVERVIEW.md) and [decision records](docs/decisions)
 - [Simulation contracts](docs/specifications/SIMULATION_CONTRACTS.md): frames, signs, units
 - [Roadmap](ROADMAP.md) and [migration from the Rust simulator](docs/migration/MIGRATION_TRACKER.md)
+- [Reference from the Rust simulator](docs/reference/README.md): equations, performance, world, networking, defects
+- [Backlog](docs/engineering/BACKLOG.md) and [cloud development](docs/engineering/CLOUD_DEVELOPMENT.md)
 - [Contributing](CONTRIBUTING.md), starting with the [engineering agreement](AGENTS.md)
 
 ## Known limitations

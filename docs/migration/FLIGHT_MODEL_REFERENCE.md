@@ -1,8 +1,8 @@
 # Flight model of the Rust simulator
 
 Everything needed to reproduce the old behaviour without the old repository. Transcribed from `flight.rs`, `aircraft.rs` and
-`sim.rs` at commit `42b3ad2`. This records what the old program did, **including its defects**; it is not a design for
-the new one. Defect numbers refer to `docs/engineering/CODEX_HANDOFF.md`.
+`sim.rs` of the [Rust simulator](https://github.com/TanmayDabhade/flightsim/tree/42b3ad228dd80cccdd7b221553d5266519fce96e/game/src) at commit `42b3ad2`. This records what the old program did, **including its defects**; it is not a design for
+the new one. Defect numbers refer to `docs/reference/KNOWN_DEFECTS.md`.
 
 Units are SI and radians unless a name says otherwise. dt = 1/60 s, G = 9.81, rho0 = 1.225, KT = 1.94384 knots per m/s.
 Frame: +X east, +Y up, -Z north, re-anchored under the aircraft each step. Rates w here use **pilot signs**: x nose up,

@@ -166,6 +166,46 @@
           "evidence": "docs/"
         }
       ]
+    },
+    {
+      "phase": "11 Cloud development",
+      "tasks": [
+        {
+          "task": "Linux headless build, tests, format, lint",
+          "status": "Completed",
+          "evidence": "Ubuntu 24.04 container, GCC 13.3, from a clean clone with tools/setup_cloud.sh"
+        },
+        {
+          "task": "Knowledge from the old simulator in the repository",
+          "status": "Completed",
+          "evidence": "docs/reference, docs/specifications/VALIDATION.md; derived data reproduced by tools/reference"
+        },
+        {
+          "task": "No dependence on local folders",
+          "status": "Completed",
+          "evidence": "Searched; the F-16C file was reproduced from the public download"
+        },
+        {
+          "task": "Cloud guide, ownership, backlog, pull request template",
+          "status": "Completed",
+          "evidence": "docs/engineering, .github"
+        },
+        {
+          "task": "Package check script",
+          "status": "Completed",
+          "evidence": "tools/check_package.sh, run on macOS"
+        },
+        {
+          "task": "CI: Linux jobs, package check, reference data check",
+          "status": "Pending",
+          "evidence": "Existing workflow covers macOS and Windows and has never run"
+        },
+        {
+          "task": "Publication",
+          "status": "Requires manual verification",
+          "evidence": "Repository is public; licence and model markings need the owner's decision"
+        }
+      ]
     }
   ]
 }

@@ -1,0 +1,49 @@
+# Reference: what is known from the previous simulator
+
+Circuit replaces a Rust simulator. This folder, together with `docs/migration/FLIGHT_MODEL_REFERENCE.md`, holds what was learned
+from it, so that nobody needs its source code or the two assessments written about it. None of it is a design for Circuit;
+specifications are in `docs/specifications/`.
+
+| Document | Contents |
+| --- | --- |
+| `../migration/FLIGHT_MODEL_REFERENCE.md` | Every flight equation, constant and aircraft parameter |
+| `FLIGHT_PERFORMANCE.md` | Performance that follows from them, compared with published figures |
+| `WORLD_GENERATION.md` | The generated world: maps, noise, heights, airfields, tiles |
+| `NETWORKING.md` | Protocol version 1, relay, smoothing, and what version 2 should change |
+| `GAMEPLAY.md` | Starts, warnings, tower, flight plan, scoring |
+| `F16C_MODEL.md` | Joints, hinges, gear poses and materials of the aircraft model |
+| `KNOWN_DEFECTS.md` | Twenty defects, with input, remedy and regression test |
+| `ENGINEERING_DECISIONS.md` | What the assessments recommended, what was decided, and the lessons |
+
+## How sure is a number?
+
+Every table says which kind it holds. Never promote a number to a stronger kind without new evidence.
+
+| Label | Meaning | Good for |
+| --- | --- | --- |
+| **Transcribed** | Copied from the Rust source and readable there | Exact port of the old behaviour |
+| **Derived** | Computed by a Python re-implementation in `tools/reference/`. **Never compared with output of the Rust program** | Regression targets, until better exists |
+| **Published** | From a manufacturer or a public body, source named | Judging realism |
+| **Measured** | Produced by running a program, with the command recorded | Everything |
+
+**No measured output of the Rust simulator exists.** Neither assessment was allowed to run it, and its 129 unit tests were
+never seen to pass.
+
+## Reproducing the derived data
+
+Python 3.9 or later, standard library only:
+
+```sh
+python3 tools/reference/flight_scenarios.py   scenarios.json      # tests/fixtures/flight_reference_scenarios.json
+python3 tools/reference/flight_performance.py performance.json    # docs/reference/data/flight_performance.json
+python3 tools/reference/world_port.py check                       # properties the Rust tests assert
+python3 tools/reference/world_port.py heights heights.csv         # docs/reference/data/world_heights.csv
+```
+
+On 2026-12-29 these reproduced the files in the repository. Another C library may change the last printed digit.
+
+## Historical source
+
+https://github.com/TanmayDabhade/flightsim at commit
+[`42b3ad2`](https://github.com/TanmayDabhade/flightsim/tree/42b3ad228dd80cccdd7b221553d5266519fce96e). It is history: read it when a
+document here is unclear, cite file and function, never change it. Game code is in `game/src/`, the F-16C model in `F16C/`.

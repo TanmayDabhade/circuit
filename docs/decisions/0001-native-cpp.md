@@ -2,7 +2,8 @@
 
 **Status:** accepted by the project owner, December 2026
 
-**Context.** The previous simulator was written in Rust with Bevy. Two assessments of it exist in `circuit-assessments`.
+**Context.** The previous simulator was written in Rust with Bevy. Two assessments of it
+advised staying with Rust; `docs/reference/ENGINEERING_DECISIONS.md` records them and why the aim changed.
 The owner wants a native desktop simulator with a renderer capable of realistic daylight scenes, developed mostly through
 text by several agents in parallel.
 
