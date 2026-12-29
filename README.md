@@ -1,0 +1,72 @@
+# Circuit
+
+A native flight simulator for macOS and Windows, written in C++20. The goal of the first full release is one complete
+circuit: start, taxi, take off, fly the pattern and land.
+
+**Version 0.0.1 is a foundation, not a game yet.** An F-16C stands on a runway under a computed sky, its control surfaces
+follow the keyboard, and you can look at it from any side. It cannot fly: there are no aerodynamics or engines.
+
+| Platform | Status |
+| --- | --- |
+| macOS 13.3+, Intel | Builds, tested, packaged and run |
+| macOS 13.3+, Apple Silicon | Prepared, never built |
+| Windows 10+ x64 | Prepared, never built |
+
+## Build and run
+
+You need Xcode's command line tools, CMake 3.25+ and Ninja. Everything else is downloaded into `.deps/` and verified.
+
+```sh
+tools/dev setup      # once; on an Intel Mac this compiles Filament and can take 30 minutes
+tools/dev run
+tools/dev test
+tools/dev package    # dist/Circuit-0.0.1-macos-<arch>.zip
+```
+
+On Windows use `tools\dev.cmd` in the Visual Studio x64 command prompt. Details and troubleshooting are in the
+[build guide](docs/engineering/BUILD_GUIDE.md). Simulation code can be built and tested without any graphics library:
+`tools/dev test headless-debug`.
+
+Packages need no installed runtime, developer tools or network. The macOS package is signed ad hoc and not notarized, so
+Gatekeeper blocks a downloaded copy on other Macs.
+
+## Controls
+
+| Input | Action |
+| --- | --- |
+| Up, Down | Stick forward, back |
+| Left, Right | Roll |
+| Z, X | Rudder left, right |
+| Drag, wheel | Orbit, zoom |
+| W A S D, Q E | Move the point you look at; Shift moves faster |
+| 1 to 7 | Quarter, left, right, front, rear, top, runway view |
+| R | Reset the camera |
+| F, F3, F12 | Fullscreen, frame rate in the title bar, screenshot |
+| Esc | Quit |
+
+`Circuit --help` lists command-line options, including off-screen screenshots. Settings, log and screenshots are kept in
+`~/Library/Application Support/Circuit Simulator` on macOS.
+
+## How it is built
+
+CMake, SDL3 for windows and input, Google Filament for rendering (Metal on macOS, Vulkan on Windows), glm in double
+precision, Catch2 for tests. The simulation runs at a fixed 60 Hz and does not know that graphics exist.
+
+- [Architecture](docs/architecture/OVERVIEW.md) and [decision records](docs/decisions)
+- [Simulation contracts](docs/specifications/SIMULATION_CONTRACTS.md): frames, signs, units
+- [Roadmap](ROADMAP.md) and [migration from the Rust simulator](docs/migration/MIGRATION_TRACKER.md)
+- [Contributing](CONTRIBUTING.md), starting with the [engineering agreement](AGENTS.md)
+
+## Known limitations
+
+- No flight model, engines, wheels, sound, menu, gamepad support or terrain.
+- Landing gear and canopy do not move, and only the most detailed aircraft model is used.
+- The lettering on the right side of the tail is mirrored. The defect is in the model file.
+- Time of day and weather are fixed.
+- CI is configured but has never run.
+
+## Licence
+
+No licence has been chosen for Circuit or its F-16C model, so neither may be redistributed yet. Third-party licences ship in
+the package; asset origins are in [assets/CREDITS.md](assets/CREDITS.md).
+# circuit
