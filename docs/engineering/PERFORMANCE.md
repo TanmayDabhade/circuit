@@ -1,0 +1,40 @@
+# Performance
+
+## Budget
+
+Target: 60 fps at 1920x1200 on the development Mac with the balanced preset, 16.7 ms per frame. A simulation step should
+stay under 10 µs once the flight model exists.
+
+## Measured in v0.0.1
+
+Intel i9-9880H, Radeon Pro 5500M, macOS 26.6.2, release build, 1280x800-point window on a Retina display. These are averages
+over a short run **including startup**, so they understate the steady rate. They are a baseline, not a benchmark.
+
+| Preset | Frame rate without the cap |
+| --- | --- |
+| low | 101 fps |
+| balanced | 87 fps |
+| high | 79 fps |
+
+With the cap: 57.6 fps on the 60 Hz display including warm-up, about 54% of one CPU core, 187 MB resident memory. Startup took
+1 to 2.7 s.
+
+Not measured: Windows, Apple Silicon, the integrated GPU, long sessions, per-pass GPU time.
+
+## Frame pacing
+
+Windowed Metal presentation did not wait for the display here (90 to 110 fps on 60 Hz). The cause was not found. The main
+loop therefore sleeps so that frames are never closer than 0.95 of a refresh interval. Nothing is drawn while hidden.
+
+## Measuring
+
+- F3 shows the frame rate in the title bar.
+- Profile the `macos-relwithdebinfo` preset with Instruments (Time Profiler, Metal System Trace).
+- Report machine, GPU, window size, preset, duration and whether startup is included. Compare before and after on the same
+  machine, plugged in.
+
+## Rules
+
+- Measure first. An optimization comes with numbers.
+- No allocation in a simulation step.
+- Upload GPU data at load time, not per frame.

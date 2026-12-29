@@ -1,0 +1,64 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # Simulation and logic: no graphics dependencies, finishes in a couple of minutes.
+  headless:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: macos-15, preset: headless-debug }
+          - { os: macos-15, preset: headless-sanitize }
+          - { os: windows-2022, preset: headless-debug }
+          - { os: windows-2022, preset: headless-release }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/prepare
+      - run: cmake --preset ${{ matrix.preset }}
+      - run: cmake --build --preset ${{ matrix.preset }}
+      - run: ctest --preset ${{ matrix.preset }}
+
+  format:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - run: tools/dev check-format
+
+  # The application and its package. Hosted runners have no dependable GPU or desktop, so drawing tests stay local.
+  application:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: macos-15, preset: macos-release }
+          - { os: windows-2022, preset: windows-release }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/prepare
+      - run: cmake --preset ${{ matrix.preset }}
+      - run: cmake --build --preset ${{ matrix.preset }}
+      - run: ctest --preset ${{ matrix.preset }} -LE "graphics|window"
+      - run: cpack --preset ${{ matrix.preset }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.preset }}
+          path: |
+            dist/*.zip
+            dist/*.sha256
+          if-no-files-found: error
+          retention-days: 7

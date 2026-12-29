@@ -1,0 +1,45 @@
+#pragma once
+
+#include <glm/gtc/quaternion.hpp>
+#include <glm/vec3.hpp>
+
+namespace circuit::simulation {
+
+/// The authoritative state of one aircraft at the end of a step.
+///
+/// Body axes: +X right wing, +Y up through the canopy, -Z out of the nose. The origin is the point the asset
+/// and the configuration call the aircraft origin, not the centre of gravity.
+struct AircraftState {
+    glm::dvec3 position_ecef_m{0.0};
+    /// Relative to the rotating Earth. Zero means parked.
+    glm::dvec3 velocity_ecef_m_s{0.0};
+    /// Unit quaternion taking body vectors to ECEF. glm stores and constructs it as (w, x, y, z).
+    glm::dquat ecef_from_body{1.0, 0.0, 0.0, 0.0};
+    /// Right-handed about the body axes, relative to the Earth: +x pitches the nose up, +y yaws the nose
+    /// LEFT, +z rolls the LEFT wing down. See PilotRates for cockpit signs.
+    glm::dvec3 angular_velocity_body_rad_s{0.0};
+
+    double fuel_kg = 0.0;
+
+    // Actuators: where things are, as opposed to where the pilot commanded them.
+    double elevator = 0.0;       ///< [-1, 1], same sign as AircraftControls::pitch.
+    double aileron = 0.0;        ///< [-1, 1], same sign as AircraftControls::roll.
+    double rudder = 0.0;         ///< [-1, 1], same sign as AircraftControls::yaw.
+    double throttle = 0.0;       ///< [0, 1]
+    double gear_extension = 1.0; ///< 0 is up and locked, 1 is down and locked.
+
+    bool on_ground = false;
+};
+
+/// Body rates with the signs a pilot expects: nose up, nose right, right wing down positive.
+struct PilotRates {
+    double pitch_rad_s = 0.0;
+    double yaw_rad_s = 0.0;
+    double roll_rad_s = 0.0;
+};
+
+inline PilotRates pilot_rates(const glm::dvec3& angular_velocity_body_rad_s) {
+    return {angular_velocity_body_rad_s.x, -angular_velocity_body_rad_s.y, -angular_velocity_body_rad_s.z};
+}
+
+} // namespace circuit::simulation

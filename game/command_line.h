@@ -1,0 +1,36 @@
+#pragma once
+
+#include "engine/core/result.h"
+#include "engine/rendering/graphics_quality.h"
+#include "simulation/aircraft_controls.h"
+
+#include <filesystem>
+#include <glm/vec2.hpp>
+#include <optional>
+#include <span>
+#include <string>
+#include <string_view>
+
+namespace circuit::game {
+
+struct CommandLine {
+    bool show_help = false;
+    bool show_version = false;
+    bool check_resources = false;                    ///< Verify the data files and exit.
+    bool headless = false;                           ///< Render without a window, on a fixed clock.
+    std::optional<int> frames;                       ///< Exit after this many frames.
+    std::optional<std::filesystem::path> screenshot; ///< Save the last frame as PNG.
+    std::optional<glm::uvec2> size;
+    std::optional<rendering::GraphicsQuality> quality;
+    std::string view = "quarter";
+    std::optional<simulation::AircraftControls> held_controls; ///< Replaces keyboard flight controls.
+};
+
+core::Result<CommandLine> parse_command_line(std::span<const std::string_view> arguments);
+
+std::string_view command_line_help();
+
+/// "low", "balanced" or "high".
+std::optional<rendering::GraphicsQuality> quality_from_name(std::string_view name);
+
+} // namespace circuit::game

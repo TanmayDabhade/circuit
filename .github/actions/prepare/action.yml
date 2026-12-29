@@ -1,0 +1,27 @@
+name: Prepare
+description: Ninja, the MSVC environment on Windows, and the dependency cache
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/cache@v4
+      with:
+        path: .deps
+        key: deps-${{ runner.os }}-${{ runner.arch }}-${{ github.job }}-${{ hashFiles('cmake/Dependencies.cmake', 'cmake/Filament.cmake') }}
+
+    - if: runner.os == 'macOS'
+      shell: bash
+      run: command -v ninja || brew install ninja
+
+    # Runs vcvars64.bat and passes the variables it changes on to the following steps.
+    - if: runner.os == 'Windows'
+      shell: pwsh
+      run: |
+        $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+        $path = & $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+        if (-not $path) { throw "Visual Studio C++ tools not found" }
+        cmd /c "`"$path\VC\Auxiliary\Build\vcvars64.bat`" > nul && set" | ForEach-Object {
+          $name, $value = $_ -split '=', 2
+          if ([Environment]::GetEnvironmentVariable($name) -ne $value) { "$name=$value" >> $env:GITHUB_ENV }
+        }
+        if (-not (Get-Command ninja -ErrorAction SilentlyContinue)) { choco install ninja --no-progress -y }

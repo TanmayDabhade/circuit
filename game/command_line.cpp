@@ -1,0 +1,129 @@
+#include "game/command_line.h"
+
+#include "engine/core/file.h"
+#include "game/orbit_camera.h"
+
+#include <charconv>
+#include <cstdlib>
+#include <format>
+#include <locale>
+#include <sstream>
+
+namespace circuit::game {
+namespace {
+
+std::optional<int> parse_positive(std::string_view text) {
+    int value = 0;
+    const auto [end, error] = std::from_chars(text.data(), text.data() + text.size(), value);
+    if (error != std::errc() || end != text.data() + text.size() || value <= 0) {
+        return std::nullopt;
+    }
+    return value;
+}
+
+std::optional<glm::uvec2> parse_size(std::string_view text) {
+    constexpr int kLargest = 16384;
+    const auto cross = text.find('x');
+    if (cross == std::string_view::npos) {
+        return std::nullopt;
+    }
+    const auto width = parse_positive(text.substr(0, cross));
+    const auto height = parse_positive(text.substr(cross + 1));
+    if (!width || !height || *width > kLargest || *height > kLargest) {
+        return std::nullopt;
+    }
+    return glm::uvec2(*width, *height);
+}
+
+std::optional<simulation::AircraftControls> parse_controls(std::string_view text) {
+    std::istringstream stream{std::string(text)};
+    stream.imbue(std::locale::classic());
+    simulation::AircraftControls controls;
+    char comma1 = 0;
+    char comma2 = 0;
+    stream >> controls.pitch >> comma1 >> controls.roll >> comma2 >> controls.yaw;
+    if (stream.fail() || !stream.eof() || comma1 != ',' || comma2 != ',') {
+        return std::nullopt;
+    }
+    return controls;
+}
+
+} // namespace
+
+std::optional<rendering::GraphicsQuality> quality_from_name(std::string_view name) {
+    if (name == "low") {
+        return rendering::GraphicsQuality::kLow;
+    }
+    if (name == "balanced") {
+        return rendering::GraphicsQuality::kBalanced;
+    }
+    if (name == "high") {
+        return rendering::GraphicsQuality::kHigh;
+    }
+    return std::nullopt;
+}
+
+core::Result<CommandLine> parse_command_line(std::span<const std::string_view> arguments) {
+    CommandLine line;
+    for (std::size_t i = 0; i < arguments.size(); ++i) {
+        const std::string_view option = arguments[i];
+        if (option == "--help" || option == "-h") {
+            line.show_help = true;
+        } else if (option == "--version") {
+            line.show_version = true;
+        } else if (option == "--check-resources") {
+            line.check_resources = true;
+        } else if (option == "--headless") {
+            line.headless = true;
+        } else if (option == "--frames" || option == "--size" || option == "--quality" ||
+                   option == "--view" || option == "--screenshot" || option == "--controls") {
+            if (i + 1 == arguments.size()) {
+                return core::Error{std::format("{} needs a value", option)};
+            }
+            const std::string_view value = arguments[++i];
+            bool valid = true;
+            if (option == "--frames") {
+                valid = (line.frames = parse_positive(value)).has_value();
+            } else if (option == "--size") {
+                valid = (line.size = parse_size(value)).has_value();
+            } else if (option == "--quality") {
+                valid = (line.quality = quality_from_name(value)).has_value();
+            } else if (option == "--view") {
+                valid = OrbitCamera::has_view(value);
+                line.view = value;
+            } else if (option == "--controls") {
+                valid = (line.held_controls = parse_controls(value)).has_value();
+            } else {
+                line.screenshot = core::path_from_utf8(value);
+            }
+            if (!valid) {
+                return core::Error{std::format("'{}' is not a valid value for {}", value, option)};
+            }
+        } else if (option.starts_with("-psn_")) {
+            // Older macOS versions pass a process serial number to applications opened from Finder.
+        } else {
+            return core::Error{std::format("Unknown option '{}'", option)};
+        }
+    }
+    if (line.headless && !line.frames) {
+        line.frames = 10; // Without a window there is no other way to stop.
+    }
+    return line;
+}
+
+std::string_view command_line_help() {
+    return R"(Usage: Circuit [options]
+
+  --quality low|balanced|high   Graphics preset (default: settings file)
+  --size WIDTHxHEIGHT           Window size in points, or image size with --headless
+  --view NAME                   quarter, left, right, front, rear, top or runway
+  --screenshot FILE.png         Save the final frame; use with --frames or --headless
+  --frames N                    Exit after N frames
+  --headless                    Render without opening a window
+  --controls PITCH,ROLL,YAW     Hold these control positions, each -1 to 1
+  --check-resources             Verify the installed data files and exit
+  --version, --help
+)";
+}
+
+} // namespace circuit::game

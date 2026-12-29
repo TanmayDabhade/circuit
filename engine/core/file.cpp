@@ -1,0 +1,33 @@
+#include "engine/core/file.h"
+
+#include <format>
+#include <fstream>
+#include <system_error>
+
+namespace circuit::core {
+
+Result<std::vector<std::uint8_t>> read_file(const std::filesystem::path& path) {
+    std::error_code error;
+    const auto size = std::filesystem::file_size(path, error);
+    if (error) {
+        return Error{std::format("Cannot read {}: {}", to_utf8(path), error.message())};
+    }
+    std::vector<std::uint8_t> bytes(static_cast<std::size_t>(size));
+    std::ifstream stream(path, std::ios::binary);
+    stream.read(reinterpret_cast<char*>(bytes.data()), static_cast<std::streamsize>(bytes.size()));
+    if (!stream) {
+        return Error{std::format("Cannot read {}: the file could not be read completely", to_utf8(path))};
+    }
+    return bytes;
+}
+
+std::string to_utf8(const std::filesystem::path& path) {
+    const std::u8string text = path.u8string();
+    return {text.begin(), text.end()};
+}
+
+std::filesystem::path path_from_utf8(std::string_view text) {
+    return {std::u8string(text.begin(), text.end())};
+}
+
+} // namespace circuit::core

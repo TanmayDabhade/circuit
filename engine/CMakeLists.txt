@@ -1,0 +1,20 @@
+# circuit_core: no window, no GPU. Usable from tests, servers and tools.
+add_library(circuit_core STATIC
+    core/file.cpp
+    core/fixed_step_scheduler.cpp
+    core/key_value_file.cpp
+    core/log.cpp
+    core/resource_store.cpp
+    core/sha256.cpp
+    input/input_state.cpp)
+target_link_libraries(circuit_core PUBLIC circuit_options glm::glm)
+
+if(CIRCUIT_BUILD_APP)
+    # SDL and Filament stay private: headers under engine/ do not expose them.
+    add_library(circuit_engine STATIC
+        platform/platform.cpp
+        platform/window.cpp
+        rendering/renderer.cpp
+        rendering/sky.cpp)
+    target_link_libraries(circuit_engine PUBLIC circuit_core PRIVATE SDL3::SDL3-static Filament::gltfio)
+endif()

@@ -1,0 +1,198 @@
+#include "engine/platform/window.h"
+
+#include "engine/core/log.h"
+
+#include <SDL3/SDL.h>
+#include <SDL3/SDL_metal.h>
+#include <format>
+#include <optional>
+#include <utility>
+
+namespace circuit::platform {
+namespace {
+
+struct WindowDeleter {
+    void operator()(SDL_Window* window) const { SDL_DestroyWindow(window); }
+};
+struct MetalViewDeleter {
+    void operator()(void* view) const { SDL_Metal_DestroyView(view); }
+};
+
+std::optional<input::Key> key_from_scancode(SDL_Scancode code) {
+    using input::Key;
+    switch (code) {
+    case SDL_SCANCODE_W:
+        return Key::kW;
+    case SDL_SCANCODE_A:
+        return Key::kA;
+    case SDL_SCANCODE_S:
+        return Key::kS;
+    case SDL_SCANCODE_D:
+        return Key::kD;
+    case SDL_SCANCODE_Q:
+        return Key::kQ;
+    case SDL_SCANCODE_E:
+        return Key::kE;
+    case SDL_SCANCODE_R:
+        return Key::kR;
+    case SDL_SCANCODE_Z:
+        return Key::kZ;
+    case SDL_SCANCODE_X:
+        return Key::kX;
+    case SDL_SCANCODE_UP:
+        return Key::kUp;
+    case SDL_SCANCODE_DOWN:
+        return Key::kDown;
+    case SDL_SCANCODE_LEFT:
+        return Key::kLeft;
+    case SDL_SCANCODE_RIGHT:
+        return Key::kRight;
+    case SDL_SCANCODE_1:
+        return Key::k1;
+    case SDL_SCANCODE_2:
+        return Key::k2;
+    case SDL_SCANCODE_3:
+        return Key::k3;
+    case SDL_SCANCODE_4:
+        return Key::k4;
+    case SDL_SCANCODE_5:
+        return Key::k5;
+    case SDL_SCANCODE_6:
+        return Key::k6;
+    case SDL_SCANCODE_7:
+        return Key::k7;
+    case SDL_SCANCODE_F:
+        return Key::kF;
+    case SDL_SCANCODE_F3:
+        return Key::kF3;
+    case SDL_SCANCODE_F12:
+        return Key::kF12;
+    case SDL_SCANCODE_LSHIFT:
+    case SDL_SCANCODE_RSHIFT:
+        return Key::kShift;
+    case SDL_SCANCODE_ESCAPE:
+        return Key::kEscape;
+    default:
+        return std::nullopt;
+    }
+}
+
+} // namespace
+
+struct Window::Impl {
+    std::unique_ptr<SDL_Window, WindowDeleter> window;
+    std::unique_ptr<void, MetalViewDeleter> metal_view; ///< macOS only. Destroyed before the window.
+};
+
+Window::Window(std::unique_ptr<Impl> impl) : impl_(std::move(impl)) {}
+Window::Window(Window&&) noexcept = default;
+Window::~Window() = default;
+
+core::Result<Window> Window::create(const std::string& title, glm::uvec2 size_points, bool fullscreen) {
+    SDL_WindowFlags flags = SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY;
+    if (fullscreen) {
+        flags |= SDL_WINDOW_FULLSCREEN;
+    }
+#if defined(__APPLE__)
+    flags |= SDL_WINDOW_METAL;
+#endif
+    auto impl = std::make_unique<Impl>();
+    impl->window.reset(SDL_CreateWindow(title.c_str(), static_cast<int>(size_points.x),
+                                        static_cast<int>(size_points.y), flags));
+    if (!impl->window) {
+        return core::Error{std::format("Could not open a window: {}", SDL_GetError())};
+    }
+    SDL_SetWindowMinimumSize(impl->window.get(), 320, 240);
+#if defined(__APPLE__)
+    impl->metal_view.reset(SDL_Metal_CreateView(impl->window.get()));
+    if (!impl->metal_view) {
+        return core::Error{std::format("This Mac cannot draw with Metal: {}", SDL_GetError())};
+    }
+#endif
+    return Window(std::move(impl));
+}
+
+WindowEvents Window::poll(input::InputState& input) {
+    input.begin_frame();
+    WindowEvents events;
+    SDL_Event event;
+    while (SDL_PollEvent(&event)) {
+        switch (event.type) {
+        case SDL_EVENT_QUIT:
+        case SDL_EVENT_WINDOW_CLOSE_REQUESTED:
+            events.close_requested = true;
+            break;
+        case SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED:
+            events.pixel_size_changed = true;
+            break;
+        case SDL_EVENT_WINDOW_FOCUS_LOST:
+            input.release_all();
+            SDL_CaptureMouse(false);
+            break;
+        case SDL_EVENT_KEY_DOWN:
+        case SDL_EVENT_KEY_UP:
+            // Cmd/Ctrl/Alt combinations belong to the system. Releases always count, or a key could stick.
+            if (const auto key = key_from_scancode(event.key.scancode);
+                key &&
+                (!event.key.down || (event.key.mod & (SDL_KMOD_GUI | SDL_KMOD_CTRL | SDL_KMOD_ALT)) == 0)) {
+                input.set_key(*key, event.key.down);
+            }
+            break;
+        case SDL_EVENT_MOUSE_BUTTON_DOWN:
+        case SDL_EVENT_MOUSE_BUTTON_UP:
+            if (event.button.button == SDL_BUTTON_LEFT) {
+                input.set_orbit_button(event.button.down);
+                SDL_CaptureMouse(event.button.down); // Keep receiving the drag outside the window.
+            }
+            break;
+        case SDL_EVENT_MOUSE_MOTION:
+            input.add_mouse_motion({event.motion.xrel, event.motion.yrel});
+            break;
+        case SDL_EVENT_MOUSE_WHEEL:
+            input.add_wheel(event.wheel.y);
+            break;
+        default:
+            break;
+        }
+    }
+    return events;
+}
+
+void* Window::native_surface() const {
+#if defined(__APPLE__)
+    return SDL_Metal_GetLayer(impl_->metal_view.get());
+#else
+    return SDL_GetPointerProperty(SDL_GetWindowProperties(impl_->window.get()),
+                                  SDL_PROP_WINDOW_WIN32_HWND_POINTER, nullptr);
+#endif
+}
+
+glm::uvec2 Window::pixel_size() const {
+    int width = 0;
+    int height = 0;
+    SDL_GetWindowSizeInPixels(impl_->window.get(), &width, &height);
+    return {static_cast<unsigned>(width), static_cast<unsigned>(height)};
+}
+
+float Window::refresh_rate_hz() const {
+    const SDL_DisplayMode* mode = SDL_GetCurrentDisplayMode(SDL_GetDisplayForWindow(impl_->window.get()));
+    return mode != nullptr && mode->refresh_rate > 0.0F ? mode->refresh_rate : 60.0F;
+}
+
+bool Window::hidden() const {
+    constexpr SDL_WindowFlags kHidden = SDL_WINDOW_MINIMIZED | SDL_WINDOW_HIDDEN | SDL_WINDOW_OCCLUDED;
+    return (SDL_GetWindowFlags(impl_->window.get()) & kHidden) != 0;
+}
+
+void Window::toggle_fullscreen() {
+    const bool fullscreen = (SDL_GetWindowFlags(impl_->window.get()) & SDL_WINDOW_FULLSCREEN) != 0;
+    if (!SDL_SetWindowFullscreen(impl_->window.get(), !fullscreen)) {
+        core::log_warning("Could not change fullscreen: {}", SDL_GetError());
+    }
+}
+
+void Window::set_title(const std::string& title) {
+    SDL_SetWindowTitle(impl_->window.get(), title.c_str());
+}
+
+} // namespace circuit::platform

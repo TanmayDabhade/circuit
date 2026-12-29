@@ -1,0 +1,66 @@
+# Asset pipeline
+
+Runtime files live in `assets/`, are copied by the build and verified by checksum at startup. Origins and licences are
+listed in `assets/CREDITS.md`, which ships with the game. Editable sources stay outside this repository for now
+(`flightsim/F16C/F16C_Refined.blend`).
+
+## Adding a file
+
+1. Confirm where it comes from and that its licence allows redistribution. Add the row to `assets/CREDITS.md` first.
+2. Put it under `assets/<kind>/`. Extensions copied today: `.cfg .glb .jpg .md .txt`; a new one must be added in both
+   `game/Application.cmake` and `cmake/StageResources.cmake`.
+3. Build. The file appears in `manifest.txt` automatically.
+
+## Models
+
+- Binary glTF (`.glb`), self-contained, metres, +Y up. References to other files are refused.
+- Moving parts are named nodes or joints. A name in `aircraft.cfg` that the model lacks is an error at load.
+- Loaded with Filament's gltfio and its prebuilt "ubershader" materials: metallic-roughness PBR, normal maps, clear coat,
+  transmission.
+- Textures inside the model are PNG or JPEG. Texture compression (KTX2/Basis) is worth adding when memory becomes a
+  problem; it is not one yet.
+
+## Aircraft
+
+`assets/aircraft/<id>/aircraft.cfg` holds everything about one type. Units are part of the key names, unknown keys are
+errors, and nothing has a silent default.
+
+`model.nose_azimuth_deg` says which way the nose points in the file: 0 for -Z, 90 for +X, -90 for -X.
+`model.origin_m` is the model point that coincides with the aircraft origin.
+A control surface has a hinge line from `hinge_a_m` to `hinge_b_m` in model coordinates and an angle for full deflection of
+each control, right-handed about that line. `tests/test_aircraft_and_world.cpp` checks that every edge moves the right way.
+
+## The F-16C
+
+| | |
+| --- | --- |
+| Source | `flightsim/F16C/F16C_Refined_LOD0.glb`, with the tail lettering corrected |
+| SHA-256, original | `7504b333216ae6b6db922ad2718a97842cfd46b8c1e4c419a5d251515f931c69` |
+| SHA-256, shipped | `38eb5f8e2b36269c16367d62731611096636bd28e3b9431552a47971de34c5bb` |
+| Size | 15.06 m long, 4.88 m high, 9.96 m clean span |
+| Contents | 93,636 triangles, 32 meshes, 20 materials, 1 skin, 13 embedded PNGs, 4 animation clips |
+| Axes | nose -X, +Y up, left wing +Z, wheels touch y = 0 |
+
+Not used yet: LOD1 (42,145 triangles), LOD2 (15,933), the collision proxies and the animation clips.
+
+### Tail lettering
+
+The original puts one picture on both sides of the fin and rudder, which mirrors "SP 412" on the right.
+`tools/fix_f16c_tail_lettering.py` derives the shipped file: the right side gets a copy of the picture with only the lettering
+turned round. Geometry, stripe and panel lines are unchanged, and the original is only read.
+
+```sh
+python3 tools/fix_f16c_tail_lettering.py <flightsim>/F16C/F16C_Refined_LOD0.glb assets/aircraft/f16c/f16c_lod0.glb
+```
+
+Another version of Python's zlib may pack the picture differently and so change the checksum, but not the picture. Treat LOD1
+and LOD2 the same way when they are added, or better, correct the Blender source.
+
+**Known defect, not corrected:** the fuselage texture wraps around the body, so the small stencils on its right side ("0412",
+"RESCUE") are upside down.
+
+## Materials
+
+`shaders/*.mat` are Filament material sources for `apiLevel` 2. They receive ground positions in metres through UV0 and
+build their patterns from them, so there is no texture to stretch. Shared GLSL goes in `shaders/*.glsl` and must be listed
+as a dependency in `game/Application.cmake`.

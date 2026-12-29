@@ -1,0 +1,171 @@
+{
+  "version": "0.0.1",
+  "updated": "2026-12-29",
+  "phases": [
+    {
+      "phase": "0 Investigation",
+      "tasks": [
+        {
+          "task": "Reference and environment investigation",
+          "status": "Completed",
+          "evidence": "BUILD_GUIDE.md, CODEX_HANDOFF.md"
+        }
+      ]
+    },
+    {
+      "phase": "1 Repository",
+      "tasks": [
+        {
+          "task": "Structure, dotfiles, module directories",
+          "status": "Completed",
+          "evidence": "tree"
+        },
+        {
+          "task": "Foundation commit",
+          "status": "Completed",
+          "evidence": "Approved by the owner; no tag"
+        }
+      ]
+    },
+    {
+      "phase": "2 Agreement and guides",
+      "tasks": [
+        {
+          "task": "AGENTS.md, CLAUDE.md, guides, templates",
+          "status": "Completed",
+          "evidence": "docs/engineering"
+        }
+      ]
+    },
+    {
+      "phase": "3 Build",
+      "tasks": [
+        {
+          "task": "macOS Intel, all presets",
+          "status": "Completed",
+          "evidence": "Five presets built without errors"
+        },
+        {
+          "task": "Developer commands",
+          "status": "Completed",
+          "evidence": "tools/dev"
+        },
+        {
+          "task": "macOS Apple Silicon",
+          "status": "Requires manual verification",
+          "evidence": "Never built"
+        },
+        {
+          "task": "Windows build and tools/dev.cmd",
+          "status": "Requires manual verification",
+          "evidence": "Never run. Configuration reviewed by reading: library names, runtime choice, path lengths, includes"
+        },
+        {
+          "task": "GitHub Actions",
+          "status": "Requires manual verification",
+          "evidence": "Written; YAML parses; never triggered"
+        }
+      ]
+    },
+    {
+      "phase": "4 Engine core",
+      "tasks": [
+        {
+          "task": "Window, input, timing, logging, resources, errors",
+          "status": "Completed",
+          "evidence": "test_core, test_game, test_window"
+        }
+      ]
+    },
+    {
+      "phase": "5 Rendering",
+      "tasks": [
+        {
+          "task": "Filament on Metal: sky, light, shadows, materials",
+          "status": "Completed",
+          "evidence": "test_rendering; screenshots viewed"
+        },
+        {
+          "task": "Vulkan on Windows",
+          "status": "Requires manual verification",
+          "evidence": "Never run"
+        }
+      ]
+    },
+    {
+      "phase": "6 F-16C",
+      "tasks": [
+        {
+          "task": "Load, place, pose control surfaces",
+          "status": "Completed",
+          "evidence": "All seven views and a control deflection viewed"
+        },
+        {
+          "task": "Tail lettering readable on both sides",
+          "status": "Completed",
+          "evidence": "tools/fix_f16c_tail_lettering.py; both sides viewed; regression test"
+        },
+        {
+          "task": "Upside-down stencils on the right of the fuselage",
+          "status": "Pending",
+          "evidence": "Defect in the model; v0.0.2"
+        }
+      ]
+    },
+    {
+      "phase": "7 Simulation contracts",
+      "tasks": [
+        {
+          "task": "Contracts, tests, specification, Codex handoff",
+          "status": "Completed",
+          "evidence": "headless suites, also under ASan and UBSan; old model and scenarios in the repository"
+        }
+      ]
+    },
+    {
+      "phase": "8 Packaging",
+      "tasks": [
+        {
+          "task": "macOS package runs relocated",
+          "status": "Completed",
+          "evidence": "See the last section"
+        },
+        {
+          "task": "Launch by double-click in Finder",
+          "status": "Requires manual verification",
+          "evidence": "Not tried"
+        },
+        {
+          "task": "Developer ID signature and notarization",
+          "status": "Pending",
+          "evidence": "Needs the owner's Apple account"
+        },
+        {
+          "task": "Windows package",
+          "status": "Requires manual verification",
+          "evidence": "Rules written; never run"
+        }
+      ]
+    },
+    {
+      "phase": "9 Validation",
+      "tasks": [
+        {
+          "task": "Tests, sanitizers, lint, format, damaged installs",
+          "status": "Completed",
+          "evidence": "See the last section"
+        }
+      ]
+    },
+    {
+      "phase": "10 Documentation",
+      "tasks": [
+        {
+          "task": "README, roadmap, tracker, decisions",
+          "status": "Completed",
+          "evidence": "docs/"
+        }
+      ]
+    }
+  ]
+}

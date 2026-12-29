@@ -1,0 +1,25 @@
+// White runway paint, slightly worn. UV0 is the position in metres.
+material {
+    name : paint,
+    apiLevel : 2,
+    shadingModel : lit,
+    blending : opaque,
+    flipUV : false,
+    requires : [ uv0, tangents ]
+}
+
+fragment {
+#include "noise.glsl"
+
+    void material(inout MaterialInputs material) {
+        prepareMaterial(material);
+        highp vec2 metres = getUV0();
+        highp vec2 p = metres * 55.0;
+        float footprint = max(length(dFdx(p)), length(dFdy(p)));
+        float chips = smoothstep(0.72, 0.85, noise(p)) * (1.0 - smoothstep(0.4, 1.2, footprint));
+        float dirt = noise(metres * 0.7);
+        material.baseColor.rgb = vec3(mix(mix(0.62, 0.72, dirt), 0.12, chips * 0.5));
+        material.roughness = 0.75;
+        material.reflectance = 0.45;
+    }
+}

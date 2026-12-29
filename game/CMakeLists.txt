@@ -1,0 +1,7 @@
+# The parts of the game that need neither a window nor a GPU, so tests can use them.
+add_library(circuit_game_logic STATIC command_line.cpp orbit_camera.cpp settings.cpp)
+target_link_libraries(circuit_game_logic PUBLIC circuit_core circuit_simulation)
+
+if(CIRCUIT_BUILD_APP)
+    include(Application.cmake)
+endif()

@@ -1,0 +1,61 @@
+{
+  "version": 6,
+  "cmakeMinimumRequired": { "major": 3, "minor": 25, "patch": 0 },
+  "configurePresets": [
+    { "name": "base", "hidden": true, "generator": "Ninja", "binaryDir": "${sourceDir}/build/${presetName}" },
+    { "name": "debug", "hidden": true, "cacheVariables": { "CMAKE_BUILD_TYPE": "Debug" } },
+    { "name": "release", "hidden": true, "cacheVariables": { "CMAKE_BUILD_TYPE": "Release" } },
+    { "name": "relwithdebinfo", "hidden": true, "cacheVariables": { "CMAKE_BUILD_TYPE": "RelWithDebInfo" } },
+    { "name": "macos", "hidden": true, "inherits": "base",
+      "condition": { "type": "equals", "lhs": "${hostSystemName}", "rhs": "Darwin" } },
+    { "name": "windows", "hidden": true, "inherits": "base",
+      "architecture": { "value": "x64", "strategy": "external" },
+      "cacheVariables": { "CMAKE_C_COMPILER": "cl", "CMAKE_CXX_COMPILER": "cl" },
+      "condition": { "type": "equals", "lhs": "${hostSystemName}", "rhs": "Windows" } },
+    { "name": "headless", "hidden": true, "inherits": "base",
+      "cacheVariables": { "CIRCUIT_BUILD_APP": "OFF", "CIRCUIT_WARNINGS_AS_ERRORS": "ON" } },
+
+    { "name": "macos-debug", "displayName": "macOS Debug", "inherits": ["macos", "debug"] },
+    { "name": "macos-release", "displayName": "macOS Release", "inherits": ["macos", "release"] },
+    { "name": "macos-relwithdebinfo", "displayName": "macOS profiling", "inherits": ["macos", "relwithdebinfo"] },
+    { "name": "macos-sanitize", "displayName": "macOS application under ASan and UBSan", "inherits": ["macos", "debug"],
+      "cacheVariables": { "CIRCUIT_SANITIZE": "ON" } },
+    { "name": "windows-debug", "displayName": "Windows Debug", "inherits": ["windows", "debug"] },
+    { "name": "windows-release", "displayName": "Windows Release", "inherits": ["windows", "release"] },
+    { "name": "windows-relwithdebinfo", "displayName": "Windows profiling", "inherits": ["windows", "relwithdebinfo"] },
+    { "name": "headless-debug", "displayName": "Simulation and tests only", "inherits": ["headless", "debug"] },
+    { "name": "headless-release", "displayName": "Simulation and tests only, optimized", "inherits": ["headless", "release"] },
+    { "name": "headless-sanitize", "displayName": "Tests under ASan and UBSan", "inherits": ["headless", "debug"],
+      "cacheVariables": { "CIRCUIT_SANITIZE": "ON" } }
+  ],
+  "buildPresets": [
+    { "name": "macos-debug", "configurePreset": "macos-debug" },
+    { "name": "macos-release", "configurePreset": "macos-release" },
+    { "name": "macos-relwithdebinfo", "configurePreset": "macos-relwithdebinfo" },
+    { "name": "macos-sanitize", "configurePreset": "macos-sanitize" },
+    { "name": "windows-debug", "configurePreset": "windows-debug" },
+    { "name": "windows-release", "configurePreset": "windows-release" },
+    { "name": "windows-relwithdebinfo", "configurePreset": "windows-relwithdebinfo" },
+    { "name": "headless-debug", "configurePreset": "headless-debug" },
+    { "name": "headless-release", "configurePreset": "headless-release" },
+    { "name": "headless-sanitize", "configurePreset": "headless-sanitize" }
+  ],
+  "testPresets": [
+    { "name": "test-base", "hidden": true, "output": { "outputOnFailure": true },
+      "execution": { "noTestsAction": "error", "jobs": 8 } },
+    { "name": "macos-debug", "inherits": "test-base", "configurePreset": "macos-debug" },
+    { "name": "macos-release", "inherits": "test-base", "configurePreset": "macos-release" },
+    { "name": "macos-relwithdebinfo", "inherits": "test-base", "configurePreset": "macos-relwithdebinfo" },
+    { "name": "macos-sanitize", "inherits": "test-base", "configurePreset": "macos-sanitize" },
+    { "name": "windows-debug", "inherits": "test-base", "configurePreset": "windows-debug" },
+    { "name": "windows-release", "inherits": "test-base", "configurePreset": "windows-release" },
+    { "name": "windows-relwithdebinfo", "inherits": "test-base", "configurePreset": "windows-relwithdebinfo" },
+    { "name": "headless-debug", "inherits": "test-base", "configurePreset": "headless-debug" },
+    { "name": "headless-release", "inherits": "test-base", "configurePreset": "headless-release" },
+    { "name": "headless-sanitize", "inherits": "test-base", "configurePreset": "headless-sanitize" }
+  ],
+  "packagePresets": [
+    { "name": "macos-release", "configurePreset": "macos-release", "packageDirectory": "${sourceDir}/dist" },
+    { "name": "windows-release", "configurePreset": "windows-release", "packageDirectory": "${sourceDir}/dist" }
+  ]
+}

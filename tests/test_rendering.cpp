@@ -1,0 +1,149 @@
+// These draw real frames off screen, so they need a GPU.
+#include "engine/core/resource_store.h"
+#include "engine/rendering/renderer.h"
+#include "engine/rendering/sky.h"
+#include "game/airfield_scene.h"
+#include "game/orbit_camera.h"
+
+#include <catch_amalgamated.hpp>
+#include <cmath>
+#include <cstdlib>
+#include <filesystem>
+#include <fstream>
+#include <glm/geometric.hpp>
+
+using namespace circuit;
+using Catch::Matchers::ContainsSubstring;
+
+namespace {
+
+constexpr glm::uvec2 kSize{320, 180};
+
+core::ResourceStore resources() {
+    return core::ResourceStore::open(CIRCUIT_RESOURCE_DIR).value();
+}
+
+rendering::Renderer make_renderer(rendering::GraphicsQuality quality = rendering::GraphicsQuality::kLow) {
+    return rendering::Renderer::create({nullptr, kSize}, quality).value();
+}
+
+glm::vec3 mean_color(const core::Image& image, glm::uvec2 from, glm::uvec2 to) {
+    glm::vec3 sum(0.0F);
+    for (unsigned y = from.y; y < to.y; ++y) {
+        for (unsigned x = from.x; x < to.x; ++x) {
+            const std::size_t at = 4 * (std::size_t{y} * image.width + x);
+            sum += glm::vec3(image.rgba[at], image.rgba[at + 1], image.rgba[at + 2]);
+        }
+    }
+    return sum / static_cast<float>((to.x - from.x) * (to.y - from.y));
+}
+
+int differing_pixels(const core::Image& a, const core::Image& b) {
+    int count = 0;
+    for (std::size_t i = 0; i < a.rgba.size(); i += 4) {
+        int difference = 0;
+        for (std::size_t channel = 0; channel < 3; ++channel) {
+            difference += std::abs(int{a.rgba[i + channel]} - int{b.rgba[i + channel]});
+        }
+        count += difference > 24 ? 1 : 0;
+    }
+    return count;
+}
+
+} // namespace
+
+TEST_CASE("The sky model gives plausible daylight", "[rendering][sky]") {
+    const glm::vec3 to_sun = glm::normalize(glm::vec3(0.5F, 0.8F, 0.3F));
+    const rendering::SkyModel sky(to_sun);
+    const glm::vec3 zenith = sky.luminance({0.0F, 1.0F, 0.0F});
+    CHECK(zenith.z > 2.0F * zenith.x); // Blue.
+    CHECK(zenith.y > 500.0F);          // Clear zeniths measure roughly 1,000 to 10,000 cd/m2.
+    CHECK(zenith.y < 10'000.0F);
+    const glm::vec3 sun = sky.sun_illuminance();
+    CHECK(sun.y > 80'000.0F);
+    CHECK(sun.y < 120'000.0F);
+    CHECK(sun.x > sun.z); // Air removes blue from the direct beam.
+    const glm::vec3 horizon = sky.luminance(glm::normalize(glm::vec3(-0.5F, 0.02F, -0.3F)));
+    CHECK(horizon.y > zenith.y);
+}
+
+TEST_CASE("The airfield scene draws sky above ground with the aircraft between", "[rendering]") {
+    rendering::Renderer renderer = make_renderer();
+    const core::ResourceStore store = resources();
+    auto scene = game::AirfieldScene::load(renderer, store);
+    REQUIRE(scene);
+    game::OrbitCamera camera(scene.value().aircraft_center());
+    camera.select_view("left");
+    renderer.set_camera(camera.view());
+    const core::Image image = renderer.draw_and_capture().value();
+    REQUIRE(image.width == kSize.x);
+
+    const glm::vec3 sky = mean_color(image, {0, 0}, {kSize.x, 20});
+    const glm::vec3 ground = mean_color(image, {0, kSize.y - 20}, {kSize.x, kSize.y});
+    CHECK(sky.z > sky.x + 10.0F);
+    CHECK(sky.z > ground.z + 20.0F);
+    CHECK(ground.x > 10.0F);
+
+    // Moving the model out of view must change the picture by at least the aircraft's own size in it.
+    renderer.set_model_transform({0}, glm::dmat4(0.0) + glm::dmat4(1.0) * 1e-6);
+    const core::Image empty = renderer.draw_and_capture().value();
+    CHECK(differing_pixels(image, empty) > 3000);
+}
+
+TEST_CASE("Control input moves the drawn control surfaces", "[rendering]") {
+    rendering::Renderer renderer = make_renderer();
+    const core::ResourceStore store = resources();
+    auto scene = game::AirfieldScene::load(renderer, store);
+    REQUIRE(scene);
+    game::OrbitCamera camera(scene.value().aircraft_center());
+    camera.select_view("rear");
+    renderer.set_camera(camera.view());
+    const core::Image neutral = renderer.draw_and_capture().value();
+    const core::Image repeated = renderer.draw_and_capture().value();
+    simulation::AircraftControls controls;
+    controls.pitch = 1.0;
+    for (int i = 0; i < 60; ++i) {
+        scene.value().step(controls);
+    }
+    scene.value().present(1.0);
+    const core::Image deflected = renderer.draw_and_capture().value();
+    CHECK(neutral.rgba == repeated.rgba);
+    CHECK(differing_pixels(neutral, deflected) > 150);
+}
+
+TEST_CASE("Resizing changes the size of the picture", "[rendering]") {
+    rendering::Renderer renderer = make_renderer();
+    renderer.set_sun({0.0F, 1.0F, 0.0F});
+    CHECK(renderer.draw_and_capture().value().width == kSize.x);
+    renderer.resize({160, 100});
+    const core::Image image = renderer.draw_and_capture().value();
+    CHECK(image.width == 160);
+    CHECK(image.height == 100);
+    renderer.resize({0, 0}); // Minimized windows report this.
+    CHECK(renderer.draw_and_capture());
+}
+
+TEST_CASE("Unreadable models and textures are errors, not crashes", "[rendering]") {
+    rendering::Renderer renderer = make_renderer();
+    const core::ResourceStore store = resources();
+    const auto bad = std::filesystem::temp_directory_path() / "circuit_test_bad.bin";
+    std::ofstream(bad, std::ios::binary) << "this is not a model, a material or a picture";
+
+    CHECK_FALSE(renderer.load_model(bad));
+    CHECK_FALSE(renderer.load_model(bad.parent_path() / "circuit_test_absent.glb"));
+
+    const auto material = store.path("shaders/ground.filamat");
+    const rendering::MaterialTexture broken{"colorMap", bad, true};
+    const rendering::MaterialTexture misnamed{"colourMap", store.path("assets/textures/ground_color.jpg"),
+                                              true};
+    CHECK_THAT(renderer.load_material(material, {&broken, 1}).error().message,
+               ContainsSubstring("Could not decode"));
+    CHECK_THAT(renderer.load_material(material, {&misnamed, 1}).error().message,
+               ContainsSubstring("no parameter"));
+
+    const auto model = renderer.load_model(store.path("assets/aircraft/f16c/f16c_lod0.glb"));
+    REQUIRE(model);
+    CHECK_THAT(renderer.find_node(model.value(), "Propeller").error().message,
+               ContainsSubstring("Propeller"));
+    std::filesystem::remove(bad);
+}

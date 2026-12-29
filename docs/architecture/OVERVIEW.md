@@ -1,0 +1,64 @@
+# Architecture
+
+```mermaid
+flowchart TD
+    game["game<br>main loop, camera, settings, scene assembly"]
+    rendering["engine/rendering<br>renderer, sky"]
+    platform["engine/platform<br>window, events, user folders"]
+    core["engine/core, engine/input<br>errors, log, files, resources, scheduler"]
+    aircraft["aircraft<br>data files, model pose"]
+    world["world<br>airfield geometry and surface"]
+    simulation["simulation<br>contracts, geodesy, 60 Hz step"]
+    game --> rendering & platform & aircraft & world
+    rendering --> core
+    platform --> core
+    aircraft --> core & simulation
+    world --> core & simulation
+```
+
+An arrow means "may include". Filament appears only inside `engine/rendering`, SDL only inside `engine/platform` (and at the
+entry point). `simulation` includes nothing above it, which a test checks.
+
+## One frame
+
+`game/application.cpp`, on the main thread:
+
+1. `Window::poll` drains operating-system events into `InputState`. Losing focus releases every key.
+2. `FixedStepScheduler::advance` turns the elapsed time into zero or more steps of exactly 1/60 s. After a stall it runs
+   at most eight and reports the time it dropped, so slow frames cannot snowball.
+3. Each step calls `AircraftSimulation::step(controls, environment, surface)`.
+4. `AirfieldScene::present` interpolates between the last two states and gives the renderer transforms.
+5. `Renderer::draw` records the frame. Filament's own thread submits it. If the GPU is behind, the frame is skipped.
+6. The loop waits so that it never runs much faster than the display. While the window is hidden nothing is drawn.
+
+Drawing is therefore up to one step (17 ms) behind the simulation, in exchange for smooth motion at any refresh rate.
+
+`--headless` replaces the clock with one step per frame, which makes its pictures repeatable.
+
+## Startup and failure
+
+`game/main.cpp` parses options, opens the log, reads settings, and verifies every data file against `manifest.txt` before a
+window opens. Each failure ends with a message naming the cause: in a dialog for a player, on stderr and as a non-zero
+exit code for automated runs. A damaged settings file is reported and defaults are used; the file is left alone.
+
+## Rendering
+
+- **Light** is photometric. `SkyModel` integrates scattering through the atmosphere for the sun's position. The same model
+  gives the sky picture, the ambient light and reflections, the colour and strength of sunlight and the colour of haze,
+  so they always agree. Exposure is fixed, as on a camera in daylight.
+- **Precision:** transforms and the camera are double precision and Filament subtracts the camera position before
+  converting to float. The render frame is the airfield's tangent plane, good for tens of kilometres. Moving that frame
+  with the aircraft is part of the terrain milestone.
+- **Shadows** use four cascades (two on the low preset) up to 500 m.
+- **Presets** (`low`, `balanced`, `high`) set shadow size, multisampling, ambient occlusion, bloom and dynamic resolution
+  in `renderer.cpp`.
+
+## Lifetime
+
+`Renderer` owns every GPU object and hands out indices. Its members are declared in dependency order, so destruction needs
+no code. The window outlives the renderer, and the video session outlives the window.
+
+## Deliberately absent
+
+An entity-component system, a scene graph beyond Filament's, a job system, an event bus, plug-ins, scripting and hot reload.
+None has a user yet.

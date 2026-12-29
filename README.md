@@ -61,12 +61,11 @@ precision, Catch2 for tests. The simulation runs at a fixed 60 Hz and does not k
 
 - No flight model, engines, wheels, sound, menu, gamepad support or terrain.
 - Landing gear and canopy do not move, and only the most detailed aircraft model is used.
-- The lettering on the right side of the tail is mirrored. The defect is in the model file.
+- Small stencils on the right side of the F-16C fuselage are upside down. The defect is in the model.
 - Time of day and weather are fixed.
-- CI is configured but has never run.
+- Windows, Vulkan, Apple Silicon and CI have never been tried.
 
 ## Licence
 
 No licence has been chosen for Circuit or its F-16C model, so neither may be redistributed yet. Third-party licences ship in
 the package; asset origins are in [assets/CREDITS.md](assets/CREDITS.md).
-# circuit

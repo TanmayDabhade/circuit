@@ -1,0 +1,42 @@
+# The Circuit application and the data files staged beside it. A development build has the layout of an installed
+# one, so resource lookup is the same code path in both.
+add_executable(circuit main.cpp application.cpp airfield_scene.cpp)
+set_target_properties(circuit PROPERTIES OUTPUT_NAME Circuit)
+target_compile_definitions(circuit PRIVATE CIRCUIT_VERSION="${PROJECT_VERSION}")
+target_link_libraries(circuit PRIVATE
+    circuit_game_logic circuit_engine circuit_simulation circuit_aircraft circuit_world SDL3::SDL3-static)
+
+if(APPLE)
+    set_target_properties(circuit PROPERTIES
+        MACOSX_BUNDLE ON
+        MACOSX_BUNDLE_INFO_PLIST "${PROJECT_SOURCE_DIR}/cmake/Info.plist.in")
+    set(CIRCUIT_RESOURCE_DIR "$<TARGET_BUNDLE_CONTENT_DIR:circuit>/Resources" CACHE INTERNAL "")
+elseif(WIN32)
+    set_target_properties(circuit PROPERTIES WIN32_EXECUTABLE ON)
+    set(CIRCUIT_RESOURCE_DIR "$<TARGET_FILE_DIR:circuit>" CACHE INTERNAL "")
+endif()
+
+set(noise "${PROJECT_SOURCE_DIR}/shaders/noise.glsl")
+circuit_add_material(material_files "${PROJECT_SOURCE_DIR}/shaders/ground.mat" "${noise}")
+circuit_add_material(material_files "${PROJECT_SOURCE_DIR}/shaders/pavement.mat" "${noise}")
+circuit_add_material(material_files "${PROJECT_SOURCE_DIR}/shaders/paint.mat" "${noise}")
+
+file(GLOB_RECURSE asset_files CONFIGURE_DEPENDS
+    "${PROJECT_SOURCE_DIR}/assets/*.cfg" "${PROJECT_SOURCE_DIR}/assets/*.glb" "${PROJECT_SOURCE_DIR}/assets/*.jpg"
+    "${PROJECT_SOURCE_DIR}/assets/*.md" "${PROJECT_SOURCE_DIR}/assets/*.txt")
+
+# Copies the files, writes manifest.txt with their checksums and, on macOS, seals the bundle.
+set(stage_stamp "${CMAKE_BINARY_DIR}/resources.stamp")
+add_custom_command(
+    OUTPUT "${stage_stamp}"
+    COMMAND "${CMAKE_COMMAND}"
+        "-DSOURCE_DIR=${PROJECT_SOURCE_DIR}" "-DSHADER_DIR=${CMAKE_BINARY_DIR}/shaders"
+        "-DDESTINATION=${CIRCUIT_RESOURCE_DIR}"
+        "-DLICENSES=SDL3=${SDL3_SOURCE_DIR}/LICENSE.txt,GLM=${glm_SOURCE_DIR}/copying.txt,Filament=${CIRCUIT_FILAMENT_LICENSE}"
+        "-DBUNDLE=$<$<PLATFORM_ID:Darwin>:$<TARGET_BUNDLE_DIR:circuit>>"
+        -P "${PROJECT_SOURCE_DIR}/cmake/StageResources.cmake"
+    COMMAND "${CMAKE_COMMAND}" -E touch "${stage_stamp}"
+    DEPENDS circuit ${asset_files} ${material_files} "${PROJECT_SOURCE_DIR}/cmake/StageResources.cmake"
+    COMMENT "Staging data files"
+    VERBATIM)
+add_custom_target(circuit_resources ALL DEPENDS "${stage_stamp}")

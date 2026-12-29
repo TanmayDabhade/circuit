@@ -1,0 +1,50 @@
+// Runway asphalt with darker shoulders. UV0 is the position in metres from the runway centre, x across.
+material {
+    name : pavement,
+    apiLevel : 2,
+    shadingModel : lit,
+    blending : opaque,
+    flipUV : false,
+    requires : [ uv0, tangents ]
+}
+
+fragment {
+#include "noise.glsl"
+
+    // Noise that fades to its average once its cells are smaller than a pixel.
+    float detail(highp vec2 metres, float cells_per_metre) {
+        highp vec2 p = metres * cells_per_metre;
+        float footprint = max(length(dFdx(p)), length(dFdy(p)));
+        return mix(noise(p), 0.5, smoothstep(0.4, 1.2, footprint));
+    }
+
+    // Coverage of lines `width` metres wide every `spacing` metres, antialiased.
+    float seams(highp float metres, float spacing, float width) {
+        highp float distance = abs(fract(metres / spacing + 0.5) - 0.5) * spacing;
+        float pixel = max(fwidth(metres), 1e-4);
+        return clamp((width * 0.5 - distance) / pixel + 0.5, 0.0, 1.0) * min(1.0, width / pixel);
+    }
+
+    void material(inout MaterialInputs material) {
+        prepareMaterial(material);
+        highp vec2 metres = getUV0();
+
+        float aggregate = detail(metres, 70.0) * 0.5 + detail(metres, 23.0) * 0.5;
+        float stains = detail(metres, 0.35) * 0.6 + detail(metres, 0.06) * 0.4;
+        float value = mix(0.075, 0.115, aggregate) * mix(0.8, 1.15, stains);
+
+        // Tyre rubber in the touchdown zones, 300 to 900 m from each end of a 3 km runway.
+        float along = 1500.0 - abs(metres.y);
+        float zone = smoothstep(150.0, 400.0, along) * (1.0 - smoothstep(600.0, 1000.0, along));
+        float lanes = exp(-pow((abs(metres.x) - 3.2) / 1.6, 2.0));
+        value *= 1.0 - 0.55 * zone * lanes * mix(0.6, 1.0, detail(metres * vec2(4.0, 0.05), 1.0));
+
+        float shoulder = smoothstep(22.45, 22.55, abs(metres.x));
+        value = mix(value, value * 0.7, shoulder);
+        value *= 1.0 - 0.35 * max(seams(metres.x, 7.5, 0.03), seams(metres.y, 60.0, 0.03));
+
+        material.baseColor.rgb = vec3(value) * vec3(1.0, 0.99, 0.96);
+        material.roughness = mix(0.95, 0.82, zone * lanes);
+        material.reflectance = 0.4;
+    }
+}

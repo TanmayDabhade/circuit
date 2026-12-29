@@ -1,0 +1,2491 @@
+{
+ "provenance": "flight_port.py at assessed commit 42b3ad2; flat local frame, so the v^2/R curvature term present in the Rust ECEF loop is absent",
+ "capture_from_original": "not executed: standing user instruction forbids cargo; see 16_REGRESSION_TESTING.md section 5",
+ "scenarios": [
+  {
+   "id": "ST-1",
+   "category": "startup",
+   "aircraft": "c172s",
+   "initial_state": {
+    "mode": "ground",
+    "heading_deg": 0,
+    "fuel": "full unless fuel_kg given",
+    "atmosphere": "model ISA, no wind"
+   },
+   "controls": [
+    {
+     "t0": 0.0,
+     "t1": 20,
+     "pitch": 0.0,
+     "roll": 0.0,
+     "yaw": 0.0,
+     "throttle_rate": 0.0,
+     "brake": false
+    }
+   ],
+   "controller": "open loop",
+   "duration_s": 20,
+   "timestep_s": "1/60",
+   "outputs": [
+    "t",
+    "ECEF position",
+    "local velocity",
+    "quaternion",
+    "body rates",
+    "alpha",
+    "beta",
+    "g",
+    "fuel",
+    "surfaces",
+    "events"
+   ],
+   "derived_reference": {
+    "checkpoints": [
+     {
+      "t_s": 4.0,
+      "tas_kt": 0.0,
+      "alt_m": 0.0,
+      "pitch_deg": 0.0,
+      "roll_deg": 0.0,
+      "fuel_kg": 145.0
+     },
+     {
+      "t_s": 8.0,
+      "tas_kt": 0.0,
+      "alt_m": 0.0,
+      "pitch_deg": 0.0,
+      "roll_deg": 0.0,
+      "fuel_kg": 145.0
+     },
+     {
+      "t_s": 12.0,
+      "tas_kt": 0.0,
+      "alt_m": 0.0,
+      "pitch_deg": 0.0,
+      "roll_deg": 0.0,
+      "fuel_kg": 145.0
+     },
+     {
+      "t_s": 16.0,
+      "tas_kt": 0.0,
+      "alt_m": 0.0,
+      "pitch_deg": 0.0,
+      "roll_deg": 0.0,
+      "fuel_kg": 145.0
+     },
+     {
+      "t_s": 20.0,
+      "tas_kt": 0.0,
+      "alt_m": 0.0,
+      "pitch_deg": 0.0,
+      "roll_deg": 0.0,
+      "fuel_kg": 145.0
+     }
+    ],
+    "events": {},
+    "max_alpha_deg": 0.0,
+    "max_g": 1.0,
+    "fuel_used_kg": 0.0,
+    "end": {
+     "x_m": 0.0,
+     "z_m": 0.0,
+     "alt_m": 0.0,
+     "tas_kt": 0.0,
+     "mach": 0.0,
+     "yaw_deg": 0.0
+    }
+   },
+   "status": "DERIVED from Python re-implementation; Rust capture NOT RUN",
+   "numerics": {
+    "growth_of_1e-9_mps_perturbation_m": 0.0,
+    "speed_growth_mps": 0.0,
+    "difference_60Hz_vs_240Hz_m": 0.0
+   },
+   "comparison": {
+    "level_1_port_equivalence": "same timestep, same tick-by-tick inputs; compare every tick",
+    "position_m": 0.01,
+    "speed_mps": 0.001,
+    "attitude_deg": 0.001,
+    "fuel_kg": 0.0001,
+    "event_ticks": 1,
+    "level_2_physics": "compare against the physical source with the band in 16_REGRESSION_TESTING.md, never against the old program"
+   },
+   "physical_source": "Cessna 172S POH (sea level: 126 kt, 730 ft/min, 960 ft ground roll, 53/48 KCAS stall, 14,000 ft)"
+  },
+  {
+   "id": "AC-1",
+   "category": "acceleration",
+   "aircraft": "f16c",
+   "initial_state": {
+    "mode": "ground",
+    "throttle": 1.0,
+    "heading_deg": 0,
+    "fuel": "full unless fuel_kg given",
+    "atmosphere": "model ISA, no wind"
+   },
+   "controls": [
+    {
+     "t0": 0.0,
+     "t1": 6,
+     "pitch": 0.0,
+     "roll": 0.0,
+     "yaw": 0.0,
+     "throttle_rate": 0.0,
+     "brake": false
+    }
+   ],
+   "controller": "open loop",
+   "duration_s": 6,
+   "timestep_s": "1/60",
+   "outputs": [
+    "t",
+    "ECEF position",
+    "local velocity",
+    "quaternion",
+    "body rates",
+    "alpha",
+    "beta",
+    "g",
+    "fuel",
+    "surfaces",
+    "events"
+   ],
+   "derived_reference": {
+    "checkpoints": [
+     {
+      "t_s": 1.2,
+      "tas_kt": 24.74,
+      "alt_m": 0.0,
+      "pitch_deg": 0.0,
+      "roll_deg": 0.0,
+      "fuel_kg": 3169.553
+     },
+     {
+      "t_s": 2.4,
+      "tas_kt": 49.42,
+      "alt_m": 0.0,
+      "pitch_deg": 0.0,
+      "roll_deg": 0.0,
+      "fuel_kg": 3164.107
+     },
+     {
+      "t_s": 3.6,
+      "tas_kt": 74.1,
+      "alt_m": 0.0,
+      "pitch_deg": 0.0,
+      "roll_deg": 0.0,
+      "fuel_kg": 3158.66
+     },
+     {
+      "t_s": 4.8,
+      "tas_kt": 98.71,
+      "alt_m": 0.0,
+      "pitch_deg": 0.0,
+      "roll_deg": 0.0,
+      "fuel_kg": 3153.213
+     },
+     {
+      "t_s": 6.0,
+      "tas_kt": 123.16,
+      "alt_m": 0.0,
+      "pitch_deg": 0.0,
+      "roll_deg": 0.0,
+      "fuel_kg": 3147.767
+     }
+    ],
+    "events": {},
+    "max_alpha_deg": 0.0,
+    "max_g": 1.0,
+    "fuel_used_kg": 27.233,
+    "end": {
+     "x_m": 0.0,
+     "z_m": -191.04,
+     "alt_m": 0.0,
+     "tas_kt": 123.16,
+     "mach": 0.186,
+     "yaw_deg": 0.0
+    }
+   },
+   "status": "DERIVED from Python re-implementation; Rust capture NOT RUN",
+   "numerics": {
+    "growth_of_1e-9_mps_perturbation_m": 5.9e-09,
+    "speed_growth_mps": 9.72e-10,
+    "difference_60Hz_vs_240Hz_m": 0.403
+   },
+   "comparison": {
+    "level_1_port_equivalence": "same timestep, same tick-by-tick inputs; compare every tick",
+    "position_m": 0.01,
+    "speed_mps": 0.001,
+    "attitude_deg": 0.001,
+    "fuel_kg": 0.0001,
+    "event_ticks": 1,
+    "level_2_physics": "compare against the physical source with the band in 16_REGRESSION_TESTING.md, never against the old program"
+   },
+   "physical_source": "USAF fact sheet (27,000 lbf class thrust, 19,700 lb empty, 9 g); full flight-manual data not obtained"
+  },
+  {
+   "id": "AC-2",
+   "category": "acceleration",
+   "aircraft": "f18c",
+   "initial_state": {
+    "mode": "air",
+    "kt": 300,
+    "alt_m": 3048,
+    "throttle": 1.0,
+    "heading_deg": 0,
+    "fuel": "full unless fuel_kg given",
+    "atmosphere": "model ISA, no wind"
+   },
+   "controls": [
+    {
+     "t0": 0.0,
+     "t1": 20,
+     "pitch": 0.0,
+     "roll": 0.0,
+     "yaw": 0.0,
+     "throttle_rate": 0.0,
+     "brake": false
+    }
+   ],
+   "controller": "open loop",
+   "duration_s": 20,
+   "timestep_s": "1/60",
+   "outputs": [
+    "t",
+    "ECEF position",
+    "local velocity",
+    "quaternion",
+    "body rates",
+    "alpha",
+    "beta",
+    "g",
+    "fuel",
+    "surfaces",
+    "events"
+   ],
+   "derived_reference": {
+    "checkpoints": [
+     {
+      "t_s": 4.0,
+      "tas_kt": 353.32,
+      "alt_m": 3056.06,
+      "pitch_deg": 4.9,
+      "roll_deg": -0.0,
+      "fuel_kg": 4912.56
+     },
+     {
+      "t_s": 8.0,
+      "tas_kt": 404.25,
+      "alt_m": 3082.29,
+      "pitch_deg": 4.9,
+      "roll_deg": -0.0,
+      "fuel_kg": 4895.141
+     },
+     {
+      "t_s": 12.0,
+      "tas_kt": 452.85,
+      "alt_m": 3124.82,
+      "pitch_deg": 4.9,
+      "roll_deg": -0.0,
+      "fuel_kg": 4877.765
+     },
+     {
+      "t_s": 16.0,
+      "tas_kt": 499.12,
+      "alt_m": 3181.47,
+      "pitch_deg": 4.9,
+      "roll_deg": -0.0,
+      "fuel_kg": 4860.452
+     },
+     {
+      "t_s": 20.0,
+      "tas_kt": 543.06,
+      "alt_m": 3250.63,
+      "pitch_deg": 4.9,
+      "roll_deg": -0.0,
+      "fuel_kg": 4843.218
+     }
+    ],
+    "events": {},
+    "max_alpha_deg": 4.9,
+    "max_g": 1.058,
+    "fuel_used_kg": 86.782,
+    "end": {
+     "x_m": 0.0,
+     "z_m": -4382.91,
+     "alt_m": 3250.63,
+     "tas_kt": 543.06,
+     "mach": 0.853,
+     "yaw_deg": -0.0
+    }
+   },
+   "status": "DERIVED from Python re-implementation; Rust capture NOT RUN",
+   "numerics": {
+    "growth_of_1e-9_mps_perturbation_m": 1.79e-08,
+    "speed_growth_mps": 7.79e-10,
+    "difference_60Hz_vs_240Hz_m": 0.88
+   },
+   "comparison": {
+    "level_1_port_equivalence": "same timestep, same tick-by-tick inputs; compare every tick",
+    "position_m": 0.01,
+    "speed_mps": 0.001,
+    "attitude_deg": 0.001,
+    "fuel_kg": 0.0001,
+    "event_ticks": 1,
+    "level_2_physics": "compare against the physical source with the band in 16_REGRESSION_TESTING.md, never against the old program"
+   },
+   "physical_source": "US Navy fact file (figures not retrieved); NASA HARV aerodynamic reports are candidate sources"
+  },
+  {
+   "id": "TO-1",
+   "category": "takeoff",
+   "aircraft": "c172s",
+   "initial_state": {
+    "mode": "ground",
+    "throttle": 1.0,
+    "heading_deg": 0,
+    "fuel": "full unless fuel_kg given",
+    "atmosphere": "model ISA, no wind"
+   },
+   "controls": [
+    {
+     "t0": 0.0,
+     "t1": 45,
+     "pitch": 0.0,
+     "roll": 0.0,
+     "yaw": 0.0,
+     "throttle_rate": 0.0,
+     "brake": false
+    }
+   ],
+   "controller": {
+    "rotate": "full aft stick at rotate_speed(), then P-hold pitch gain 6/rad",
+    "hold_pitch_deg": 7.0
+   },
+   "duration_s": 45,
+   "timestep_s": "1/60",
+   "outputs": [
+    "t",
+    "ECEF position",
+    "local velocity",
+    "quaternion",
+    "body rates",
+    "alpha",
+    "beta",
+    "g",
+    "fuel",
+    "surfaces",
+    "events"
+   ],
+   "derived_reference": {
+    "checkpoints": [
+     {
+      "t_s": 9.0,
+      "tas_kt": 22.6,
+      "alt_m": 0.0,
+      "pitch_deg": 0.0,
+      "roll_deg": 0.0,
+      "fuel_kg": 144.91
+     },
+     {
+      "t_s": 18.0,
+      "tas_kt": 43.07,
+      "alt_m": 0.0,
+      "pitch_deg": 0.0,
+      "roll_deg": 0.0,
+      "fuel_kg": 144.819
+     },
+     {
+      "t_s": 27.0,
+      "tas_kt": 60.57,
+      "alt_m": -2.29,
+      "pitch_deg": 3.487,
+      "roll_deg": -0.0,
+      "fuel_kg": 144.729
+     },
+     {
+      "t_s": 36.0,
+      "tas_kt": 71.58,
+      "alt_m": -1.16,
+      "pitch_deg": 5.394,
+      "roll_deg": -0.0,
+      "fuel_kg": 144.638
+     },
+     {
+      "t_s": 45.0,
+      "tas_kt": 74.6,
+      "alt_m": 16.35,
+      "pitch_deg": 5.778,
+      "roll_deg": -0.0,
+      "fuel_kg": 144.548
+     }
+    ],
+    "events": {
+     "liftoff": {
+      "t_s": 24.3,
+      "kt": 55.4,
+      "roll_m": 367.2
+     }
+    },
+    "max_alpha_deg": 10.45,
+    "max_g": 1.103,
+    "fuel_used_kg": 0.452,
+    "end": {
+     "x_m": 0.0,
+     "z_m": -1098.04,
+     "alt_m": 16.35,
+     "tas_kt": 74.6,
+     "mach": 0.113,
+     "yaw_deg": -0.0
+    }
+   },
+   "status": "DERIVED from Python re-implementation; Rust capture NOT RUN",
+   "numerics": {
+    "growth_of_1e-9_mps_perturbation_m": 2.44e-08,
+    "speed_growth_mps": 3.21e-11,
+    "difference_60Hz_vs_240Hz_m": 0.318
+   },
+   "comparison": {
+    "level_1_port_equivalence": "same timestep, same tick-by-tick inputs; compare every tick",
+    "position_m": 0.01,
+    "speed_mps": 0.001,
+    "attitude_deg": 0.001,
+    "fuel_kg": 0.0001,
+    "event_ticks": 1,
+    "level_2_physics": "compare against the physical source with the band in 16_REGRESSION_TESTING.md, never against the old program"
+   },
+   "physical_source": "Cessna 172S POH (sea level: 126 kt, 730 ft/min, 960 ft ground roll, 53/48 KCAS stall, 14,000 ft)"
+  },
+  {
+   "id": "TO-2",
+   "category": "takeoff",
+   "aircraft": "f18c",
+   "initial_state": {
+    "mode": "ground",
+    "throttle": 0.9,
+    "heading_deg": 0,
+    "fuel": "full unless fuel_kg given",
+    "atmosphere": "model ISA, no wind"
+   },
+   "controls": [
+    {
+     "t0": 0.0,
+     "t1": 30,
+     "pitch": 0.0,
+     "roll": 0.0,
+     "yaw": 0.0,
+     "throttle_rate": 0.0,
+     "brake": false
+    }
+   ],
+   "controller": {
+    "rotate": "full aft stick at rotate_speed(), then P-hold pitch gain 6/rad",
+    "hold_pitch_deg": 10.0
+   },
+   "duration_s": 30,
+   "timestep_s": "1/60",
+   "outputs": [
+    "t",
+    "ECEF position",
+    "local velocity",
+    "quaternion",
+    "body rates",
+    "alpha",
+    "beta",
+    "g",
+    "fuel",
+    "surfaces",
+    "events"
+   ],
+   "derived_reference": {
+    "checkpoints": [
+     {
+      "t_s": 6.0,
+      "tas_kt": 67.48,
+      "alt_m": 0.0,
+      "pitch_deg": 0.0,
+      "roll_deg": 0.0,
+      "fuel_kg": 4916.509
+     },
+     {
+      "t_s": 12.0,
+      "tas_kt": 133.29,
+      "alt_m": 0.0,
+      "pitch_deg": 0.0,
+      "roll_deg": 0.0,
+      "fuel_kg": 4903.017
+     },
+     {
+      "t_s": 18.0,
+      "tas_kt": 186.31,
+      "alt_m": 10.95,
+      "pitch_deg": 10.0,
+      "roll_deg": -0.0,
+      "fuel_kg": 4889.528
+     },
+     {
+      "t_s": 24.0,
+      "tas_kt": 229.31,
+      "alt_m": 75.42,
+      "pitch_deg": 10.0,
+      "roll_deg": -0.0,
+      "fuel_kg": 4876.071
+     },
+     {
+      "t_s": 30.0,
+      "tas_kt": 270.12,
+      "alt_m": 182.34,
+      "pitch_deg": 10.0,
+      "roll_deg": -0.0,
+      "fuel_kg": 4862.696
+     }
+    ],
+    "events": {
+     "liftoff": {
+      "t_s": 14.4,
+      "kt": 157.6,
+      "roll_m": 595.2
+     }
+    },
+    "max_alpha_deg": 12.09,
+    "max_g": 1.195,
+    "fuel_used_kg": 67.304,
+    "end": {
+     "x_m": 0.0,
+     "z_m": -2314.26,
+     "alt_m": 182.34,
+     "tas_kt": 270.12,
+     "mach": 0.409,
+     "yaw_deg": -0.0
+    }
+   },
+   "status": "DERIVED from Python re-implementation; Rust capture NOT RUN",
+   "numerics": {
+    "growth_of_1e-9_mps_perturbation_m": 2.47e-08,
+    "speed_growth_mps": 5.78e-10,
+    "difference_60Hz_vs_240Hz_m": 0.983
+   },
+   "comparison": {
+    "level_1_port_equivalence": "same timestep, same tick-by-tick inputs; compare every tick",
+    "position_m": 0.01,
+    "speed_mps": 0.001,
+    "attitude_deg": 0.001,
+    "fuel_kg": 0.0001,
+    "event_ticks": 1,
+    "level_2_physics": "compare against the physical source with the band in 16_REGRESSION_TESTING.md, never against the old program"
+   },
+   "physical_source": "US Navy fact file (figures not retrieved); NASA HARV aerodynamic reports are candidate sources"
+  },
+  {
+   "id": "CL-1",
+   "category": "climb",
+   "aircraft": "c172s",
+   "initial_state": {
+    "mode": "air",
+    "kt": 80,
+    "alt_m": 300,
+    "throttle": 1.0,
+    "heading_deg": 0,
+    "fuel": "full unless fuel_kg given",
+    "atmosphere": "model ISA, no wind"
+   },
+   "controls": [
+    {
+     "t0": 0.0,
+     "t1": 60,
+     "pitch": 0.0,
+     "roll": 0.0,
+     "yaw": 0.0,
+     "throttle_rate": 0.0,
+     "brake": false
+    }
+   ],
+   "controller": "open loop",
+   "duration_s": 60,
+   "timestep_s": "1/60",
+   "outputs": [
+    "t",
+    "ECEF position",
+    "local velocity",
+    "quaternion",
+    "body rates",
+    "alpha",
+    "beta",
+    "g",
+    "fuel",
+    "surfaces",
+    "events"
+   ],
+   "derived_reference": {
+    "checkpoints": [
+     {
+      "t_s": 12.0,
+      "tas_kt": 116.66,
+      "alt_m": 228.44,
+      "pitch_deg": 4.863,
+      "roll_deg": -0.0,
+      "fuel_kg": 144.883
+     },
+     {
+      "t_s": 24.0,
+      "tas_kt": 88.21,
+      "alt_m": 339.0,
+      "pitch_deg": 2.959,
+      "roll_deg": -0.0,
+      "fuel_kg": 144.766
+     },
+     {
+      "t_s": 36.0,
+      "tas_kt": 111.12,
+      "alt_m": 306.28,
+      "pitch_deg": 5.101,
+      "roll_deg": -0.0,
+      "fuel_kg": 144.649
+     },
+     {
+      "t_s": 48.0,
+      "tas_kt": 93.82,
+      "alt_m": 387.87,
+      "pitch_deg": 2.99,
+      "roll_deg": -0.0,
+      "fuel_kg": 144.533
+     },
+     {
+      "t_s": 60.0,
+      "tas_kt": 107.44,
+      "alt_m": 381.16,
+      "pitch_deg": 4.844,
+      "roll_deg": -0.0,
+      "fuel_kg": 144.418
+     }
+    ],
+    "events": {},
+    "max_alpha_deg": 3.87,
+    "max_g": 1.349,
+    "fuel_used_kg": 0.582,
+    "end": {
+     "x_m": 0.0,
+     "z_m": -3108.28,
+     "alt_m": 381.16,
+     "tas_kt": 107.44,
+     "mach": 0.163,
+     "yaw_deg": -0.0
+    }
+   },
+   "status": "DERIVED from Python re-implementation; Rust capture NOT RUN",
+   "numerics": {
+    "growth_of_1e-9_mps_perturbation_m": 9.88e-09,
+    "speed_growth_mps": 3.15e-10,
+    "difference_60Hz_vs_240Hz_m": 0.139
+   },
+   "comparison": {
+    "level_1_port_equivalence": "same timestep, same tick-by-tick inputs; compare every tick",
+    "position_m": 0.01,
+    "speed_mps": 0.001,
+    "attitude_deg": 0.001,
+    "fuel_kg": 0.0001,
+    "event_ticks": 1,
+    "level_2_physics": "compare against the physical source with the band in 16_REGRESSION_TESTING.md, never against the old program"
+   },
+   "physical_source": "Cessna 172S POH (sea level: 126 kt, 730 ft/min, 960 ft ground roll, 53/48 KCAS stall, 14,000 ft)"
+  },
+  {
+   "id": "CL-2",
+   "category": "climb",
+   "aircraft": "f16c",
+   "initial_state": {
+    "mode": "air",
+    "kt": 450,
+    "alt_m": 1000,
+    "throttle": 1.0,
+    "heading_deg": 0,
+    "fuel": "full unless fuel_kg given",
+    "atmosphere": "model ISA, no wind"
+   },
+   "controls": [
+    {
+     "t0": 0.0,
+     "t1": 1.5,
+     "pitch": 0.35,
+     "roll": 0.0,
+     "yaw": 0.0,
+     "throttle_rate": 0.0,
+     "brake": false
+    },
+    {
+     "t0": 1.5,
+     "t1": 20,
+     "pitch": 0.0,
+     "roll": 0.0,
+     "yaw": 0.0,
+     "throttle_rate": 0.0,
+     "brake": false
+    }
+   ],
+   "controller": "open loop",
+   "duration_s": 20,
+   "timestep_s": "1/60",
+   "outputs": [
+    "t",
+    "ECEF position",
+    "local velocity",
+    "quaternion",
+    "body rates",
+    "alpha",
+    "beta",
+    "g",
+    "fuel",
+    "surfaces",
+    "events"
+   ],
+   "derived_reference": {
+    "checkpoints": [
+     {
+      "t_s": 4.0,
+      "tas_kt": 452.84,
+      "alt_m": 1345.04,
+      "pitch_deg": 39.945,
+      "roll_deg": -0.0,
+      "fuel_kg": 3158.172
+     },
+     {
+      "t_s": 8.0,
+      "tas_kt": 470.71,
+      "alt_m": 1939.37,
+      "pitch_deg": 39.945,
+      "roll_deg": -0.0,
+      "fuel_kg": 3141.942
+     },
+     {
+      "t_s": 12.0,
+      "tas_kt": 485.43,
+      "alt_m": 2559.09,
+      "pitch_deg": 39.945,
+      "roll_deg": -0.0,
+      "fuel_kg": 3126.391
+     },
+     {
+      "t_s": 16.0,
+      "tas_kt": 497.12,
+      "alt_m": 3195.82,
+      "pitch_deg": 39.945,
+      "roll_deg": -0.0,
+      "fuel_kg": 3111.522
+     },
+     {
+      "t_s": 20.0,
+      "tas_kt": 505.95,
+      "alt_m": 3845.32,
+      "pitch_deg": 39.945,
+      "roll_deg": -0.0,
+      "fuel_kg": 3097.33
+     }
+    ],
+    "events": {},
+    "max_alpha_deg": 18.29,
+    "max_g": 8.671,
+    "fuel_used_kg": 77.67,
+    "end": {
+     "x_m": 0.0,
+     "z_m": -3930.37,
+     "alt_m": 3845.32,
+     "tas_kt": 505.95,
+     "mach": 0.8,
+     "yaw_deg": -0.0
+    }
+   },
+   "status": "DERIVED from Python re-implementation; Rust capture NOT RUN",
+   "numerics": {
+    "growth_of_1e-9_mps_perturbation_m": 2.52e-08,
+    "speed_growth_mps": 1.21e-09,
+    "difference_60Hz_vs_240Hz_m": 4.745
+   },
+   "comparison": {
+    "level_1_port_equivalence": "same timestep, same tick-by-tick inputs; compare every tick",
+    "position_m": 0.01,
+    "speed_mps": 0.001,
+    "attitude_deg": 0.001,
+    "fuel_kg": 0.0001,
+    "event_ticks": 1,
+    "level_2_physics": "compare against the physical source with the band in 16_REGRESSION_TESTING.md, never against the old program"
+   },
+   "physical_source": "USAF fact sheet (27,000 lbf class thrust, 19,700 lb empty, 9 g); full flight-manual data not obtained"
+  },
+  {
+   "id": "CR-1",
+   "category": "cruise",
+   "aircraft": "da40ng",
+   "initial_state": {
+    "mode": "air",
+    "kt": 120,
+    "alt_m": 1829,
+    "heading_deg": 0,
+    "fuel": "full unless fuel_kg given",
+    "atmosphere": "model ISA, no wind"
+   },
+   "controls": [
+    {
+     "t0": 0.0,
+     "t1": 120,
+     "pitch": 0.0,
+     "roll": 0.0,
+     "yaw": 0.0,
+     "throttle_rate": 0.0,
+     "brake": false
+    }
+   ],
+   "controller": "open loop",
+   "duration_s": 120,
+   "timestep_s": "1/60",
+   "outputs": [
+    "t",
+    "ECEF position",
+    "local velocity",
+    "quaternion",
+    "body rates",
+    "alpha",
+    "beta",
+    "g",
+    "fuel",
+    "surfaces",
+    "events"
+   ],
+   "derived_reference": {
+    "checkpoints": [
+     {
+      "t_s": 24.0,
+      "tas_kt": 129.52,
+      "alt_m": 1773.48,
+      "pitch_deg": 5.608,
+      "roll_deg": -0.0,
+      "fuel_kg": 88.905
+     },
+     {
+      "t_s": 48.0,
+      "tas_kt": 135.68,
+      "alt_m": 1734.93,
+      "pitch_deg": 2.0,
+      "roll_deg": -0.0,
+      "fuel_kg": 88.809
+     },
+     {
+      "t_s": 72.0,
+      "tas_kt": 133.26,
+      "alt_m": 1727.58,
+      "pitch_deg": -1.23,
+      "roll_deg": -0.0,
+      "fuel_kg": 88.714
+     },
+     {
+      "t_s": 96.0,
+      "tas_kt": 128.91,
+      "alt_m": 1723.98,
+      "pitch_deg": -0.729,
+      "roll_deg": -0.0,
+      "fuel_kg": 88.618
+     },
+     {
+      "t_s": 120.0,
+      "tas_kt": 128.28,
+      "alt_m": 1706.45,
+      "pitch_deg": 1.212,
+      "roll_deg": -0.0,
+      "fuel_kg": 88.522
+     }
+    ],
+    "events": {},
+    "max_alpha_deg": 2.24,
+    "max_g": 1.14,
+    "fuel_used_kg": 0.478,
+    "end": {
+     "x_m": 0.0,
+     "z_m": -8050.7,
+     "alt_m": 1706.45,
+     "tas_kt": 128.28,
+     "mach": 0.198,
+     "yaw_deg": -0.0
+    }
+   },
+   "status": "DERIVED from Python re-implementation; Rust capture NOT RUN",
+   "numerics": {
+    "growth_of_1e-9_mps_perturbation_m": 7.26e-09,
+    "speed_growth_mps": 2.07e-10,
+    "difference_60Hz_vs_240Hz_m": 0.122
+   },
+   "comparison": {
+    "level_1_port_equivalence": "same timestep, same tick-by-tick inputs; compare every tick",
+    "position_m": 0.01,
+    "speed_mps": 0.001,
+    "attitude_deg": 0.001,
+    "fuel_kg": 0.0001,
+    "event_ticks": 1,
+    "level_2_physics": "compare against the physical source with the band in 16_REGRESSION_TESTING.md, never against the old program"
+   },
+   "physical_source": "Diamond DA40 tech-specs page (154 kt TAS at 16,000 ft MCP, 651 ft/min, 397 m ground roll, 52 KIAS/58 KCAS landing stall, 16,400 ft)"
+  },
+  {
+   "id": "CR-2",
+   "category": "cruise",
+   "aircraft": "f18c",
+   "initial_state": {
+    "mode": "air",
+    "kt": 450,
+    "alt_m": 9144,
+    "heading_deg": 0,
+    "fuel": "full unless fuel_kg given",
+    "atmosphere": "model ISA, no wind"
+   },
+   "controls": [
+    {
+     "t0": 0.0,
+     "t1": 120,
+     "pitch": 0.0,
+     "roll": 0.0,
+     "yaw": 0.0,
+     "throttle_rate": 0.0,
+     "brake": false
+    }
+   ],
+   "controller": "open loop",
+   "duration_s": 120,
+   "timestep_s": "1/60",
+   "outputs": [
+    "t",
+    "ECEF position",
+    "local velocity",
+    "quaternion",
+    "body rates",
+    "alpha",
+    "beta",
+    "g",
+    "fuel",
+    "surfaces",
+    "events"
+   ],
+   "derived_reference": {
+    "checkpoints": [
+     {
+      "t_s": 24.0,
+      "tas_kt": 449.87,
+      "alt_m": 9147.02,
+      "pitch_deg": 4.21,
+      "roll_deg": -0.0,
+      "fuel_kg": 4921.595
+     },
+     {
+      "t_s": 48.0,
+      "tas_kt": 449.77,
+      "alt_m": 9150.15,
+      "pitch_deg": 4.21,
+      "roll_deg": -0.0,
+      "fuel_kg": 4913.193
+     },
+     {
+      "t_s": 72.0,
+      "tas_kt": 449.7,
+      "alt_m": 9153.17,
+      "pitch_deg": 4.21,
+      "roll_deg": -0.0,
+      "fuel_kg": 4904.793
+     },
+     {
+      "t_s": 96.0,
+      "tas_kt": 449.64,
+      "alt_m": 9156.12,
+      "pitch_deg": 4.21,
+      "roll_deg": -0.0,
+      "fuel_kg": 4896.395
+     },
+     {
+      "t_s": 120.0,
+      "tas_kt": 449.6,
+      "alt_m": 9159.04,
+      "pitch_deg": 4.21,
+      "roll_deg": -0.0,
+      "fuel_kg": 4887.999
+     }
+    ],
+    "events": {},
+    "max_alpha_deg": 4.21,
+    "max_g": 1.004,
+    "fuel_used_kg": 42.001,
+    "end": {
+     "x_m": 0.0,
+     "z_m": -27764.84,
+     "alt_m": 9159.04,
+     "tas_kt": 449.6,
+     "mach": 0.763,
+     "yaw_deg": -0.0
+    }
+   },
+   "status": "DERIVED from Python re-implementation; Rust capture NOT RUN",
+   "numerics": {
+    "growth_of_1e-9_mps_perturbation_m": 7.58e-08,
+    "speed_growth_mps": 3.7e-10,
+    "difference_60Hz_vs_240Hz_m": 0.002
+   },
+   "comparison": {
+    "level_1_port_equivalence": "same timestep, same tick-by-tick inputs; compare every tick",
+    "position_m": 0.01,
+    "speed_mps": 0.001,
+    "attitude_deg": 0.001,
+    "fuel_kg": 0.0001,
+    "event_ticks": 1,
+    "level_2_physics": "compare against the physical source with the band in 16_REGRESSION_TESTING.md, never against the old program"
+   },
+   "physical_source": "US Navy fact file (figures not retrieved); NASA HARV aerodynamic reports are candidate sources"
+  },
+  {
+   "id": "TU-1",
+   "category": "sustained_turn",
+   "aircraft": "f16c",
+   "initial_state": {
+    "mode": "air",
+    "kt": 350,
+    "alt_m": 4572,
+    "throttle": 1.0,
+    "bank_deg": 60,
+    "heading_deg": 0,
+    "fuel": "full unless fuel_kg given",
+    "atmosphere": "model ISA, no wind"
+   },
+   "controls": [
+    {
+     "t0": 0.0,
+     "t1": 30,
+     "pitch": 0.0,
+     "roll": 0.0,
+     "yaw": 0.0,
+     "throttle_rate": 0.0,
+     "brake": false
+    }
+   ],
+   "controller": "open loop",
+   "duration_s": 30,
+   "timestep_s": "1/60",
+   "outputs": [
+    "t",
+    "ECEF position",
+    "local velocity",
+    "quaternion",
+    "body rates",
+    "alpha",
+    "beta",
+    "g",
+    "fuel",
+    "surfaces",
+    "events"
+   ],
+   "derived_reference": {
+    "checkpoints": [
+     {
+      "t_s": 6.0,
+      "tas_kt": 415.65,
+      "alt_m": 4581.25,
+      "pitch_deg": 5.72,
+      "roll_deg": 63.692,
+      "fuel_kg": 3155.311
+     },
+     {
+      "t_s": 12.0,
+      "tas_kt": 475.63,
+      "alt_m": 4636.46,
+      "pitch_deg": 6.392,
+      "roll_deg": 67.111,
+      "fuel_kg": 3135.668
+     },
+     {
+      "t_s": 18.0,
+      "tas_kt": 533.04,
+      "alt_m": 4727.78,
+      "pitch_deg": 5.738,
+      "roll_deg": 70.371,
+      "fuel_kg": 3116.137
+     },
+     {
+      "t_s": 24.0,
+      "tas_kt": 589.91,
+      "alt_m": 4811.33,
+      "pitch_deg": 3.874,
+      "roll_deg": 72.724,
+      "fuel_kg": 3096.739
+     },
+     {
+      "t_s": 30.0,
+      "tas_kt": 640.36,
+      "alt_m": 4844.89,
+      "pitch_deg": 1.456,
+      "roll_deg": 73.921,
+      "fuel_kg": 3077.432
+     }
+    ],
+    "events": {},
+    "max_alpha_deg": 9.71,
+    "max_g": 2.546,
+    "fuel_used_kg": 97.568,
+    "end": {
+     "x_m": 5704.55,
+     "z_m": -154.55,
+     "alt_m": 4844.89,
+     "tas_kt": 640.36,
+     "mach": 1.026,
+     "yaw_deg": -154.7
+    }
+   },
+   "status": "DERIVED from Python re-implementation; Rust capture NOT RUN",
+   "numerics": {
+    "growth_of_1e-9_mps_perturbation_m": 8.79e-08,
+    "speed_growth_mps": 6.34e-10,
+    "difference_60Hz_vs_240Hz_m": 7.404
+   },
+   "comparison": {
+    "level_1_port_equivalence": "same timestep, same tick-by-tick inputs; compare every tick",
+    "position_m": 0.01,
+    "speed_mps": 0.001,
+    "attitude_deg": 0.001,
+    "fuel_kg": 0.0001,
+    "event_ticks": 1,
+    "level_2_physics": "compare against the physical source with the band in 16_REGRESSION_TESTING.md, never against the old program"
+   },
+   "physical_source": "USAF fact sheet (27,000 lbf class thrust, 19,700 lb empty, 9 g); full flight-manual data not obtained"
+  },
+  {
+   "id": "TU-2",
+   "category": "sustained_turn",
+   "aircraft": "c172s",
+   "initial_state": {
+    "mode": "air",
+    "kt": 95,
+    "alt_m": 1000,
+    "throttle": 1.0,
+    "bank_deg": 30,
+    "heading_deg": 0,
+    "fuel": "full unless fuel_kg given",
+    "atmosphere": "model ISA, no wind"
+   },
+   "controls": [
+    {
+     "t0": 0.0,
+     "t1": 30,
+     "pitch": 0.06,
+     "roll": 0.0,
+     "yaw": 0.0,
+     "throttle_rate": 0.0,
+     "brake": false
+    }
+   ],
+   "controller": "open loop",
+   "duration_s": 30,
+   "timestep_s": "1/60",
+   "outputs": [
+    "t",
+    "ECEF position",
+    "local velocity",
+    "quaternion",
+    "body rates",
+    "alpha",
+    "beta",
+    "g",
+    "fuel",
+    "surfaces",
+    "events"
+   ],
+   "derived_reference": {
+    "checkpoints": [
+     {
+      "t_s": 6.0,
+      "tas_kt": 103.23,
+      "alt_m": 990.99,
+      "pitch_deg": 1.722,
+      "roll_deg": 30.727,
+      "fuel_kg": 144.946
+     },
+     {
+      "t_s": 12.0,
+      "tas_kt": 103.72,
+      "alt_m": 997.84,
+      "pitch_deg": 6.569,
+      "roll_deg": 33.49,
+      "fuel_kg": 144.892
+     },
+     {
+      "t_s": 18.0,
+      "tas_kt": 100.21,
+      "alt_m": 1017.97,
+      "pitch_deg": 5.958,
+      "roll_deg": 38.373,
+      "fuel_kg": 144.838
+     },
+     {
+      "t_s": 24.0,
+      "tas_kt": 103.77,
+      "alt_m": 1018.76,
+      "pitch_deg": 1.612,
+      "roll_deg": 41.163,
+      "fuel_kg": 144.784
+     },
+     {
+      "t_s": 30.0,
+      "tas_kt": 109.48,
+      "alt_m": 1007.53,
+      "pitch_deg": 2.163,
+      "roll_deg": 42.376,
+      "fuel_kg": 144.73
+     }
+    ],
+    "events": {},
+    "max_alpha_deg": 2.17,
+    "max_g": 1.346,
+    "fuel_used_kg": 0.27,
+    "end": {
+     "x_m": 862.27,
+     "z_m": 49.39,
+     "alt_m": 1007.53,
+     "tas_kt": 109.48,
+     "mach": 0.167,
+     "yaw_deg": 155.81
+    }
+   },
+   "status": "DERIVED from Python re-implementation; Rust capture NOT RUN",
+   "numerics": {
+    "growth_of_1e-9_mps_perturbation_m": 2.96e-08,
+    "speed_growth_mps": 8.51e-11,
+    "difference_60Hz_vs_240Hz_m": 2.29
+   },
+   "comparison": {
+    "level_1_port_equivalence": "same timestep, same tick-by-tick inputs; compare every tick",
+    "position_m": 0.01,
+    "speed_mps": 0.001,
+    "attitude_deg": 0.001,
+    "fuel_kg": 0.0001,
+    "event_ticks": 1,
+    "level_2_physics": "compare against the physical source with the band in 16_REGRESSION_TESTING.md, never against the old program"
+   },
+   "physical_source": "Cessna 172S POH (sea level: 126 kt, 730 ft/min, 960 ft ground roll, 53/48 KCAS stall, 14,000 ft)"
+  },
+  {
+   "id": "SL-1",
+   "category": "stall",
+   "aircraft": "c172s",
+   "initial_state": {
+    "mode": "air",
+    "kt": 65,
+    "alt_m": 1500,
+    "throttle": 0.0,
+    "heading_deg": 0,
+    "fuel": "full unless fuel_kg given",
+    "atmosphere": "model ISA, no wind"
+   },
+   "controls": [
+    {
+     "t0": 0.0,
+     "t1": 10,
+     "pitch": 1.0,
+     "roll": 0.0,
+     "yaw": 0.0,
+     "throttle_rate": 0.0,
+     "brake": false
+    },
+    {
+     "t0": 10,
+     "t1": 15,
+     "pitch": 0.0,
+     "roll": 0.0,
+     "yaw": 0.0,
+     "throttle_rate": 0.0,
+     "brake": false
+    }
+   ],
+   "controller": "open loop",
+   "duration_s": 15,
+   "timestep_s": "1/60",
+   "outputs": [
+    "t",
+    "ECEF position",
+    "local velocity",
+    "quaternion",
+    "body rates",
+    "alpha",
+    "beta",
+    "g",
+    "fuel",
+    "surfaces",
+    "events"
+   ],
+   "derived_reference": {
+    "checkpoints": [
+     {
+      "t_s": 3.0,
+      "tas_kt": 55.71,
+      "alt_m": 1505.21,
+      "pitch_deg": 23.068,
+      "roll_deg": -0.0,
+      "fuel_kg": 145.0
+     },
+     {
+      "t_s": 6.0,
+      "tas_kt": 52.73,
+      "alt_m": 1502.96,
+      "pitch_deg": 11.4,
+      "roll_deg": -0.0,
+      "fuel_kg": 145.0
+     },
+     {
+      "t_s": 9.0,
+      "tas_kt": 59.12,
+      "alt_m": 1485.71,
+      "pitch_deg": 6.234,
+      "roll_deg": -0.0,
+      "fuel_kg": 145.0
+     },
+     {
+      "t_s": 12.0,
+      "tas_kt": 67.19,
+      "alt_m": 1464.33,
+      "pitch_deg": -18.181,
+      "roll_deg": -0.0,
+      "fuel_kg": 145.0
+     },
+     {
+      "t_s": 15.0,
+      "tas_kt": 91.84,
+      "alt_m": 1404.9,
+      "pitch_deg": -33.585,
+      "roll_deg": -0.0,
+      "fuel_kg": 145.0
+     }
+    ],
+    "events": {},
+    "max_alpha_deg": 19.39,
+    "max_g": 1.368,
+    "fuel_used_kg": 0.0,
+    "end": {
+     "x_m": 0.0,
+     "z_m": -458.44,
+     "alt_m": 1404.9,
+     "tas_kt": 91.84,
+     "mach": 0.141,
+     "yaw_deg": -0.0
+    }
+   },
+   "status": "DERIVED from Python re-implementation; Rust capture NOT RUN",
+   "numerics": {
+    "growth_of_1e-9_mps_perturbation_m": 5.24e-10,
+    "speed_growth_mps": 6.68e-10,
+    "difference_60Hz_vs_240Hz_m": 0.791
+   },
+   "comparison": {
+    "level_1_port_equivalence": "same timestep, same tick-by-tick inputs; compare every tick",
+    "position_m": 0.01,
+    "speed_mps": 0.001,
+    "attitude_deg": 0.001,
+    "fuel_kg": 0.0001,
+    "event_ticks": 1,
+    "level_2_physics": "compare against the physical source with the band in 16_REGRESSION_TESTING.md, never against the old program"
+   },
+   "physical_source": "Cessna 172S POH (sea level: 126 kt, 730 ft/min, 960 ft ground roll, 53/48 KCAS stall, 14,000 ft)"
+  },
+  {
+   "id": "SL-2",
+   "category": "stall",
+   "aircraft": "f18c",
+   "initial_state": {
+    "mode": "air",
+    "kt": 170,
+    "alt_m": 3000,
+    "throttle": 0.0,
+    "heading_deg": 0,
+    "fuel": "full unless fuel_kg given",
+    "atmosphere": "model ISA, no wind"
+   },
+   "controls": [
+    {
+     "t0": 0.0,
+     "t1": 10,
+     "pitch": 1.0,
+     "roll": 0.0,
+     "yaw": 0.0,
+     "throttle_rate": 0.0,
+     "brake": false
+    },
+    {
+     "t0": 10,
+     "t1": 15,
+     "pitch": 0.0,
+     "roll": 0.0,
+     "yaw": 0.0,
+     "throttle_rate": 0.0,
+     "brake": false
+    }
+   ],
+   "controller": "open loop",
+   "duration_s": 15,
+   "timestep_s": "1/60",
+   "outputs": [
+    "t",
+    "ECEF position",
+    "local velocity",
+    "quaternion",
+    "body rates",
+    "alpha",
+    "beta",
+    "g",
+    "fuel",
+    "surfaces",
+    "events"
+   ],
+   "derived_reference": {
+    "checkpoints": [
+     {
+      "t_s": 3.0,
+      "tas_kt": 154.95,
+      "alt_m": 3007.92,
+      "pitch_deg": 27.246,
+      "roll_deg": -0.0,
+      "fuel_kg": 4930.0
+     },
+     {
+      "t_s": 6.0,
+      "tas_kt": 139.11,
+      "alt_m": 3024.69,
+      "pitch_deg": 27.477,
+      "roll_deg": -0.0,
+      "fuel_kg": 4930.0
+     },
+     {
+      "t_s": 9.0,
+      "tas_kt": 127.66,
+      "alt_m": 3031.95,
+      "pitch_deg": 23.112,
+      "roll_deg": -0.0,
+      "fuel_kg": 4930.0
+     },
+     {
+      "t_s": 12.0,
+      "tas_kt": 123.18,
+      "alt_m": 3018.51,
+      "pitch_deg": 15.413,
+      "roll_deg": -0.0,
+      "fuel_kg": 4930.0
+     },
+     {
+      "t_s": 15.0,
+      "tas_kt": 125.7,
+      "alt_m": 2981.58,
+      "pitch_deg": 8.535,
+      "roll_deg": -0.0,
+      "fuel_kg": 4930.0
+     }
+    ],
+    "events": {},
+    "max_alpha_deg": 24.49,
+    "max_g": 1.263,
+    "fuel_used_kg": 0.0,
+    "end": {
+     "x_m": 0.0,
+     "z_m": -1061.68,
+     "alt_m": 2981.58,
+     "tas_kt": 125.7,
+     "mach": 0.197,
+     "yaw_deg": -0.0
+    }
+   },
+   "status": "DERIVED from Python re-implementation; Rust capture NOT RUN",
+   "numerics": {
+    "growth_of_1e-9_mps_perturbation_m": 1.11e-08,
+    "speed_growth_mps": 5.64e-10,
+    "difference_60Hz_vs_240Hz_m": 0.571
+   },
+   "comparison": {
+    "level_1_port_equivalence": "same timestep, same tick-by-tick inputs; compare every tick",
+    "position_m": 0.01,
+    "speed_mps": 0.001,
+    "attitude_deg": 0.001,
+    "fuel_kg": 0.0001,
+    "event_ticks": 1,
+    "level_2_physics": "compare against the physical source with the band in 16_REGRESSION_TESTING.md, never against the old program"
+   },
+   "physical_source": "US Navy fact file (figures not retrieved); NASA HARV aerodynamic reports are candidate sources"
+  },
+  {
+   "id": "SS-1",
+   "category": "supersonic",
+   "aircraft": "f16c",
+   "initial_state": {
+    "mode": "air",
+    "kt": 550,
+    "alt_m": 10973,
+    "throttle": 1.0,
+    "heading_deg": 0,
+    "fuel": "full unless fuel_kg given",
+    "atmosphere": "model ISA, no wind"
+   },
+   "controls": [
+    {
+     "t0": 0.0,
+     "t1": 180,
+     "pitch": 0.0,
+     "roll": 0.0,
+     "yaw": 0.0,
+     "throttle_rate": 0.0,
+     "brake": false
+    }
+   ],
+   "controller": "open loop",
+   "duration_s": 180,
+   "timestep_s": "1/60",
+   "outputs": [
+    "t",
+    "ECEF position",
+    "local velocity",
+    "quaternion",
+    "body rates",
+    "alpha",
+    "beta",
+    "g",
+    "fuel",
+    "surfaces",
+    "events"
+   ],
+   "derived_reference": {
+    "checkpoints": [
+     {
+      "t_s": 36.0,
+      "tas_kt": 702.92,
+      "alt_m": 11203.52,
+      "pitch_deg": 3.803,
+      "roll_deg": -0.0,
+      "fuel_kg": 3105.577
+     },
+     {
+      "t_s": 72.0,
+      "tas_kt": 788.38,
+      "alt_m": 11681.39,
+      "pitch_deg": 3.803,
+      "roll_deg": -0.0,
+      "fuel_kg": 3038.94
+     },
+     {
+      "t_s": 108.0,
+      "tas_kt": 844.8,
+      "alt_m": 12270.57,
+      "pitch_deg": 3.803,
+      "roll_deg": -0.0,
+      "fuel_kg": 2976.158
+     },
+     {
+      "t_s": 144.0,
+      "tas_kt": 884.67,
+      "alt_m": 12908.32,
+      "pitch_deg": 3.803,
+      "roll_deg": -0.0,
+      "fuel_kg": 2917.51
+     },
+     {
+      "t_s": 180.0,
+      "tas_kt": 914.93,
+      "alt_m": 13559.59,
+      "pitch_deg": 3.803,
+      "roll_deg": -0.0,
+      "fuel_kg": 2862.901
+     }
+    ],
+    "events": {},
+    "max_alpha_deg": 3.8,
+    "max_g": 1.026,
+    "fuel_used_kg": 312.099,
+    "end": {
+     "x_m": 0.0,
+     "z_m": -73502.17,
+     "alt_m": 13559.59,
+     "tas_kt": 914.93,
+     "mach": 1.595,
+     "yaw_deg": -0.0
+    }
+   },
+   "status": "DERIVED from Python re-implementation; Rust capture NOT RUN",
+   "numerics": {
+    "growth_of_1e-9_mps_perturbation_m": 5.24e-08,
+    "speed_growth_mps": 1.04e-10,
+    "difference_60Hz_vs_240Hz_m": 2.39
+   },
+   "comparison": {
+    "level_1_port_equivalence": "same timestep, same tick-by-tick inputs; compare every tick",
+    "position_m": 0.01,
+    "speed_mps": 0.001,
+    "attitude_deg": 0.001,
+    "fuel_kg": 0.0001,
+    "event_ticks": 1,
+    "level_2_physics": "compare against the physical source with the band in 16_REGRESSION_TESTING.md, never against the old program"
+   },
+   "physical_source": "USAF fact sheet (27,000 lbf class thrust, 19,700 lb empty, 9 g); full flight-manual data not obtained"
+  },
+  {
+   "id": "FB-1",
+   "category": "fuel_burn",
+   "aircraft": "f16c",
+   "initial_state": {
+    "mode": "air",
+    "kt": 500,
+    "alt_m": 6096,
+    "throttle": 1.0,
+    "heading_deg": 0,
+    "fuel": "full unless fuel_kg given",
+    "atmosphere": "model ISA, no wind"
+   },
+   "controls": [
+    {
+     "t0": 0.0,
+     "t1": 120,
+     "pitch": 0.0,
+     "roll": 0.0,
+     "yaw": 0.0,
+     "throttle_rate": 0.0,
+     "brake": false
+    }
+   ],
+   "controller": "open loop",
+   "duration_s": 120,
+   "timestep_s": "1/60",
+   "outputs": [
+    "t",
+    "ECEF position",
+    "local velocity",
+    "quaternion",
+    "body rates",
+    "alpha",
+    "beta",
+    "g",
+    "fuel",
+    "surfaces",
+    "events"
+   ],
+   "derived_reference": {
+    "checkpoints": [
+     {
+      "t_s": 24.0,
+      "tas_kt": 689.47,
+      "alt_m": 6226.46,
+      "pitch_deg": 2.318,
+      "roll_deg": -0.0,
+      "fuel_kg": 3105.147
+     },
+     {
+      "t_s": 48.0,
+      "tas_kt": 761.33,
+      "alt_m": 6480.66,
+      "pitch_deg": 2.318,
+      "roll_deg": -0.0,
+      "fuel_kg": 3036.407
+     },
+     {
+      "t_s": 72.0,
+      "tas_kt": 804.98,
+      "alt_m": 6784.35,
+      "pitch_deg": 2.318,
+      "roll_deg": -0.0,
+      "fuel_kg": 2969.173
+     },
+     {
+      "t_s": 96.0,
+      "tas_kt": 832.99,
+      "alt_m": 7114.7,
+      "pitch_deg": 2.318,
+      "roll_deg": -0.0,
+      "fuel_kg": 2903.616
+     },
+     {
+      "t_s": 120.0,
+      "tas_kt": 852.33,
+      "alt_m": 7459.61,
+      "pitch_deg": 2.318,
+      "roll_deg": -0.0,
+      "fuel_kg": 2839.811
+     }
+    ],
+    "events": {},
+    "max_alpha_deg": 2.32,
+    "max_g": 1.035,
+    "fuel_used_kg": 335.189,
+    "end": {
+     "x_m": 0.0,
+     "z_m": -46769.79,
+     "alt_m": 7459.61,
+     "tas_kt": 852.33,
+     "mach": 1.413,
+     "yaw_deg": -0.0
+    }
+   },
+   "status": "DERIVED from Python re-implementation; Rust capture NOT RUN",
+   "numerics": {
+    "growth_of_1e-9_mps_perturbation_m": 3.06e-08,
+    "speed_growth_mps": 5.78e-11,
+    "difference_60Hz_vs_240Hz_m": 2.259
+   },
+   "comparison": {
+    "level_1_port_equivalence": "same timestep, same tick-by-tick inputs; compare every tick",
+    "position_m": 0.01,
+    "speed_mps": 0.001,
+    "attitude_deg": 0.001,
+    "fuel_kg": 0.0001,
+    "event_ticks": 1,
+    "level_2_physics": "compare against the physical source with the band in 16_REGRESSION_TESTING.md, never against the old program"
+   },
+   "physical_source": "USAF fact sheet (27,000 lbf class thrust, 19,700 lb empty, 9 g); full flight-manual data not obtained"
+  },
+  {
+   "id": "FB-2",
+   "category": "fuel_burn",
+   "aircraft": "da40ng",
+   "initial_state": {
+    "mode": "air",
+    "kt": 120,
+    "alt_m": 1829,
+    "throttle": 1.0,
+    "fuel_kg": 0.5,
+    "heading_deg": 0,
+    "fuel": "full unless fuel_kg given",
+    "atmosphere": "model ISA, no wind"
+   },
+   "controls": [
+    {
+     "t0": 0.0,
+     "t1": 90,
+     "pitch": 0.0,
+     "roll": 0.0,
+     "yaw": 0.0,
+     "throttle_rate": 0.0,
+     "brake": false
+    }
+   ],
+   "controller": "open loop",
+   "duration_s": 90,
+   "timestep_s": "1/60",
+   "outputs": [
+    "t",
+    "ECEF position",
+    "local velocity",
+    "quaternion",
+    "body rates",
+    "alpha",
+    "beta",
+    "g",
+    "fuel",
+    "surfaces",
+    "events"
+   ],
+   "derived_reference": {
+    "checkpoints": [
+     {
+      "t_s": 18.0,
+      "tas_kt": 136.8,
+      "alt_m": 1803.96,
+      "pitch_deg": 6.219,
+      "roll_deg": -0.0,
+      "fuel_kg": 0.383
+     },
+     {
+      "t_s": 36.0,
+      "tas_kt": 130.21,
+      "alt_m": 1871.6,
+      "pitch_deg": -1.185,
+      "roll_deg": -0.0,
+      "fuel_kg": 0.266
+     },
+     {
+      "t_s": 54.0,
+      "tas_kt": 129.6,
+      "alt_m": 1904.14,
+      "pitch_deg": 5.847,
+      "roll_deg": -0.0,
+      "fuel_kg": 0.15
+     },
+     {
+      "t_s": 72.0,
+      "tas_kt": 135.02,
+      "alt_m": 1924.83,
+      "pitch_deg": 1.116,
+      "roll_deg": -0.0,
+      "fuel_kg": 0.034
+     },
+     {
+      "t_s": 90.0,
+      "tas_kt": 124.53,
+      "alt_m": 1913.1,
+      "pitch_deg": -7.465,
+      "roll_deg": -0.0,
+      "fuel_kg": 0.0
+     }
+    ],
+    "events": {},
+    "max_alpha_deg": 2.24,
+    "max_g": 1.142,
+    "fuel_used_kg": 0.5,
+    "end": {
+     "x_m": 0.0,
+     "z_m": -6037.95,
+     "alt_m": 1913.1,
+     "tas_kt": 124.53,
+     "mach": 0.192,
+     "yaw_deg": -0.0
+    }
+   },
+   "status": "DERIVED from Python re-implementation; Rust capture NOT RUN",
+   "numerics": {
+    "growth_of_1e-9_mps_perturbation_m": 5.91e-09,
+    "speed_growth_mps": 2.84e-10,
+    "difference_60Hz_vs_240Hz_m": 0.057
+   },
+   "comparison": {
+    "level_1_port_equivalence": "same timestep, same tick-by-tick inputs; compare every tick",
+    "position_m": 0.01,
+    "speed_mps": 0.001,
+    "attitude_deg": 0.001,
+    "fuel_kg": 0.0001,
+    "event_ticks": 1,
+    "level_2_physics": "compare against the physical source with the band in 16_REGRESSION_TESTING.md, never against the old program"
+   },
+   "physical_source": "Diamond DA40 tech-specs page (154 kt TAS at 16,000 ft MCP, 651 ft/min, 397 m ground roll, 52 KIAS/58 KCAS landing stall, 16,400 ft)"
+  },
+  {
+   "id": "AP-1",
+   "category": "approach",
+   "aircraft": "c172s",
+   "initial_state": {
+    "mode": "air",
+    "kt": 65,
+    "alt_m": 150,
+    "flaps": 3,
+    "gear": 1.0,
+    "gamma_deg": -3,
+    "heading_deg": 0,
+    "fuel": "full unless fuel_kg given",
+    "atmosphere": "model ISA, no wind"
+   },
+   "controls": [
+    {
+     "t0": 0.0,
+     "t1": 60,
+     "pitch": 0.0,
+     "roll": 0.0,
+     "yaw": 0.0,
+     "throttle_rate": 0.0,
+     "brake": false
+    }
+   ],
+   "controller": "open loop",
+   "duration_s": 60,
+   "timestep_s": "1/60",
+   "outputs": [
+    "t",
+    "ECEF position",
+    "local velocity",
+    "quaternion",
+    "body rates",
+    "alpha",
+    "beta",
+    "g",
+    "fuel",
+    "surfaces",
+    "events"
+   ],
+   "derived_reference": {
+    "checkpoints": [
+     {
+      "t_s": 12.0,
+      "tas_kt": 65.33,
+      "alt_m": 128.21,
+      "pitch_deg": -2.296,
+      "roll_deg": -0.0,
+      "fuel_kg": 144.953
+     },
+     {
+      "t_s": 24.0,
+      "tas_kt": 65.46,
+      "alt_m": 107.01,
+      "pitch_deg": -2.586,
+      "roll_deg": -0.0,
+      "fuel_kg": 144.905
+     },
+     {
+      "t_s": 36.0,
+      "tas_kt": 65.29,
+      "alt_m": 86.42,
+      "pitch_deg": -2.778,
+      "roll_deg": -0.0,
+      "fuel_kg": 144.858
+     },
+     {
+      "t_s": 48.0,
+      "tas_kt": 65.09,
+      "alt_m": 65.87,
+      "pitch_deg": -2.698,
+      "roll_deg": -0.0,
+      "fuel_kg": 144.81
+     },
+     {
+      "t_s": 60.0,
+      "tas_kt": 65.03,
+      "alt_m": 45.14,
+      "pitch_deg": -2.573,
+      "roll_deg": -0.0,
+      "fuel_kg": 144.762
+     }
+    ],
+    "events": {},
+    "max_alpha_deg": 0.49,
+    "max_g": 1.009,
+    "fuel_used_kg": 0.238,
+    "end": {
+     "x_m": 0.0,
+     "z_m": -2011.19,
+     "alt_m": 45.14,
+     "tas_kt": 65.03,
+     "mach": 0.098,
+     "yaw_deg": -0.0
+    }
+   },
+   "status": "DERIVED from Python re-implementation; Rust capture NOT RUN",
+   "numerics": {
+    "growth_of_1e-9_mps_perturbation_m": 2.93e-09,
+    "speed_growth_mps": 1.46e-10,
+    "difference_60Hz_vs_240Hz_m": 0.003
+   },
+   "comparison": {
+    "level_1_port_equivalence": "same timestep, same tick-by-tick inputs; compare every tick",
+    "position_m": 0.01,
+    "speed_mps": 0.001,
+    "attitude_deg": 0.001,
+    "fuel_kg": 0.0001,
+    "event_ticks": 1,
+    "level_2_physics": "compare against the physical source with the band in 16_REGRESSION_TESTING.md, never against the old program"
+   },
+   "physical_source": "Cessna 172S POH (sea level: 126 kt, 730 ft/min, 960 ft ground roll, 53/48 KCAS stall, 14,000 ft)"
+  },
+  {
+   "id": "AP-2",
+   "category": "approach",
+   "aircraft": "f18c",
+   "initial_state": {
+    "mode": "air",
+    "kt": 135,
+    "alt_m": 150,
+    "flaps": 2,
+    "gear": 1.0,
+    "gamma_deg": -3,
+    "heading_deg": 0,
+    "fuel": "full unless fuel_kg given",
+    "atmosphere": "model ISA, no wind"
+   },
+   "controls": [
+    {
+     "t0": 0.0,
+     "t1": 60,
+     "pitch": 0.0,
+     "roll": 0.0,
+     "yaw": 0.0,
+     "throttle_rate": 0.0,
+     "brake": false
+    }
+   ],
+   "controller": "open loop",
+   "duration_s": 60,
+   "timestep_s": "1/60",
+   "outputs": [
+    "t",
+    "ECEF position",
+    "local velocity",
+    "quaternion",
+    "body rates",
+    "alpha",
+    "beta",
+    "g",
+    "fuel",
+    "surfaces",
+    "events"
+   ],
+   "derived_reference": {
+    "checkpoints": [
+     {
+      "t_s": 12.0,
+      "tas_kt": 134.06,
+      "alt_m": 114.08,
+      "pitch_deg": 10.615,
+      "roll_deg": -0.0,
+      "fuel_kg": 4923.255
+     },
+     {
+      "t_s": 24.0,
+      "tas_kt": 133.54,
+      "alt_m": 78.4,
+      "pitch_deg": 10.615,
+      "roll_deg": -0.0,
+      "fuel_kg": 4916.493
+     },
+     {
+      "t_s": 36.0,
+      "tas_kt": 133.23,
+      "alt_m": 42.09,
+      "pitch_deg": 10.615,
+      "roll_deg": -0.0,
+      "fuel_kg": 4909.716
+     },
+     {
+      "t_s": 48.0,
+      "tas_kt": 133.01,
+      "alt_m": 5.8,
+      "pitch_deg": 10.615,
+      "roll_deg": -0.0,
+      "fuel_kg": 4902.921
+     }
+    ],
+    "events": {
+     "touchdown": {
+      "t_s": 49.92,
+      "fpm": 592,
+      "kt": 133.0
+     }
+    },
+    "max_alpha_deg": 13.62,
+    "max_g": 1.021,
+    "fuel_used_kg": 28.175,
+    "end": {
+     "x_m": 0.0,
+     "z_m": -3430.17,
+     "alt_m": -0.02,
+     "tas_kt": 132.98,
+     "mach": 0.201,
+     "yaw_deg": -0.0
+    }
+   },
+   "status": "DERIVED from Python re-implementation; Rust capture NOT RUN",
+   "numerics": {
+    "growth_of_1e-9_mps_perturbation_m": 1.78e-08,
+    "speed_growth_mps": 5.04e-11,
+    "difference_60Hz_vs_240Hz_m": 0.56
+   },
+   "comparison": {
+    "level_1_port_equivalence": "same timestep, same tick-by-tick inputs; compare every tick",
+    "position_m": 0.01,
+    "speed_mps": 0.001,
+    "attitude_deg": 0.001,
+    "fuel_kg": 0.0001,
+    "event_ticks": 1,
+    "level_2_physics": "compare against the physical source with the band in 16_REGRESSION_TESTING.md, never against the old program"
+   },
+   "physical_source": "US Navy fact file (figures not retrieved); NASA HARV aerodynamic reports are candidate sources"
+  },
+  {
+   "id": "LD-1",
+   "category": "landing",
+   "aircraft": "c172s",
+   "initial_state": {
+    "mode": "ground",
+    "kt": 50,
+    "flaps": 3,
+    "heading_deg": 0,
+    "fuel": "full unless fuel_kg given",
+    "atmosphere": "model ISA, no wind"
+   },
+   "controls": [
+    {
+     "t0": 0.0,
+     "t1": 20,
+     "pitch": 0.0,
+     "roll": 0.0,
+     "yaw": 0.0,
+     "throttle_rate": 0.0,
+     "brake": true
+    }
+   ],
+   "controller": "open loop",
+   "duration_s": 20,
+   "timestep_s": "1/60",
+   "outputs": [
+    "t",
+    "ECEF position",
+    "local velocity",
+    "quaternion",
+    "body rates",
+    "alpha",
+    "beta",
+    "g",
+    "fuel",
+    "surfaces",
+    "events"
+   ],
+   "derived_reference": {
+    "checkpoints": [
+     {
+      "t_s": 4.0,
+      "tas_kt": 18.15,
+      "alt_m": 0.0,
+      "pitch_deg": 0.0,
+      "roll_deg": 0.0,
+      "fuel_kg": 145.0
+     }
+    ],
+    "events": {
+     "stop": {
+      "t_s": 6.42,
+      "distance_m": 80.6
+     }
+    },
+    "max_alpha_deg": 0.0,
+    "max_g": 1.0,
+    "fuel_used_kg": 0.0,
+    "end": {
+     "x_m": 0.0,
+     "z_m": -80.65,
+     "alt_m": 0.0,
+     "tas_kt": 0.08,
+     "mach": 0.0,
+     "yaw_deg": 0.0
+    }
+   },
+   "status": "DERIVED from Python re-implementation; Rust capture NOT RUN",
+   "numerics": {
+    "growth_of_1e-9_mps_perturbation_m": 5.9e-09,
+    "speed_growth_mps": 8.5e-10,
+    "difference_60Hz_vs_240Hz_m": 0.174
+   },
+   "comparison": {
+    "level_1_port_equivalence": "same timestep, same tick-by-tick inputs; compare every tick",
+    "position_m": 0.01,
+    "speed_mps": 0.001,
+    "attitude_deg": 0.001,
+    "fuel_kg": 0.0001,
+    "event_ticks": 1,
+    "level_2_physics": "compare against the physical source with the band in 16_REGRESSION_TESTING.md, never against the old program"
+   },
+   "physical_source": "Cessna 172S POH (sea level: 126 kt, 730 ft/min, 960 ft ground roll, 53/48 KCAS stall, 14,000 ft)"
+  },
+  {
+   "id": "LD-2",
+   "category": "landing",
+   "aircraft": "f18c",
+   "initial_state": {
+    "mode": "ground",
+    "kt": 125,
+    "flaps": 2,
+    "heading_deg": 0,
+    "fuel": "full unless fuel_kg given",
+    "atmosphere": "model ISA, no wind"
+   },
+   "controls": [
+    {
+     "t0": 0.0,
+     "t1": 30,
+     "pitch": 0.0,
+     "roll": 0.0,
+     "yaw": 0.0,
+     "throttle_rate": 0.0,
+     "brake": true
+    }
+   ],
+   "controller": "open loop",
+   "duration_s": 30,
+   "timestep_s": "1/60",
+   "outputs": [
+    "t",
+    "ECEF position",
+    "local velocity",
+    "quaternion",
+    "body rates",
+    "alpha",
+    "beta",
+    "g",
+    "fuel",
+    "surfaces",
+    "events"
+   ],
+   "derived_reference": {
+    "checkpoints": [
+     {
+      "t_s": 6.0,
+      "tas_kt": 60.47,
+      "alt_m": 0.0,
+      "pitch_deg": 0.0,
+      "roll_deg": 0.0,
+      "fuel_kg": 4930.0
+     }
+    ],
+    "events": {
+     "stop": {
+      "t_s": 11.8,
+      "distance_m": 374.9
+     }
+    },
+    "max_alpha_deg": 0.0,
+    "max_g": 1.0,
+    "fuel_used_kg": 0.0,
+    "end": {
+     "x_m": 0.0,
+     "z_m": -374.85,
+     "alt_m": 0.0,
+     "tas_kt": 0.0,
+     "mach": 0.0,
+     "yaw_deg": 0.0
+    }
+   },
+   "status": "DERIVED from Python re-implementation; Rust capture NOT RUN",
+   "numerics": {
+    "growth_of_1e-9_mps_perturbation_m": 1.12e-08,
+    "speed_growth_mps": 0.0,
+    "difference_60Hz_vs_240Hz_m": 0.422
+   },
+   "comparison": {
+    "level_1_port_equivalence": "same timestep, same tick-by-tick inputs; compare every tick",
+    "position_m": 0.01,
+    "speed_mps": 0.001,
+    "attitude_deg": 0.001,
+    "fuel_kg": 0.0001,
+    "event_ticks": 1,
+    "level_2_physics": "compare against the physical source with the band in 16_REGRESSION_TESTING.md, never against the old program"
+   },
+   "physical_source": "US Navy fact file (figures not retrieved); NASA HARV aerodynamic reports are candidate sources"
+  },
+  {
+   "id": "GH-1",
+   "category": "ground_handling",
+   "aircraft": "c172s",
+   "initial_state": {
+    "mode": "ground",
+    "kt": 8,
+    "throttle": 0.12,
+    "heading_deg": 0,
+    "fuel": "full unless fuel_kg given",
+    "atmosphere": "model ISA, no wind"
+   },
+   "controls": [
+    {
+     "t0": 0.0,
+     "t1": 10,
+     "pitch": 0.0,
+     "roll": 0.0,
+     "yaw": 1.0,
+     "throttle_rate": 0.0,
+     "brake": false
+    },
+    {
+     "t0": 10,
+     "t1": 20,
+     "pitch": 0.0,
+     "roll": 0.0,
+     "yaw": 0.0,
+     "throttle_rate": 0.0,
+     "brake": true
+    }
+   ],
+   "controller": "open loop",
+   "duration_s": 20,
+   "timestep_s": "1/60",
+   "outputs": [
+    "t",
+    "ECEF position",
+    "local velocity",
+    "quaternion",
+    "body rates",
+    "alpha",
+    "beta",
+    "g",
+    "fuel",
+    "surfaces",
+    "events"
+   ],
+   "derived_reference": {
+    "checkpoints": [
+     {
+      "t_s": 4.0,
+      "tas_kt": 7.15,
+      "alt_m": 0.0,
+      "pitch_deg": 0.0,
+      "roll_deg": 0.0,
+      "fuel_kg": 144.995
+     },
+     {
+      "t_s": 8.0,
+      "tas_kt": 6.37,
+      "alt_m": 0.0,
+      "pitch_deg": 0.0,
+      "roll_deg": 0.0,
+      "fuel_kg": 144.99
+     },
+     {
+      "t_s": 12.0,
+      "tas_kt": 0.0,
+      "alt_m": 0.0,
+      "pitch_deg": 0.0,
+      "roll_deg": 0.0,
+      "fuel_kg": 144.986
+     },
+     {
+      "t_s": 16.0,
+      "tas_kt": 0.0,
+      "alt_m": 0.0,
+      "pitch_deg": 0.0,
+      "roll_deg": 0.0,
+      "fuel_kg": 144.981
+     },
+     {
+      "t_s": 20.0,
+      "tas_kt": 0.0,
+      "alt_m": 0.0,
+      "pitch_deg": 0.0,
+      "roll_deg": 0.0,
+      "fuel_kg": 144.976
+     }
+    ],
+    "events": {},
+    "max_alpha_deg": 0.0,
+    "max_g": 1.0,
+    "fuel_used_kg": 0.024,
+    "end": {
+     "x_m": 0.15,
+     "z_m": -0.61,
+     "alt_m": 0.0,
+     "tas_kt": 0.0,
+     "mach": 0.0,
+     "yaw_deg": -351.5
+    }
+   },
+   "status": "DERIVED from Python re-implementation; Rust capture NOT RUN",
+   "numerics": {
+    "growth_of_1e-9_mps_perturbation_m": 8.28e-09,
+    "speed_growth_mps": 0.0,
+    "difference_60Hz_vs_240Hz_m": 0.022
+   },
+   "comparison": {
+    "level_1_port_equivalence": "same timestep, same tick-by-tick inputs; compare every tick",
+    "position_m": 0.01,
+    "speed_mps": 0.001,
+    "attitude_deg": 0.001,
+    "fuel_kg": 0.0001,
+    "event_ticks": 1,
+    "level_2_physics": "compare against the physical source with the band in 16_REGRESSION_TESTING.md, never against the old program"
+   },
+   "physical_source": "Cessna 172S POH (sea level: 126 kt, 730 ft/min, 960 ft ground roll, 53/48 KCAS stall, 14,000 ft)"
+  },
+  {
+   "id": "GH-2",
+   "category": "ground_handling",
+   "aircraft": "f16c",
+   "initial_state": {
+    "mode": "ground",
+    "kt": 20,
+    "throttle": 0.1,
+    "heading_deg": 0,
+    "fuel": "full unless fuel_kg given",
+    "atmosphere": "model ISA, no wind"
+   },
+   "controls": [
+    {
+     "t0": 0.0,
+     "t1": 5,
+     "pitch": 0.0,
+     "roll": 0.0,
+     "yaw": 0.5,
+     "throttle_rate": 0.0,
+     "brake": false
+    },
+    {
+     "t0": 5,
+     "t1": 20,
+     "pitch": 0.0,
+     "roll": 0.0,
+     "yaw": 0.0,
+     "throttle_rate": 0.0,
+     "brake": false
+    }
+   ],
+   "controller": "open loop",
+   "duration_s": 20,
+   "timestep_s": "1/60",
+   "outputs": [
+    "t",
+    "ECEF position",
+    "local velocity",
+    "quaternion",
+    "body rates",
+    "alpha",
+    "beta",
+    "g",
+    "fuel",
+    "surfaces",
+    "events"
+   ],
+   "derived_reference": {
+    "checkpoints": [
+     {
+      "t_s": 4.0,
+      "tas_kt": 22.73,
+      "alt_m": 0.0,
+      "pitch_deg": 0.0,
+      "roll_deg": 0.0,
+      "fuel_kg": 3174.273
+     },
+     {
+      "t_s": 8.0,
+      "tas_kt": 25.46,
+      "alt_m": 0.0,
+      "pitch_deg": 0.0,
+      "roll_deg": 0.0,
+      "fuel_kg": 3173.546
+     },
+     {
+      "t_s": 12.0,
+      "tas_kt": 28.2,
+      "alt_m": 0.0,
+      "pitch_deg": 0.0,
+      "roll_deg": 0.0,
+      "fuel_kg": 3172.819
+     },
+     {
+      "t_s": 16.0,
+      "tas_kt": 30.96,
+      "alt_m": 0.0,
+      "pitch_deg": 0.0,
+      "roll_deg": 0.0,
+      "fuel_kg": 3172.091
+     },
+     {
+      "t_s": 20.0,
+      "tas_kt": 33.74,
+      "alt_m": 0.0,
+      "pitch_deg": 0.0,
+      "roll_deg": 0.0,
+      "fuel_kg": 3171.364
+     }
+    ],
+    "events": {},
+    "max_alpha_deg": 0.0,
+    "max_g": 1.0,
+    "fuel_used_kg": 3.636,
+    "end": {
+     "x_m": 222.0,
+     "z_m": -149.63,
+     "alt_m": 0.0,
+     "tas_kt": 33.74,
+     "mach": 0.051,
+     "yaw_deg": -61.75
+    }
+   },
+   "status": "DERIVED from Python re-implementation; Rust capture NOT RUN",
+   "numerics": {
+    "growth_of_1e-9_mps_perturbation_m": 2.16e-08,
+    "speed_growth_mps": 1.02e-09,
+    "difference_60Hz_vs_240Hz_m": 0.192
+   },
+   "comparison": {
+    "level_1_port_equivalence": "same timestep, same tick-by-tick inputs; compare every tick",
+    "position_m": 0.01,
+    "speed_mps": 0.001,
+    "attitude_deg": 0.001,
+    "fuel_kg": 0.0001,
+    "event_ticks": 1,
+    "level_2_physics": "compare against the physical source with the band in 16_REGRESSION_TESTING.md, never against the old program"
+   },
+   "physical_source": "USAF fact sheet (27,000 lbf class thrust, 19,700 lb empty, 9 g); full flight-manual data not obtained"
+  }
+ ]
+}

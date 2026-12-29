@@ -1,0 +1,87 @@
+#pragma once
+
+#include "engine/core/image.h"
+#include "engine/core/mesh_data.h"
+#include "engine/core/result.h"
+#include "engine/rendering/camera_view.h"
+#include "engine/rendering/graphics_quality.h"
+
+#include <filesystem>
+#include <glm/mat4x4.hpp>
+#include <glm/vec2.hpp>
+#include <memory>
+#include <span>
+#include <string>
+
+namespace circuit::rendering {
+
+/// References to objects owned by the Renderer. They stay valid until it is destroyed.
+struct MaterialId {
+    std::size_t index;
+};
+struct ModelId {
+    std::size_t index;
+};
+struct NodeId {
+    std::size_t index;
+};
+
+struct MaterialTexture {
+    std::string parameter; ///< Name of the sampler in the material.
+    std::filesystem::path file;
+    bool is_color = true; ///< False for data such as normal maps, which must not be decoded from sRGB.
+};
+
+/// Draws the world. Metal on macOS, Vulkan on Windows, through Filament, whose types do not appear here.
+///
+/// Render frame: metres, +X right (east), +Y up, -Z forward (north). Transforms and the camera are double
+/// precision; the GPU receives them relative to the camera, so detail holds up far from the frame's origin.
+///
+/// Main thread only. The native window must outlive the Renderer.
+class Renderer {
+public:
+    struct Target {
+        void* native_window = nullptr; ///< From Window::native_surface(). Null draws off screen.
+        glm::uvec2 size_px{1280, 720};
+        float refresh_rate_hz = 60.0F;
+    };
+
+    static core::Result<Renderer> create(const Target& target, GraphicsQuality quality);
+
+    Renderer(Renderer&&) noexcept;
+    Renderer& operator=(Renderer&&) = delete;
+    Renderer(const Renderer&) = delete;
+    Renderer& operator=(const Renderer&) = delete;
+    ~Renderer();
+
+    /// Lights the scene with the sun at a unit direction and the matching clear sky.
+    void set_sun(const glm::vec3& to_sun);
+
+    core::Result<MaterialId> load_material(const std::filesystem::path& file,
+                                           std::span<const MaterialTexture> textures = {});
+    /// Adds fixed geometry in the render frame. It receives shadows but casts none.
+    core::Result<void> add_ground_mesh(const core::MeshData& mesh, MaterialId material);
+
+    /// Loads a self-contained binary glTF file (.glb) and shows it.
+    core::Result<ModelId> load_model(const std::filesystem::path& file);
+    void set_model_transform(ModelId model, const glm::dmat4& render_from_model);
+    /// Finds a node, such as a joint, by its name in the file. Call before moving any of the model's nodes.
+    core::Result<NodeId> find_node(ModelId model, const std::string& name);
+    /// Moves a node from its resting place by `motion`, given in the model's coordinates. Children follow.
+    void set_node_motion(NodeId node, const glm::dmat4& motion);
+
+    void set_camera(const CameraView& view);
+    void resize(glm::uvec2 size_px);
+
+    /// Draws one frame. Returns false if the GPU is still busy with earlier frames and this one was skipped.
+    bool draw();
+    /// Draws one frame, waits for it and returns it.
+    core::Result<core::Image> draw_and_capture();
+
+private:
+    struct Impl;
+    explicit Renderer(std::unique_ptr<Impl> impl);
+    std::unique_ptr<Impl> impl_;
+};
+
+} // namespace circuit::rendering

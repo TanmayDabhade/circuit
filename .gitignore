@@ -1,0 +1,44 @@
+# Build trees, project-local dependencies and packages are all reproducible.
+/build/
+/.deps/
+/dist/
+/.tools/
+/compile_commands.json
+/.cache/
+
+# Captures and per-developer files
+/captures/
+CMakeUserPresets.json
+.DS_Store
+.idea/
+.vscode/
+*.swp
+*~
+Thumbs.db
+desktop.ini
+
+# Other tools' output, should someone build outside the presets
+/out/
+/cmake-build-*/
+CMakeCache.txt
+CMakeFiles/
+/Testing/
+.vs/
+*.vcxproj.user
+__pycache__/
+*.pyc
+*.log
+*.dSYM/
+*.pdb
+*.dmp
+*.profraw
+
+# Secrets never belong here
+.env
+.env.*
+*.pem
+*.key
+*.p8
+*.p12
+*.pfx
+*.mobileprovision

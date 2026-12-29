@@ -1,0 +1,670 @@
+#include "engine/rendering/renderer.h"
+
+#include "engine/core/file.h"
+#include "engine/core/log.h"
+#include "engine/rendering/filament_ptr.h"
+#include "engine/rendering/sky.h"
+
+#include <algorithm>
+#include <bit>
+#include <chrono>
+#include <cmath>
+#include <cstdint>
+#include <filament-iblprefilter/IBLPrefilterContext.h>
+#include <filament/Camera.h>
+#include <filament/ColorGrading.h>
+#include <filament/IndexBuffer.h>
+#include <filament/IndirectLight.h>
+#include <filament/LightManager.h>
+#include <filament/Material.h>
+#include <filament/MaterialInstance.h>
+#include <filament/Options.h>
+#include <filament/RenderableManager.h>
+#include <filament/Renderer.h>
+#include <filament/Scene.h>
+#include <filament/Skybox.h>
+#include <filament/SwapChain.h>
+#include <filament/Texture.h>
+#include <filament/TextureSampler.h>
+#include <filament/ToneMapper.h>
+#include <filament/TransformManager.h>
+#include <filament/VertexBuffer.h>
+#include <filament/View.h>
+#include <filament/Viewport.h>
+#include <format>
+#include <geometry/SurfaceOrientation.h>
+#include <glm/common.hpp>
+#include <glm/geometric.hpp>
+#include <glm/trigonometric.hpp>
+#include <gltfio/Animator.h>
+#include <gltfio/AssetLoader.h>
+#include <gltfio/FilamentAsset.h>
+#include <gltfio/FilamentInstance.h>
+#include <gltfio/MaterialProvider.h>
+#include <gltfio/ResourceLoader.h>
+#include <gltfio/TextureProvider.h>
+#include <gltfio/materials/uberarchive.h>
+#include <math/half.h>
+#include <math/mat4.h>
+#include <numbers>
+#include <thread>
+#include <utility>
+#include <utils/NameComponentManager.h>
+#include <vector>
+
+namespace circuit::rendering {
+namespace {
+
+namespace fm = filament::math;
+namespace gltfio = filament::gltfio;
+using filament::Engine;
+using filament::Texture;
+
+/// Image-based light values are stored divided by this, which keeps them well inside half-float range.
+constexpr float kSkyIntensity = 30'000.0F;
+constexpr std::uint32_t kSkyFaceSize = 128;
+constexpr float kHorizonMargin = 2.0F * 2.0F / static_cast<float>(kSkyFaceSize); ///< About two texels.
+
+fm::mat4 to_filament(const glm::dmat4& matrix) {
+    return std::bit_cast<fm::mat4>(matrix);
+}
+glm::dmat4 to_glm(const fm::mat4& matrix) {
+    return std::bit_cast<glm::dmat4>(matrix);
+}
+
+/// Moves `data` into a Filament buffer descriptor that frees it once the GPU has a copy.
+template <typename Descriptor, typename T, typename... Args>
+Descriptor buffer_from(std::vector<T> data, Args... args) {
+    auto owned = std::make_unique<std::vector<T>>(std::move(data));
+    void* bytes = owned->data();
+    const std::size_t size = owned->size() * sizeof(T);
+    return Descriptor(
+        bytes, size, args...,
+        [](void*, std::size_t, void* user) { delete static_cast<std::vector<T>*>(user); }, owned.release());
+}
+
+struct EngineDeleter {
+    void operator()(Engine* engine) const { Engine::destroy(engine); }
+};
+struct AssetLoaderDeleter {
+    void operator()(gltfio::AssetLoader* loader) const { gltfio::AssetLoader::destroy(&loader); }
+};
+struct AssetDeleter {
+    gltfio::AssetLoader* loader = nullptr;
+    void operator()(gltfio::FilamentAsset* asset) const { loader->destroyAsset(asset); }
+};
+struct MaterialProviderDeleter {
+    void operator()(gltfio::MaterialProvider* provider) const {
+        provider->destroyMaterials(); // Not done by the provider's own destructor.
+        delete provider;
+    }
+};
+
+struct LoadedMaterial {
+    FilamentPtr<filament::Material> material;
+    std::vector<FilamentPtr<Texture>> textures;
+    FilamentPtr<filament::MaterialInstance> instance; ///< Destroyed first.
+};
+
+struct GroundMesh {
+    FilamentPtr<filament::VertexBuffer> vertices;
+    FilamentPtr<filament::IndexBuffer> indices;
+    ScopedEntity entity; ///< Destroyed first.
+};
+
+struct ModelNode {
+    std::string name;
+    std::size_t model;
+    utils::Entity entity;
+    glm::dmat4 model_from_rest{1.0};   ///< Resting transform from the model's root.
+    glm::dmat4 parent_from_model{1.0}; ///< Inverse of the parent's resting transform.
+};
+
+/// Direction through the centre of a texel, for the usual cube map layout (+X, -X, +Y, -Y, +Z, -Z).
+glm::vec3 cube_direction(std::uint32_t face, std::uint32_t column, std::uint32_t row) {
+    const float x = (static_cast<float>(column) + 0.5F) * 2.0F / static_cast<float>(kSkyFaceSize) - 1.0F;
+    const float y = 1.0F - (static_cast<float>(row) + 0.5F) * 2.0F / static_cast<float>(kSkyFaceSize);
+    switch (face) {
+    case 0:
+        return glm::normalize(glm::vec3(1.0F, y, -x));
+    case 1:
+        return glm::normalize(glm::vec3(-1.0F, y, x));
+    case 2:
+        return glm::normalize(glm::vec3(x, 1.0F, -y));
+    case 3:
+        return glm::normalize(glm::vec3(x, -1.0F, y));
+    case 4:
+        return glm::normalize(glm::vec3(x, y, 1.0F));
+    default:
+        return glm::normalize(glm::vec3(-x, y, -1.0F));
+    }
+}
+
+} // namespace
+
+// Members are destroyed bottom to top, so each one may use anything declared above it.
+struct Renderer::Impl {
+    Impl(Engine* created, GraphicsQuality chosen_quality)
+        : engine(created), quality(chosen_quality), camera_entity(*created), sun_entity(*created) {}
+
+    std::unique_ptr<Engine, EngineDeleter> engine;
+    GraphicsQuality quality;
+    bool headless = false;
+    glm::uvec2 size_px{0};
+    double vertical_fov_rad = 0.8;
+
+    FilamentPtr<filament::SwapChain> swap_chain;
+    FilamentPtr<filament::Renderer> renderer;
+    ScopedEntity camera_entity;
+    ScopedEntity sun_entity;
+    filament::Camera* camera = nullptr; ///< A component of camera_entity.
+    FilamentPtr<filament::ColorGrading> color_grading;
+
+    FilamentPtr<Texture> sky_texture;
+    FilamentPtr<Texture> reflections;
+    FilamentPtr<Texture> irradiance;
+    FilamentPtr<filament::Skybox> skybox;
+    FilamentPtr<filament::IndirectLight> indirect_light;
+    FilamentPtr<filament::Scene> scene;
+    FilamentPtr<filament::View> view;
+
+    std::unique_ptr<gltfio::TextureProvider> image_decoder;
+    FilamentPtr<Texture>
+        placeholder_texture; ///< One texel, for samplers that shaders declare but do not read.
+    std::vector<LoadedMaterial> materials;
+    std::vector<GroundMesh> ground_meshes;
+
+    std::unique_ptr<gltfio::MaterialProvider, MaterialProviderDeleter> model_materials;
+    std::unique_ptr<utils::NameComponentManager> names;
+    std::unique_ptr<gltfio::AssetLoader, AssetLoaderDeleter> asset_loader;
+    std::vector<std::unique_ptr<gltfio::FilamentAsset, AssetDeleter>> models;
+    std::vector<ModelNode> nodes;
+
+    void configure_view(float refresh_rate_hz);
+    void update_projection();
+    bool begin_frame() { return renderer->beginFrame(swap_chain.get()); }
+};
+
+Renderer::Renderer(std::unique_ptr<Impl> impl) : impl_(std::move(impl)) {}
+Renderer::Renderer(Renderer&&) noexcept = default;
+Renderer::~Renderer() = default;
+
+core::Result<Renderer> Renderer::create(const Target& target, GraphicsQuality quality) {
+#if defined(__APPLE__)
+    constexpr auto kBackend = Engine::Backend::METAL;
+    constexpr const char* kRequirement = "Circuit needs a graphics processor with Metal support";
+#else
+    constexpr auto kBackend = Engine::Backend::VULKAN;
+    constexpr const char* kRequirement =
+        "Circuit needs a graphics processor and driver with Vulkan 1.1 support";
+#endif
+    Engine* engine = Engine::Builder().backend(kBackend).build();
+    if (engine == nullptr) {
+        return core::Error{std::format("Could not start the graphics device. {}.", kRequirement)};
+    }
+    auto impl = std::make_unique<Impl>(engine, quality);
+    impl->headless = target.native_window == nullptr;
+    impl->size_px = glm::max(target.size_px, glm::uvec2(1));
+
+    // Readable so screenshots can be taken from the real output.
+    constexpr auto kFlags = filament::SwapChain::CONFIG_READABLE;
+    impl->swap_chain =
+        own(*engine, impl->headless ? engine->createSwapChain(impl->size_px.x, impl->size_px.y, kFlags)
+                                    : engine->createSwapChain(target.native_window, kFlags));
+    impl->renderer = own(*engine, engine->createRenderer());
+    impl->scene = own(*engine, engine->createScene());
+    impl->view = own(*engine, engine->createView());
+    impl->camera = engine->createCamera(impl->camera_entity.get());
+    if (!impl->swap_chain || !impl->renderer || !impl->scene || !impl->view || impl->camera == nullptr) {
+        return core::Error{"Could not create the graphics output for the window."};
+    }
+
+    // Full double-precision translations: far from the origin, positions stay exact relative to the camera.
+    engine->getTransformManager().setAccurateTranslationsEnabled(true);
+
+    impl->configure_view(target.refresh_rate_hz);
+    impl->placeholder_texture = own(
+        *engine, Texture::Builder().width(1).height(1).format(Texture::InternalFormat::RGBA8).build(*engine));
+    impl->placeholder_texture->setImage(
+        *engine, 0,
+        buffer_from<Texture::PixelBufferDescriptor>(std::vector<std::uint8_t>{255, 255, 255, 255},
+                                                    Texture::Format::RGBA, Texture::Type::UBYTE));
+    impl->image_decoder.reset(gltfio::createStbProvider(engine));
+    impl->model_materials.reset(
+        gltfio::createUbershaderProvider(engine, UBERARCHIVE_DEFAULT_DATA, UBERARCHIVE_DEFAULT_SIZE));
+    impl->names = std::make_unique<utils::NameComponentManager>(utils::EntityManager::get());
+    impl->asset_loader.reset(
+        gltfio::AssetLoader::create({engine, impl->model_materials.get(), impl->names.get()}));
+    return Renderer(std::move(impl));
+}
+
+void Renderer::Impl::configure_view(float refresh_rate_hz) {
+    view->setScene(scene.get());
+    view->setCamera(camera);
+    view->setName("main");
+    // The "sunny 16" rule, two thirds of a stop brighter so an 18% grey card in this sun displays as mid
+    // grey.
+    camera->setExposure(16.0F, 1.0F / 125.0F, 160.0F);
+
+    const filament::ACESLegacyToneMapper tone_mapper;
+    color_grading = own(*engine, filament::ColorGrading::Builder().toneMapper(&tone_mapper).build(*engine));
+    view->setColorGrading(color_grading.get());
+
+    const bool low = quality == GraphicsQuality::kLow;
+    const bool high = quality == GraphicsQuality::kHigh;
+
+    view->setAntiAliasing(filament::AntiAliasing::FXAA);
+    filament::MultiSampleAntiAliasingOptions multisampling;
+    multisampling.enabled = !low;
+    view->setMultiSampleAntiAliasingOptions(multisampling);
+    // The variance types (VSM, PCSS and the deprecated DPCF) lose the shadows on surfaces that cast none
+    // themselves, such as the ground.
+    view->setShadowType(filament::ShadowType::PCF);
+
+    filament::AmbientOcclusionOptions occlusion;
+    occlusion.enabled = !low;
+    occlusion.radius = 0.6F;
+    occlusion.quality = high ? filament::QualityLevel::HIGH : filament::QualityLevel::LOW;
+    occlusion.upsampling = high ? filament::QualityLevel::HIGH : filament::QualityLevel::LOW;
+    view->setAmbientOcclusionOptions(occlusion);
+
+    filament::BloomOptions bloom;
+    bloom.enabled = high;
+    bloom.strength = 0.05F;
+    view->setBloomOptions(bloom);
+    view->setScreenSpaceRefractionEnabled(!low);
+    if (headless) {
+        view->setDithering(
+            filament::Dithering::NONE); // Random per frame; off screen, equal scenes give equal images.
+    }
+
+    filament::DynamicResolutionOptions scaling;
+    scaling.enabled = !high && !headless; // Off screen, images must not depend on how fast the GPU is.
+    scaling.homogeneousScaling = true;
+    const float smallest = low ? 0.5F : 0.7F;
+    scaling.minScale = {smallest, smallest};
+    view->setDynamicResolutionOptions(scaling);
+
+    filament::Renderer::DisplayInfo display;
+    display.refreshRate = refresh_rate_hz;
+    renderer->setDisplayInfo(display);
+
+    view->setViewport({0, 0, size_px.x, size_px.y});
+    update_projection();
+}
+
+void Renderer::Impl::update_projection() {
+    constexpr double kNearM = 0.2;
+    constexpr double kFarM = 100'000.0; // For culling only; the depth range itself is infinite.
+    const double aspect = static_cast<double>(size_px.x) / static_cast<double>(size_px.y);
+    camera->setProjection(glm::degrees(vertical_fov_rad), aspect, kNearM, kFarM);
+}
+
+void Renderer::set_sun(const glm::vec3& to_sun) {
+    Impl& r = *impl_;
+    Engine& engine = *r.engine;
+    const SkyModel sky(to_sun);
+
+    std::vector<fm::half4> texels;
+    texels.reserve(std::size_t{6} * kSkyFaceSize * kSkyFaceSize);
+    for (std::uint32_t face = 0; face < 6; ++face) {
+        for (std::uint32_t row = 0; row < kSkyFaceSize; ++row) {
+            for (std::uint32_t column = 0; column < kSkyFaceSize; ++column) {
+                glm::vec3 direction = cube_direction(face, column, row);
+                if (direction.y < 0.0F && direction.y > -kHorizonMargin) {
+                    // Continue the sky just past the horizon, or filtering would mix ground into its edge.
+                    direction = glm::normalize(glm::vec3(direction.x, 0.0F, direction.z));
+                }
+                const glm::vec3 value = sky.luminance(direction) / kSkyIntensity;
+                texels.emplace_back(fm::half(value.x), fm::half(value.y), fm::half(value.z), fm::half(1.0F));
+            }
+        }
+    }
+
+    r.scene->setSkybox(nullptr);
+    r.scene->setIndirectLight(nullptr);
+    r.sky_texture = own(engine, Texture::Builder()
+                                    .width(kSkyFaceSize)
+                                    .height(kSkyFaceSize)
+                                    .levels(static_cast<std::uint8_t>(std::bit_width(kSkyFaceSize)))
+                                    .sampler(Texture::Sampler::SAMPLER_CUBEMAP)
+                                    .format(Texture::InternalFormat::RGBA16F)
+                                    .usage(Texture::Usage::DEFAULT | Texture::Usage::GEN_MIPMAPPABLE)
+                                    .build(engine));
+    r.sky_texture->setImage(engine, 0, 0, 0, 0, kSkyFaceSize, kSkyFaceSize, 6,
+                            buffer_from<Texture::PixelBufferDescriptor>(
+                                std::move(texels), Texture::Format::RGBA, Texture::Type::HALF));
+    {
+        IBLPrefilterContext context(engine);
+        IBLPrefilterContext::SpecularFilter specular(context);
+        IBLPrefilterContext::IrradianceFilter diffuse(context);
+        r.reflections = own(engine, specular(r.sky_texture.get()));
+        r.irradiance = own(engine, diffuse(r.sky_texture.get()));
+    }
+    r.indirect_light = own(engine, filament::IndirectLight::Builder()
+                                       .reflections(r.reflections.get())
+                                       .irradiance(r.irradiance.get())
+                                       .intensity(kSkyIntensity)
+                                       .build(engine));
+    r.skybox = own(engine, filament::Skybox::Builder()
+                               .environment(r.sky_texture.get())
+                               .intensity(kSkyIntensity)
+                               .showSun(true)
+                               .build(engine));
+    r.scene->setIndirectLight(r.indirect_light.get());
+    r.scene->setSkybox(r.skybox.get());
+
+    // Haze takes the average colour of the sky just above the horizon, so distant ground fades into it.
+    constexpr int kAzimuths = 32;
+    glm::vec3 horizon(0.0F);
+    for (int i = 0; i < kAzimuths; ++i) {
+        const float azimuth = 2.0F * std::numbers::pi_v<float> * static_cast<float>(i) / kAzimuths;
+        horizon += sky.luminance(glm::normalize(glm::vec3(std::sin(azimuth), 0.02F, std::cos(azimuth)))) /
+                   (kSkyIntensity * kAzimuths);
+    }
+    filament::FogOptions fog;
+    fog.enabled = true;
+    fog.density = 1.5e-4F; // About 95% opaque at 20 km.
+    fog.heightFalloff = 1.0F / 1200.0F;
+    fog.color = {horizon.x, horizon.y, horizon.z};
+    fog.cutOffDistance = 200'000.0F; // Excludes the sky, which already contains its own haze.
+    r.view->setFogOptions(fog);
+
+    const glm::vec3 illuminance = sky.sun_illuminance();
+    const float brightest = std::max({illuminance.x, illuminance.y, illuminance.z, 1.0F});
+    const glm::vec3 color = illuminance / brightest;
+
+    const bool low = r.quality == GraphicsQuality::kLow;
+    const bool high = r.quality == GraphicsQuality::kHigh;
+    filament::LightManager::ShadowOptions shadows;
+    shadows.mapSize = low ? 1024 : high ? 4096 : 2048;
+    shadows.shadowCascades = low ? 2 : 4;
+    shadows.shadowFar = low ? 150.0F : 500.0F;
+    // "stable" would stop edges crawling as the camera moves, but Filament 1.82 then spreads every cascade
+    // over a sphere of radius shadowFar, which leaves the aircraft with a blur for a shadow.
+    shadows.stable = false;
+    filament::LightManager::ShadowCascades::computePracticalSplits(
+        shadows.cascadeSplitPositions, shadows.shadowCascades, 1.0F, shadows.shadowFar, 0.85F);
+
+    r.scene->remove(r.sun_entity.get());
+    filament::LightManager::Builder(filament::LightManager::Type::SUN)
+        .color({color.x, color.y, color.z})
+        .intensity(brightest)
+        .direction({-to_sun.x, -to_sun.y, -to_sun.z})
+        .castShadows(true)
+        .shadowOptions(shadows)
+        .build(engine, r.sun_entity.get());
+    r.scene->addEntity(r.sun_entity.get());
+}
+
+core::Result<MaterialId> Renderer::load_material(const std::filesystem::path& file,
+                                                 std::span<const MaterialTexture> textures) {
+    Impl& r = *impl_;
+    Engine& engine = *r.engine;
+    const auto package = core::read_file(file);
+    if (!package) {
+        return package.error();
+    }
+    LoadedMaterial loaded;
+    loaded.material = own(
+        engine,
+        filament::Material::Builder().package(package.value().data(), package.value().size()).build(engine));
+    if (!loaded.material) {
+        return core::Error{
+            std::format("{} is not a material for this version and platform", core::to_utf8(file))};
+    }
+    loaded.instance = own(engine, loaded.material->createInstance());
+
+    filament::TextureSampler sampler(filament::TextureSampler::MinFilter::LINEAR_MIPMAP_LINEAR,
+                                     filament::TextureSampler::MagFilter::LINEAR,
+                                     filament::TextureSampler::WrapMode::REPEAT);
+    sampler.setAnisotropy(8.0F);
+    for (const MaterialTexture& source : textures) {
+        if (!loaded.material->hasParameter(source.parameter.c_str())) {
+            return core::Error{
+                std::format("{} has no parameter '{}'", core::to_utf8(file), source.parameter)};
+        }
+        const auto encoded = core::read_file(source.file);
+        if (!encoded) {
+            return encoded.error();
+        }
+        using Flags = gltfio::TextureProvider::TextureFlags;
+        gltfio::TextureProvider& decoder = *r.image_decoder;
+        const bool accepted =
+            decoder.pushTexture(encoded.value().data(), encoded.value().size(), "image/jpeg",
+                                source.is_color ? Flags::sRGB : Flags::NONE) != nullptr;
+        if (accepted) {
+            decoder.waitForCompletion();
+            decoder.updateQueue();
+        }
+        FilamentPtr<Texture> texture = own(engine, accepted ? decoder.popTexture() : nullptr);
+        if (!texture) {
+            const char* reason = accepted ? decoder.getPopMessage() : decoder.getPushMessage();
+            return core::Error{std::format("Could not decode {}: {}", core::to_utf8(source.file),
+                                           reason != nullptr ? reason : "unknown image error")};
+        }
+        loaded.instance->setParameter(source.parameter.c_str(), texture.get(), sampler);
+        loaded.textures.push_back(std::move(texture));
+    }
+    r.materials.push_back(std::move(loaded));
+    return MaterialId{r.materials.size() - 1};
+}
+
+core::Result<void> Renderer::add_ground_mesh(const core::MeshData& mesh, MaterialId material) {
+    Impl& r = *impl_;
+    Engine& engine = *r.engine;
+    const std::size_t count = mesh.positions.size();
+    if (count == 0 || mesh.normals.size() != count || mesh.uvs.size() != count || mesh.indices.empty() ||
+        mesh.indices.size() % 3 != 0) {
+        return core::Error{"A mesh is empty or its arrays disagree in length."};
+    }
+
+    static_assert(sizeof(glm::vec3) == sizeof(fm::float3) && sizeof(glm::vec2) == sizeof(fm::float2));
+    const std::unique_ptr<filament::geometry::SurfaceOrientation> orientation(
+        filament::geometry::SurfaceOrientation::Builder()
+            .vertexCount(count)
+            .positions(reinterpret_cast<const fm::float3*>(mesh.positions.data()))
+            .normals(reinterpret_cast<const fm::float3*>(mesh.normals.data()))
+            .uvs(reinterpret_cast<const fm::float2*>(mesh.uvs.data()))
+            .triangleCount(mesh.indices.size() / 3)
+            .triangles(reinterpret_cast<const fm::uint3*>(mesh.indices.data()))
+            .build());
+    if (!orientation) {
+        return core::Error{"Could not compute the surface orientation of a mesh."};
+    }
+    std::vector<fm::short4> tangents(count);
+    orientation->getQuats(tangents.data(), count);
+
+    using filament::IndexBuffer;
+    using filament::VertexBuffer;
+    GroundMesh result{
+        own(engine,
+            VertexBuffer::Builder()
+                .vertexCount(static_cast<std::uint32_t>(count))
+                .bufferCount(3)
+                .attribute(filament::VertexAttribute::POSITION, 0, VertexBuffer::AttributeType::FLOAT3)
+                .attribute(filament::VertexAttribute::TANGENTS, 1, VertexBuffer::AttributeType::SHORT4)
+                .normalized(filament::VertexAttribute::TANGENTS)
+                .attribute(filament::VertexAttribute::UV0, 2, VertexBuffer::AttributeType::FLOAT2)
+                .build(engine)),
+        own(engine, IndexBuffer::Builder()
+                        .indexCount(static_cast<std::uint32_t>(mesh.indices.size()))
+                        .bufferType(IndexBuffer::IndexType::UINT)
+                        .build(engine)),
+        ScopedEntity(engine)};
+    result.vertices->setBufferAt(engine, 0, buffer_from<VertexBuffer::BufferDescriptor>(mesh.positions));
+    result.vertices->setBufferAt(engine, 1, buffer_from<VertexBuffer::BufferDescriptor>(std::move(tangents)));
+    result.vertices->setBufferAt(engine, 2, buffer_from<VertexBuffer::BufferDescriptor>(mesh.uvs));
+    result.indices->setBuffer(engine, buffer_from<IndexBuffer::BufferDescriptor>(mesh.indices));
+
+    glm::vec3 low = mesh.positions.front();
+    glm::vec3 high = low;
+    for (const glm::vec3& position : mesh.positions) {
+        low = glm::min(low, position);
+        high = glm::max(high, position);
+    }
+    const glm::vec3 center = (low + high) / 2.0F;
+    const glm::vec3 half_extent = glm::max((high - low) / 2.0F, glm::vec3(0.01F));
+    filament::RenderableManager::Builder(1)
+        .boundingBox({{center.x, center.y, center.z}, {half_extent.x, half_extent.y, half_extent.z}})
+        .geometry(0, filament::RenderableManager::PrimitiveType::TRIANGLES, result.vertices.get(),
+                  result.indices.get())
+        .material(0, r.materials.at(material.index).instance.get())
+        .castShadows(false)
+        .receiveShadows(true)
+        .build(engine, result.entity.get());
+    r.scene->addEntity(result.entity.get());
+    r.ground_meshes.push_back(std::move(result));
+    return {};
+}
+
+core::Result<ModelId> Renderer::load_model(const std::filesystem::path& file) {
+    Impl& r = *impl_;
+    const auto bytes = core::read_file(file);
+    if (!bytes) {
+        return bytes.error();
+    }
+    std::unique_ptr<gltfio::FilamentAsset, AssetDeleter> asset(
+        r.asset_loader->createAsset(bytes.value().data(), static_cast<std::uint32_t>(bytes.value().size())),
+        AssetDeleter{r.asset_loader.get()});
+    if (!asset) {
+        return core::Error{std::format("{} is not a readable glTF model", core::to_utf8(file))};
+    }
+    if (asset->getResourceUriCount() != 0) {
+        return core::Error{
+            std::format("{} refers to other files; export it as a self-contained .glb", core::to_utf8(file))};
+    }
+    if (asset->getRenderableEntityCount() == 0) {
+        return core::Error{std::format("{} contains nothing to draw", core::to_utf8(file))};
+    }
+    gltfio::ResourceConfiguration configuration{};
+    configuration.engine = r.engine.get();
+    configuration.normalizeSkinningWeights = true;
+    gltfio::ResourceLoader resources(configuration);
+    resources.addTextureProvider("image/png", r.image_decoder.get());
+    resources.addTextureProvider("image/jpeg", r.image_decoder.get());
+    if (!resources.loadResources(asset.get())) {
+        return core::Error{
+            std::format("The geometry or textures in {} could not be loaded", core::to_utf8(file))};
+    }
+    // Filament's stock material leaves absent clear-coat textures unbound and then warns about each one.
+    filament::MaterialInstance* const* instances = asset->getInstance()->getMaterialInstances();
+    for (std::size_t i = 0; i < asset->getInstance()->getMaterialInstanceCount(); ++i) {
+        for (const auto& [map, uv_index] : {std::pair{"clearCoatMap", "clearCoatIndex"},
+                                            std::pair{"clearCoatRoughnessMap", "clearCoatRoughnessIndex"},
+                                            std::pair{"clearCoatNormalMap", "clearCoatNormalIndex"}}) {
+            const filament::Material* material = instances[i]->getMaterial();
+            if (material->hasParameter(map) && instances[i]->getParameter<int>(uv_index) < 0) {
+                instances[i]->setParameter(map, r.placeholder_texture.get(), filament::TextureSampler());
+            }
+        }
+    }
+    asset->getInstance()->getAnimator(); // Creates the skinning state while the source data is available.
+    asset->releaseSourceData();
+    r.scene->addEntities(asset->getEntities(), asset->getEntityCount());
+    core::log_info("Loaded {}: {} drawable parts", core::to_utf8(file.filename()),
+                   asset->getRenderableEntityCount());
+    r.models.push_back(std::move(asset));
+    return ModelId{r.models.size() - 1};
+}
+
+void Renderer::set_model_transform(ModelId model, const glm::dmat4& render_from_model) {
+    filament::TransformManager& transforms = impl_->engine->getTransformManager();
+    transforms.setTransform(transforms.getInstance(impl_->models.at(model.index)->getRoot()),
+                            to_filament(render_from_model));
+}
+
+core::Result<NodeId> Renderer::find_node(ModelId model, const std::string& name) {
+    Impl& r = *impl_;
+    for (std::size_t i = 0; i < r.nodes.size(); ++i) {
+        if (r.nodes[i].model == model.index && r.nodes[i].name == name) {
+            return NodeId{i}; // Its resting place was recorded the first time.
+        }
+    }
+    gltfio::FilamentAsset& asset = *r.models.at(model.index);
+    const utils::Entity entity = asset.getFirstEntityByName(name.c_str());
+    if (entity.isNull()) {
+        return core::Error{std::format("The model has no part named '{}'", name)};
+    }
+    filament::TransformManager& transforms = r.engine->getTransformManager();
+    const auto world = [&](utils::Entity target) {
+        return to_glm(transforms.getWorldTransformAccurate(transforms.getInstance(target)));
+    };
+    const glm::dmat4 model_from_render = glm::inverse(world(asset.getRoot()));
+    ModelNode node{name, model.index, entity};
+    node.model_from_rest = model_from_render * world(entity);
+    node.parent_from_model =
+        glm::inverse(model_from_render * world(transforms.getParent(transforms.getInstance(entity))));
+    r.nodes.push_back(std::move(node));
+    return NodeId{r.nodes.size() - 1};
+}
+
+void Renderer::set_node_motion(NodeId node, const glm::dmat4& motion) {
+    const ModelNode& target = impl_->nodes.at(node.index);
+    filament::TransformManager& transforms = impl_->engine->getTransformManager();
+    transforms.setTransform(transforms.getInstance(target.entity),
+                            to_filament(target.parent_from_model * motion * target.model_from_rest));
+}
+
+void Renderer::set_camera(const CameraView& view) {
+    impl_->camera->setModelMatrix(to_filament(view.render_from_camera));
+    if (view.vertical_fov_rad != impl_->vertical_fov_rad) {
+        impl_->vertical_fov_rad = view.vertical_fov_rad;
+        impl_->update_projection();
+    }
+}
+
+void Renderer::resize(glm::uvec2 size_px) {
+    impl_->size_px = glm::max(size_px, glm::uvec2(1));
+    impl_->view->setViewport({0, 0, impl_->size_px.x, impl_->size_px.y});
+    impl_->update_projection();
+}
+
+bool Renderer::draw() {
+    Impl& r = *impl_;
+    for (const auto& model : r.models) {
+        model->getInstance()->getAnimator()->updateBoneMatrices();
+    }
+    if (!r.begin_frame()) {
+        return false;
+    }
+    r.renderer->render(r.view.get());
+    r.renderer->endFrame();
+    return true;
+}
+
+core::Result<core::Image> Renderer::draw_and_capture() {
+    Impl& r = *impl_;
+    for (const auto& model : r.models) {
+        model->getInstance()->getAnimator()->updateBoneMatrices();
+    }
+    for (int attempt = 0; !r.begin_frame(); ++attempt) {
+        if (attempt == 1000) {
+            return core::Error{"The graphics device stopped accepting frames."};
+        }
+        r.engine->flushAndWait();
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    }
+    r.renderer->render(r.view.get());
+
+    core::Image image{r.size_px.x, r.size_px.y, {}};
+    image.rgba.resize(std::size_t{4} * image.width * image.height);
+    bool complete = false;
+    r.renderer->readPixels(
+        0, 0, image.width, image.height,
+        Texture::PixelBufferDescriptor(
+            image.rgba.data(), image.rgba.size(), Texture::Format::RGBA, Texture::Type::UBYTE,
+            [](void*, std::size_t, void* user) { *static_cast<bool*>(user) = true; }, &complete));
+    r.renderer->endFrame();
+    // `image` and `complete` must outlive the read-back, so wait until the callback has run.
+    while (!complete) {
+        r.engine->flushAndWait();
+        r.engine->pumpMessageQueues();
+    }
+    for (std::size_t i = 3; i < image.rgba.size(); i += 4) {
+        image.rgba[i] = 255; // The window's alpha is not meaningful.
+    }
+    return image;
+}
+
+} // namespace circuit::rendering

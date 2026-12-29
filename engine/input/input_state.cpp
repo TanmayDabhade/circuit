@@ -1,0 +1,23 @@
+#include "engine/input/input_state.h"
+
+namespace circuit::input {
+
+void InputState::begin_frame() {
+    pressed_.fill(false);
+    mouse_motion_ = glm::vec2(0.0F);
+    wheel_ = 0.0F;
+}
+
+void InputState::set_key(Key key, bool down) {
+    if (down && !down_[index(key)]) {
+        pressed_[index(key)] = true;
+    }
+    down_[index(key)] = down;
+}
+
+void InputState::release_all() {
+    down_.fill(false);
+    orbit_button_ = false;
+}
+
+} // namespace circuit::input
