@@ -17,7 +17,7 @@ it with a comment and a test that names it.
 | N09 | medium | `decode`: finite values can be outside f32 range | With multiplayer |
 | P01 | high | `task_text`: cue near 138.91 kt equivalent | Open, v0.0.3 |
 | P02 | medium | `step_systems`: blowback at about 244 kt equivalent | Open, v0.0.3 |
-| P03 | medium | `fuel_flow`: 4.539 kg/s | Open, v0.0.3: owner decision |
+| P03 | medium | `fuel_flow`: 4.539 kg/s | Resolved in D5: incremental thrust |
 | P04 | high | `touchdown_fault`: fault returns None given that state | Open, v0.0.4 |
 | P05 | medium | `step_ground`: constant brake even with unloaded wheels | Open, v0.0.4 |
 | P06 | medium | `step`: requires positive elevator and runway | Open, v0.0.4 |
@@ -148,7 +148,7 @@ propeller efficiency serves all speeds, which causes the climb and takeoff error
 - Expected: 6.914 kg/s if TSFC_AB describes full thrust
 - Happens: 4.539 kg/s
 - Why: AB coefficient applies to increment only, aircraft.rs:58-60 does not specify incremental convention
-- Remedy: document measured basis or interpolate dry and total wet flows
+- Decision: use incremental thrust for the simulator. No measured fuel flow is implied
 - Test: tabulate 0, 0.9, 1 throttle and fuel exhaustion against declared flow
 - Confidence: medium
 

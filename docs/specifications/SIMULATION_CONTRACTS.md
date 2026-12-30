@@ -106,7 +106,7 @@ The simulation owns the actuator angles. Presentation reads them from snapshots.
 
 - `jet` requires `jet.dry_thrust_n`, `jet.wet_thrust_n`, `jet.dry_tsfc_kg_per_n_h` and `jet.wet_tsfc_kg_per_n_h`.
   Both wet values are zero without afterburner. Otherwise wet thrust is total thrust above the dry rating.
-  The application of wet TSFC to total or incremental thrust remains open under P03.
+  P03 applies wet TSFC only to the additional thrust above the dry rating.
 - `piston` requires `piston.power_w`, `piston.static_thrust_n`, `piston.efficiency`, `piston.bsfc_kg_per_kwh`,
   `piston.stability_per_s` and `piston.trim_m_s`. The last two describe the legacy piston aircraft pitch response.
 
