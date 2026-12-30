@@ -9,6 +9,7 @@
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
+#include <glm/ext/matrix_transform.hpp>
 #include <glm/geometric.hpp>
 
 using namespace circuit;
@@ -78,7 +79,7 @@ TEST_CASE("The picture darkens after sunset but does not go black", "[rendering]
     auto renderer = make_renderer();
     const auto brightness = [&renderer](float sun_elevation_rad) {
         renderer.set_sun({std::cos(sun_elevation_rad), std::sin(sun_elevation_rad), 0.0F});
-        renderer.set_camera({glm::dvec3(0.0, 2.0, 0.0), glm::dquat(1.0, 0.0, 0.0, 0.0), 1.0});
+        renderer.set_camera({glm::translate(glm::dmat4(1.0), glm::dvec3(0.0, 2.0, 0.0)), 1.0});
         const core::Image image = renderer.draw_and_capture().value();
         return mean_color(image, {0, 0}, {kSize.x, kSize.y / 2}).z;
     };
