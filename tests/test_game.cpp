@@ -147,7 +147,8 @@ TEST_CASE("The aircraft flies in the air of its own height", "[game]") {
     const auto configuration = aircraft::load_aircraft_configuration(
         std::filesystem::path(CIRCUIT_SOURCE_DIR) / "assets/aircraft/f16c/aircraft.cfg");
     REQUIRE(configuration);
-    const world::FlatAirfieldSurface ground({0.0, 0.0, 0.0}, world::RunwayDefinition{});
+    // Keep the deployed tires clear of the runway even at the 1 m atmospheric sample.
+    const world::FlatAirfieldSurface ground({0.0, 0.0, -10.0}, world::RunwayDefinition{});
     // Level with the nose along the flight path, so the load factor is lift alone and proportional to
     // density.
     const auto load_factor = [&](double height_m) {
