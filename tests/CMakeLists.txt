@@ -11,6 +11,10 @@ target_sources(circuit_tests PRIVATE test_simulation_atmosphere.cpp)
 target_sources(circuit_tests PRIVATE test_simulation_aero.cpp)
 target_sources(circuit_tests PRIVATE test_simulation_propulsion.cpp)
 target_sources(circuit_tests PRIVATE test_simulation_rotation.cpp)
+target_sources(circuit_tests PRIVATE test_simulation_contact.cpp)
+target_sources(circuit_tests PRIVATE test_simulation_suspension.cpp)
+target_sources(circuit_tests PRIVATE test_simulation_tires.cpp)
+target_sources(circuit_tests PRIVATE test_simulation_ground_reaction.cpp)
 
 # Each Catch2 test case becomes a CTest test, found by asking the built binary.
 include(Catch)

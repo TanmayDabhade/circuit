@@ -2,6 +2,7 @@
 
 #include "engine/core/file.h"
 #include "engine/core/key_value_file.h"
+#include "simulation/environment_state.h"
 
 #include <cmath>
 #include <format>
@@ -89,6 +90,37 @@ private:
     std::set<std::string> used_;
     std::optional<core::Error> error_;
 };
+
+simulation::GroundRig read_ground_rig(FieldReader& read, const simulation::AircraftConfiguration& c) {
+    simulation::GroundRig rig{};
+    rig.centre_from_origin_body_m = {0, 0, read.number("wheels.centre_z_m", -20, 20)};
+    rig.inertia_kg_m2 = {read.number("wheels.pitch_kg_m2", 1, 1e9), read.number("wheels.yaw_kg_m2", 1, 1e9),
+                         read.number("wheels.roll_kg_m2", 1, 1e9)};
+    const double nose = read.number("wheels.nose_forward_m", 0.01, 50);
+    const double main = read.number("wheels.main_aft_m", 0.01, 50);
+    const double half_track = read.number("wheels.track_m", 0.01, 50) / 2;
+    const double nose_k = read.number("wheels.nose_spring_n_m", 1, 1e9);
+    const double main_k = read.number("wheels.main_spring_n_m", 1, 1e9);
+    const double nose_d = read.number("wheels.nose_damping_n_s_m", 0, 1e9);
+    const double main_d = read.number("wheels.main_damping_n_s_m", 0, 1e9);
+    // The existing origin height describes the loaded parked pose. Add static spring sag to get free length.
+    const double weight =
+        (c.empty_mass_kg + c.payload_mass_kg + c.fuel_capacity_kg) * simulation::kStandardGravityM_s2;
+    const double nose_load = weight * main / (nose + main);
+    const double main_height = c.origin_height_m + (weight - nose_load) / (2 * main_k);
+    rig.struts[0] = {{0, -c.origin_height_m - nose_load / nose_k, -nose}, 0, nose_k, nose_d};
+    rig.struts[1] = {{-half_track, -main_height, main}, 0, main_k, main_d};
+    rig.struts[2] = {{half_track, -main_height, main}, 0, main_k, main_d};
+    const double main_grip = read.number("wheels.main_grip", 0, 2);
+    rig.grip = {read.number("wheels.nose_grip", 0, 2), main_grip, main_grip};
+    rig.rolling_coefficient = c.gear.mu_paved;
+    rig.cornering_per_rad = read.number("wheels.cornering_per_rad", 0, 100);
+    rig.steer_limit_rad = glm::radians(read.number("wheels.steer_deg", 0, 89));
+    rig.free_caster = read.boolean("wheels.free_caster");
+    if (rig.free_caster && rig.steer_limit_rad > 0)
+        read.fail("wheels.steer_deg must be zero with wheels.free_caster");
+    return rig;
+}
 
 void read_physics(FieldReader& read, simulation::AircraftConfiguration& configuration) {
     configuration.aero.area_m2 = read.number("aero.area_m2", 0.001, 10000);
@@ -182,6 +214,7 @@ core::Result<AircraftDefinition> read_definition(const core::KeyValueFile& file,
     configuration.surface_travel_time_s = read.number("controls.surface_travel_time_s", 0.0, 10.0);
 
     read_physics(read, configuration);
+    configuration.ground_rig = read_ground_rig(read, configuration);
 
     if (require_model || file.contains("model.file")) {
         ModelDefinition& model = definition.model;

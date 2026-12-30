@@ -6,6 +6,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions fol
 
 ### Added
 
+- Back stick raises the nose at takeoff speed while the main wheels still support the aircraft.
+- Deployed wheels support taxi, pedal steering, independent main brakes and rolling touchdown.
+- Three-wheel suspension solver with separate contact heights and normal loads for headless tests.
+- A tire-force solver limits steering and differential braking by wheel load and grip.
+- Headless ground response combines suspension and tire forces in ECEF using a caller-supplied rig.
 - Dry standard atmosphere for geopotential heights from sea level through 20 km. The game uses it at the aircraft's height.
 - Air-relative lift, drag, stall, flap scheduling and sideslip forces for configured wings.
 - Jet and piston thrust, fuel consumption and payload-dependent acceleration. Wet TSFC applies to incremental thrust (P03).
@@ -21,6 +26,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions fol
 Version 0.0.1 is not tagged or released. It waits for validation on Windows.
 
 ### Changed
+- Simulation contract v3 adds wheel profiles and telemetry. Re-record v2 control logs before replaying.
+- Ground contact checks the path within each tick and resolves the first sampled crossing (N08).
 
 - Key presses act in the simulation step in which they happened, so handling no longer depends on the frame rate (N01).
 - Simulation contract v2 requires flight parameters in aircraft files and exposes flap angles, angle of attack, sideslip and load factor in snapshots.
