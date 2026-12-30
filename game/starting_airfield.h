@@ -2,15 +2,13 @@
 
 #include "world/airport_layout.h"
 
+#include <glm/trigonometric.hpp>
+
 namespace circuit::game {
 
-/// The flat airfield every flight starts from, until generated terrain is drawn: of the size of the larger
-/// airports in assets/world/airfields.txt, with a runway to the north.
+/// Where every flight starts: Halden Air Base, as in assets/world/airfields.txt.
 inline world::Airfield starting_airfield() {
-    world::Airfield airfield;
-    airfield.length_m = 3000.0;
-    airfield.stands = 16;
-    return airfield;
+    return {"BHAL", "Halden Air Base", {440.0, 414.0}, 45.0, glm::radians(90.0), 3000.0, 16, 1};
 }
 
 } // namespace circuit::game

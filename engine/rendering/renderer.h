@@ -15,7 +15,7 @@
 
 namespace circuit::rendering {
 
-/// References to objects owned by the Renderer. They stay valid until it is destroyed.
+/// References to objects owned by the Renderer. They stay valid until it is destroyed, unless stated.
 struct MaterialId {
     std::size_t index;
 };
@@ -24,6 +24,10 @@ struct ModelId {
 };
 struct NodeId {
     std::size_t index;
+};
+/// Valid until remove_ground_mesh().
+struct GroundMeshId {
+    std::size_t number;
 };
 
 struct MaterialTexture {
@@ -60,8 +64,12 @@ public:
 
     core::Result<MaterialId> load_material(const std::filesystem::path& file,
                                            std::span<const MaterialTexture> textures = {});
-    /// Adds fixed geometry in the render frame. It receives shadows but casts none.
-    core::Result<void> add_ground_mesh(const core::MeshData& mesh, MaterialId material);
+    /// Adds ground and shows it with the mesh's origin and axes those of the render frame. It receives
+    /// shadows but casts none. The mesh needs colours if the material reads them.
+    core::Result<GroundMeshId> add_ground_mesh(const core::MeshData& mesh, MaterialId material);
+    void set_ground_transform(GroundMeshId mesh, const glm::dmat4& render_from_mesh);
+    void set_ground_visible(GroundMeshId mesh, bool visible);
+    void remove_ground_mesh(GroundMeshId mesh);
 
     /// Loads a self-contained binary glTF file (.glb) and shows it.
     core::Result<ModelId> load_model(const std::filesystem::path& file);

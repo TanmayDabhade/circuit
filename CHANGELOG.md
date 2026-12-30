@@ -19,6 +19,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions fol
 - Keys for throttle, flaps, gear and wheel brakes, listed by `--help`. The throttle moves with simulated time, not with frames.
 - `--record` and `--replay` save and repeat the flight controls of every simulation step.
 - Chase, cockpit and fly-by cameras on 8, 9 and 0, and as `--view` names. The inspection camera follows the aircraft.
+- The generated world is drawn: terrain, sea, beaches, forests, snow and the pavement of 22 airports, to the horizon.
+  Flights start at Halden Air Base (BHAL), runway 09. Recordings made before cannot be replayed.
 - `--start air` begins in trimmed level flight towards the runway, so the F-16C can be flown before it can take off.
 - Landing gear, gear doors and flaps of the F-16C move with the simulation.
 - Gamepads and joysticks, with a dead zone and a softer response around the middle. No device has been tried by a person yet.

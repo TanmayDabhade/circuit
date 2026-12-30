@@ -61,11 +61,23 @@ struct AirportLayout {
 
 AirportLayout airport_layout(const Airfield& airfield);
 
+/// 9 for 90 degrees; 36 for north. `opposite` gives the other end's.
+int runway_number(const Airfield& airfield, bool opposite = false);
 /// "09" for 90 degrees; "36" for north. `opposite` gives the other end's.
 std::string runway_designator(const Airfield& airfield, bool opposite = false);
 
 /// Taxiways and apron as a mesh at y = 0, +X to the right and -Z along the runway's heading. The runway has
 /// its own mesh with shoulders of `runway_shoulder_m`, where this one begins.
 core::MeshData taxiway_mesh(const AirportLayout& layout, double runway_shoulder_m);
+
+/// A mesh on the Earth.
+struct PlacedMesh {
+    glm::dvec3 centre_ecef_m{0.0};
+    core::MeshData mesh; ///< Positions are ECEF axes relative to the centre.
+};
+
+/// Bends a level mesh in the runway's axes onto the ground of the airfield, `raised_m` above it. The terrain
+/// is level there for 2.5 km around.
+PlacedMesh place_on_field(const core::MeshData& flat, const Airfield& airfield, double raised_m);
 
 } // namespace circuit::world

@@ -101,7 +101,7 @@ TEST_CASE("The tower takes a pilot from the stand around to the stand", "[game][
 
     const auto taxi = tower.call(standing(280.0, 22.5, 270.0), nobody);
     CHECK((taxi.clearance == Clearance::kTaxiToRunway));
-    CHECK(taxi.text == "Taxi to the holding position of runway 36");
+    CHECK(taxi.text == "Taxi to the holding position of runway 09");
     CHECK(tower.route().points.back() == glm::dvec2(90.0, -1470.0));
     CHECK(tower.taxi_prompt(standing(280.0, 22.5, 270.0)) == "Taxi 100 m, then turn left");
     CHECK(tower.taxi_prompt(standing(95.0, -1470.0, 270.0)) == "Stop here and call the tower with T");

@@ -2,7 +2,7 @@ add_executable(circuit_tests test_core.cpp test_simulation.cpp test_aircraft_and
 target_sources(circuit_tests PRIVATE test_simulation_configuration.cpp)
 target_sources(circuit_tests PRIVATE test_simulation_scenarios.cpp)
 target_sources(circuit_tests PRIVATE test_simulation_profiles.cpp)
-target_sources(circuit_tests PRIVATE test_terrain_function.cpp test_airport_layout.cpp test_approach_guidance.cpp test_terrain_streamer.cpp test_terrain_surface.cpp test_terrain_tiles.cpp)
+target_sources(circuit_tests PRIVATE test_moving_frame.cpp test_terrain_function.cpp test_airport_layout.cpp test_approach_guidance.cpp test_terrain_streamer.cpp test_terrain_surface.cpp test_terrain_tiles.cpp)
 target_link_libraries(circuit_tests PRIVATE circuit_game_logic circuit_aircraft circuit_world catch2)
 target_compile_definitions(circuit_tests PRIVATE CIRCUIT_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
 target_sources(circuit_tests PRIVATE test_flight_cameras.cpp)

@@ -8,17 +8,24 @@
 #include "game/circuit_guide.h"
 #include "game/flight.h"
 #include "game/flight_start.h"
+#include "game/landscape.h"
 #include "game/local_time.h"
+#include "game/render_anchor.h"
 #include "game/tower.h"
-#include "world/airfield.h"
+#include "world/field_frame.h"
+#include "world/terrain_function.h"
+#include "world/terrain_surface.h"
 
 #include <chrono>
+#include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
 namespace circuit::game {
 
-/// The F-16C at an airfield: the simulation of it, and its picture.
+/// The F-16C in the generated world, at first at its starting airfield: the simulation of it, and the
+/// picture.
 class AirfieldScene {
 public:
     /// Loads everything into `renderer`, which must outlive the scene. The sun stays where it is at
@@ -38,8 +45,13 @@ public:
     /// Calls the tower and returns its answer.
     std::string call_tower();
 
-    /// Places the aircraft for drawing, `fraction` of the way between the last two simulation steps.
-    void present(double fraction);
+    /// Places the aircraft for drawing, `fraction` of the way between the last two simulation steps. If that
+    /// moves the render frame, returns what takes old render coordinates to new ones.
+    std::optional<glm::dmat4> present(double fraction);
+    /// Brings the ground around the aircraft up to date, after present().
+    core::Result<void> update_landscape(Landscape::Wait wait);
+    /// Height of the ground in the render frame, above or below a place in it.
+    double ground_height_m(const glm::dvec3& render_position_m) const;
 
     const simulation::AircraftConfiguration& configuration() const { return definition_.configuration; }
     /// Throttle, flap and gear levers that go with the initial state.
@@ -63,14 +75,20 @@ private:
     };
 
     AirfieldScene(rendering::Renderer& renderer, aircraft::AircraftDefinition definition,
-                  const world::FlatAirfieldSurface& ground, const FlightStart& start, Flight flight);
+                  std::unique_ptr<const world::TerrainFunction> terrain, Landscape landscape,
+                  const FlightStart& start, Flight flight);
 
     TowerTraffic pilot_as_traffic() const;
 
     rendering::Renderer* renderer_;
     aircraft::AircraftDefinition definition_;
     std::string aircraft_sha256_;
-    world::FlatAirfieldSurface ground_;
+    std::unique_ptr<const world::TerrainFunction> terrain_; ///< In one place: others point to it.
+    world::TerrainSurface ground_;
+    Landscape landscape_;
+    world::Airfield airfield_;
+    world::FieldFrame field_;
+    RenderAnchor anchor_;
     Flight flight_;
     CircuitGuide guide_;
     Tower tower_;

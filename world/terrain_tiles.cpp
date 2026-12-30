@@ -3,8 +3,10 @@
 
 #include <algorithm>
 #include <cmath>
+#include <glm/common.hpp>
 #include <glm/geometric.hpp>
 #include <glm/trigonometric.hpp>
+#include <glm/vec4.hpp>
 #include <numbers>
 #include <utility>
 
@@ -52,6 +54,26 @@ std::pair<MapPositionKm, MapPositionKm> map_bounds(const TileKey& key) {
     return {{from.x - half_width_km, from.y}, {from.x + half_width_km, from.y + degrees * 110.57428}};
 }
 
+struct Vertex {
+    glm::dvec3 position_ecef_m;
+    glm::u8vec4 cover; ///< See build_tile().
+};
+
+Vertex vertex_at(const TerrainFunction& terrain, const TileKey& key, int column, int row) {
+    const Corner corner = corner_of(key, column, row);
+    const MapPositionKm place = map_from_geodetic({corner.latitude_rad, corner.longitude_rad, 0.0});
+    const TerrainSample ground = terrain.at(place);
+
+    // Higher in the south, as in the reference simulator, which puts the line at 1000 + 1.3 y m.
+    const double above_snow_line_m = ground.height_m - (1000.0 + 1.3 * place.y);
+    const double snow = glm::smoothstep(-100.0, 150.0, above_snow_line_m);
+    // Beaches: the ground rises to 2.5 m at the shore, whatever lies behind.
+    const double sand = std::max(ground.desert, 1.0 - glm::smoothstep(1.2, 3.0, ground.height_m));
+    const glm::dvec4 cover(ground.forest, sand, snow, ground.water ? 1.0 : 0.0);
+    return {simulation::ecef_from_geodetic({corner.latitude_rad, corner.longitude_rad, ground.height_m}),
+            glm::u8vec4(glm::round(glm::clamp(cover, 0.0, 1.0) * 255.0))};
+}
+
 } // namespace
 
 double tile_distance_m(const TileKey& key, const simulation::GeodeticPosition& camera,
@@ -77,24 +99,24 @@ double TileKey::size_rad() const {
 }
 
 glm::dvec3 tile_vertex(const TerrainFunction& terrain, const TileKey& key, int column, int row) {
-    const Corner corner = corner_of(key, column, row);
-    const simulation::GeodeticPosition ground{corner.latitude_rad, corner.longitude_rad, 0.0};
-    return simulation::ecef_from_geodetic(
-        {corner.latitude_rad, corner.longitude_rad, terrain.at(map_from_geodetic(ground)).height_m});
+    return vertex_at(terrain, key, column, row).position_ecef_m;
 }
 
 TerrainTile build_tile(const TerrainFunction& terrain, const TileKey& key) {
     constexpr int kSide = kTileCells + 1;
     constexpr int kWide = kSide + 2; // One more vertex all round, so normals match those of the neighbours.
-    std::vector<glm::dvec3> ground;
+    std::vector<Vertex> ground;
     ground.reserve(std::size_t{kWide} * kWide);
     for (int row = -1; row <= kSide; ++row) {
         for (int column = -1; column <= kSide; ++column) {
-            ground.push_back(tile_vertex(terrain, key, column, row));
+            ground.push_back(vertex_at(terrain, key, column, row));
         }
     }
-    const auto at = [&ground](int column, int row) -> const glm::dvec3& {
+    const auto vertex = [&ground](int column, int row) -> const Vertex& {
         return ground[static_cast<std::size_t>(row + 1) * kWide + static_cast<std::size_t>(column + 1)];
+    };
+    const auto at = [&vertex](int column, int row) -> const glm::dvec3& {
+        return vertex(column, row).position_ecef_m;
     };
 
     TerrainTile tile;
@@ -118,6 +140,7 @@ TerrainTile build_tile(const TerrainFunction& terrain, const TileKey& key) {
             mesh.positions.emplace_back(at(column, row) - tile.centre_ecef_m);
             mesh.normals.emplace_back(normal);
             mesh.uvs.emplace_back(uv_start + glm::dvec2(column, row) * cell_m);
+            mesh.colors.push_back(vertex(column, row).cover);
         }
     }
     const auto index = [](int column, int row) { return static_cast<std::uint32_t>(row * kSide + column); };
@@ -147,6 +170,7 @@ TerrainTile build_tile(const TerrainFunction& terrain, const TileKey& key) {
             mesh.normals.push_back(
                 glm::vec3(mesh.normals[top])); // Copies: the vectors may move as they grow.
             mesh.uvs.push_back(glm::vec2(mesh.uvs[top]));
+            mesh.colors.push_back(vertex(corner.x, corner.y).cover);
             if (k > 0) {
                 const auto hanging = first + static_cast<std::uint32_t>(k);
                 const std::uint32_t before = index(corner.x - along.x, corner.y - along.y);

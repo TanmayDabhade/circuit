@@ -266,7 +266,7 @@ TEST_CASE("Whoever follows the guide flies a circuit and arrives on the glide pa
             farthest_m = std::max(farthest_m, glm::length(now.field_m));
         }
         CHECK((legs == std::vector{Leg::kClimb, Leg::kCrosswind, Leg::kDownwind, Leg::kBase, Leg::kFinal}));
-        CHECK(farthest_m < 15'000.0);                    // Within the 20 km of ground that is drawn.
+        CHECK(farthest_m < 15'000.0);                    // A circuit stays near the field.
         CHECK_THAT(now.field_m.x, WithinAbs(0.0, 22.5)); // Over the runway's width.
         // 200 m before the threshold the path is 500 m * tan 3 deg = 26 m high; lagging behind it is allowed.
         CHECK_THAT(now.height_m, WithinAbs(26.2, 10.0));

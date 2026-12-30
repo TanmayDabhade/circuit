@@ -1,7 +1,8 @@
 # Tests of the built application, labelled by what they need:
 #   graphics  a GPU, drawing off screen      window  a GPU and a desktop session
 # On a machine without them: ctest -LE "graphics|window"
-add_executable(circuit_render_tests test_rendering.cpp "${PROJECT_SOURCE_DIR}/game/airfield_scene.cpp")
+add_executable(circuit_render_tests test_rendering.cpp "${PROJECT_SOURCE_DIR}/game/airfield_scene.cpp"
+    "${PROJECT_SOURCE_DIR}/game/landscape.cpp")
 target_link_libraries(circuit_render_tests PRIVATE
     circuit_game_logic circuit_engine circuit_simulation circuit_aircraft circuit_world catch2)
 target_compile_definitions(circuit_render_tests PRIVATE "CIRCUIT_RESOURCE_DIR=\"${CIRCUIT_RESOURCE_DIR}\"")

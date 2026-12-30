@@ -1,5 +1,8 @@
 #include "world/airport_layout.h"
 
+#include "world/field_frame.h"
+#include "world/plan_mesh.h"
+
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -117,10 +120,14 @@ AirportLayout airport_layout(const Airfield& airfield) {
     return layout;
 }
 
-std::string runway_designator(const Airfield& airfield, bool opposite) {
+int runway_number(const Airfield& airfield, bool opposite) {
     const double degrees = airfield.heading_rad * 180.0 / std::numbers::pi + (opposite ? 180.0 : 0.0);
     const auto tens = static_cast<int>(std::lround(degrees / 10.0)) % 36;
-    return std::format("{:02}", tens > 0 ? tens : tens + 36);
+    return tens > 0 ? tens : tens + 36;
+}
+
+std::string runway_designator(const Airfield& airfield, bool opposite) {
+    return std::format("{:02}", runway_number(airfield, opposite));
 }
 
 core::MeshData taxiway_mesh(const AirportLayout& layout, double runway_shoulder_m) {
@@ -138,21 +145,26 @@ core::MeshData taxiway_mesh(const AirportLayout& layout, double runway_shoulder_
         if (x1 == -edge) {
             x1 -= runway_shoulder_m;
         }
-        const auto first = static_cast<std::uint32_t>(mesh.positions.size());
-        const double z0 = -pavement.to_m.y;
-        const double z1 = -pavement.from_m.y;
-        for (const glm::dvec2& corner :
-             {glm::dvec2(x0, z1), glm::dvec2(x1, z1), glm::dvec2(x1, z0), glm::dvec2(x0, z0)}) {
-            const glm::vec2 plan(static_cast<float>(corner.x), static_cast<float>(corner.y));
-            mesh.positions.emplace_back(plan.x, 0.0F, plan.y);
-            mesh.normals.emplace_back(0.0F, 1.0F, 0.0F);
-            mesh.uvs.push_back(plan);
-        }
-        for (const std::uint32_t index : {0U, 1U, 2U, 0U, 2U, 3U}) {
-            mesh.indices.push_back(first + index);
-        }
+        add_rectangle(mesh, {x0, -pavement.to_m.y}, {x1, -pavement.from_m.y}, 0.0);
     }
     return mesh;
+}
+
+PlacedMesh place_on_field(const core::MeshData& flat, const Airfield& airfield, double raised_m) {
+    const auto place = [&](const glm::dvec3& position) {
+        return simulation::ecef_from_geodetic(
+            geodetic_from_map(map_from_field(airfield, {position.x, -position.z}),
+                              airfield.elevation_m + raised_m + position.y));
+    };
+    PlacedMesh placed{place(glm::dvec3(0.0)), flat};
+    const glm::vec3 up(
+        FieldFrame(geodetic_from_map(airfield.centre_km, airfield.elevation_m), airfield.heading_rad)
+            .vector_to_ecef({0.0, 1.0, 0.0}));
+    for (std::size_t i = 0; i < flat.positions.size(); ++i) {
+        placed.mesh.positions[i] = place(glm::dvec3(flat.positions[i])) - placed.centre_ecef_m;
+        placed.mesh.normals[i] = up; // Over 2 km the vertical turns by 0.02 degrees.
+    }
+    return placed;
 }
 
 } // namespace circuit::world

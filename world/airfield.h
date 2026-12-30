@@ -7,31 +7,30 @@
 
 namespace circuit::world {
 
-/// One runway, described in SI units. Defaults are a plausible 3,000 m precision-approach runway.
+/// One runway, described in SI units. Defaults are a plausible 3,000 m precision-approach runway to the
+/// north.
 struct RunwayDefinition {
     double length_m = 3000.0;
     double width_m = 45.0;
     double shoulder_width_m = 7.5;
+    int designator =
+        36; ///< Painted at the end where -Z leads onto the runway. The other end has the opposite.
 };
 
-/// Meshes in the airfield's local frame: origin at the runway centre, +X east, +Y up, -Z north. The runway
-/// runs north-south, so the ends are 36 (south end, flown northward) and 18. UVs of the ground and pavement
-/// are the local x and z in metres; the materials build their patterns from them.
+/// Meshes in the runway's frame: origin at its middle, +X right, +Y up, -Z along its heading. UVs are in
+/// metres; the materials build their patterns from them.
 struct AirfieldMeshes {
-    core::MeshData ground;
     core::MeshData pavement;
     core::MeshData markings;
 };
 
 /// Layers are separated vertically so none share a depth. The runway surface is at y = 0, where wheels stand.
-inline constexpr float kGroundLayerM = -0.05F;
 inline constexpr float kMarkingLayerM = 0.01F;
 
-/// `ground_extent_m` is the distance from the centre to each edge of the square of ground.
-AirfieldMeshes build_airfield(const RunwayDefinition& runway, double ground_extent_m);
+AirfieldMeshes build_airfield(const RunwayDefinition& runway);
 
-/// Flat ground tangent to the ellipsoid at the airfield, matching what build_airfield draws: the ellipsoid
-/// drops 0.18 m below it at the ends of a 3 km runway. Valid within a few tens of kilometres.
+/// Flat ground tangent to the ellipsoid, for tests that need no terrain: the ellipsoid drops 0.18 m below it
+/// at the ends of a 3 km runway. Valid within a few tens of kilometres.
 class FlatAirfieldSurface final : public simulation::SurfaceQuery {
 public:
     /// `layout` adds taxiways, for a runway to the north.

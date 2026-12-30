@@ -55,8 +55,12 @@ exit code for automated runs. A damaged settings file is reported and defaults a
   the light does. The time of day comes from `--time`; the sun's place follows from it in `world/sun_position` and stays
   for the whole flight, because filtering a new sky for reflections takes too long for one frame.
 - **Precision:** transforms and the camera are double precision and Filament subtracts the camera position before
-  converting to float. The render frame is the airfield's tangent plane, good for tens of kilometres. Moving that frame
-  with the aircraft is part of the terrain milestone.
+  converting to float. The render frame is a tangent plane at sea level below the aircraft. `RenderAnchor` moves it after
+  every 200 m, so level is level everywhere. Whatever stands on the Earth is kept in ECEF and placed again after a move;
+  cameras are carried over with `carry()`. Never keep render coordinates across `AirfieldScene::present()`.
+- **Terrain** is drawn from the tiles `TerrainStreamer` delivers and the pavement of all airports, both owned by
+  `game/landscape`. Vertex colours say what covers the ground; `shaders/terrain.mat` turns that into colour. Runways and
+  wheels use the same heights: `world/field_frame` turns runway axes to the Earth, `TerrainSurface` answers the wheels.
 - **Shadows** use four cascades (two on the low preset) up to 500 m.
 - **Presets** (`low`, `balanced`, `high`) set shadow size, multisampling, ambient occlusion, bloom and dynamic resolution
   in `renderer.cpp`.

@@ -1,30 +1,17 @@
 #include "world/airfield.h"
 
+#include "world/plan_mesh.h"
+
 #include <algorithm>
 #include <array>
 #include <cmath>
-#include <cstdint>
+#include <glm/common.hpp>
 #include <utility>
 
 namespace circuit::world {
 namespace {
 
 using core::MeshData;
-
-/// Adds an upward-facing horizontal rectangle.
-void add_rectangle(MeshData& mesh, double x0, double x1, double z0, double z1, float y) {
-    const auto first = static_cast<std::uint32_t>(mesh.positions.size());
-    for (const auto& [x, z] :
-         std::array<std::array<double, 2>, 4>{{{x0, z1}, {x1, z1}, {x1, z0}, {x0, z0}}}) {
-        const glm::vec2 plan(static_cast<float>(x), static_cast<float>(z));
-        mesh.positions.emplace_back(plan.x, y, plan.y);
-        mesh.normals.emplace_back(0.0F, 1.0F, 0.0F);
-        mesh.uvs.push_back(plan);
-    }
-    for (const std::uint32_t corner : {0U, 1U, 2U, 0U, 2U, 3U}) {
-        mesh.indices.push_back(first + corner);
-    }
-}
 
 /// Paints one end of the runway. Works in "approach" coordinates: `across` to the pilot's right of the
 /// centreline, `along` from the threshold in the landing direction.
@@ -38,7 +25,7 @@ public:
         const double xb = sign_ * across1;
         const double za = sign_ * (half_length_m_ - along0);
         const double zb = sign_ * (half_length_m_ - along1);
-        add_rectangle(mesh_, std::min(xa, xb), std::max(xa, xb), std::min(za, zb), std::max(za, zb),
+        add_rectangle(mesh_, {std::min(xa, xb), std::min(za, zb)}, {std::max(xa, xb), std::max(za, zb)},
                       kMarkingLayerM);
     }
 
@@ -64,9 +51,19 @@ public:
         struct Segments {
             bool top, middle, bottom, upper_left, upper_right, lower_left, lower_right;
         };
-        const Segments on = value == 3   ? Segments{true, true, true, false, true, false, true}
-                            : value == 6 ? Segments{true, true, true, true, false, true, true}
-                                         : Segments{true, true, true, true, true, true, true}; // 8
+        constexpr std::array<Segments, 10> kDigits{{
+            {true, false, true, true, true, true, true},    // 0
+            {},                                             // 1, above
+            {true, true, true, false, true, true, false},   // 2
+            {true, true, true, false, true, false, true},   // 3
+            {false, true, false, true, true, false, true},  // 4
+            {true, true, true, true, false, false, true},   // 5
+            {true, true, true, true, false, true, true},    // 6
+            {true, false, false, false, true, false, true}, // 7
+            {true, true, true, true, true, true, true},     // 8
+            {true, true, true, true, true, false, true},    // 9
+        }};
+        const Segments& on = kDigits.at(static_cast<std::size_t>(value));
         if (on.bottom) {
             stroke(0.0, kW, 0.0, kT);
         }
@@ -109,11 +106,18 @@ void paint_end(MeshData& mesh, const RunwayDefinition& runway, bool landing_nort
     }
 
     // Designator, 12 m beyond the threshold stripes.
-    const std::array<int, 2> digits = landing_north ? std::array{3, 6} : std::array{1, 8};
-    paint.digit(digits[0], -3.75, 48.0);
-    paint.digit(digits[1], 0.75, 48.0);
+    const int opposite = runway.designator > 18 ? runway.designator - 18 : runway.designator + 18;
+    const int number = landing_north ? runway.designator : opposite;
+    paint.digit(number / 10, -3.75, 48.0);
+    paint.digit(number % 10, 0.75, 48.0);
 
-    // Touchdown zone pairs every 150 m and the wider aiming point at 400 m, 18 m apart on the inside.
+    // Touchdown zone pairs every 150 m and the wider aiming point at 400 m, 18 m apart on the inside. A
+    // narrow runway has room for the aiming point only, closer together; a short one, not that far in.
+    if (runway.width_m < 45.0) {
+        const double along = runway.length_m >= 1500.0 ? 300.0 : 250.0;
+        paint.mirrored(4.5, 10.5, along, along + 30.0);
+        return;
+    }
     for (const double along : {150.0, 300.0, 600.0, 750.0}) {
         const int bars = along < 400.0 ? 3 : 2;
         for (int bar = 0; bar < bars; ++bar) {
@@ -126,15 +130,21 @@ void paint_end(MeshData& mesh, const RunwayDefinition& runway, bool landing_nort
 
 } // namespace
 
-AirfieldMeshes build_airfield(const RunwayDefinition& runway, double ground_extent_m) {
+AirfieldMeshes build_airfield(const RunwayDefinition& runway) {
     AirfieldMeshes meshes;
-    add_rectangle(meshes.ground, -ground_extent_m, ground_extent_m, -ground_extent_m, ground_extent_m,
-                  kGroundLayerM);
-
     const double half_length = runway.length_m / 2.0;
     const double half_width = runway.width_m / 2.0;
     const double paved_half_width = half_width + runway.shoulder_width_m;
-    add_rectangle(meshes.pavement, -paved_half_width, paved_half_width, -half_length, half_length, 0.0F);
+    // The material knows a runway of 3,000 by 45 m. UVs measure from its edges, so that the shoulders and the
+    // tyre marks of other sizes are in the right places too.
+    const glm::dvec2 spare(22.5 - half_width, 1500.0 - half_length);
+    for (const double x : {-1.0, 1.0}) {
+        for (const double z : {-1.0, 1.0}) {
+            const glm::dvec2 side(x, z);
+            const glm::dvec2 corner = side * glm::dvec2(paved_half_width, half_length);
+            add_rectangle(meshes.pavement, glm::min(corner, 0.0), glm::max(corner, 0.0), 0.0, side * spare);
+        }
+    }
 
     paint_end(meshes.markings, runway, true);
     paint_end(meshes.markings, runway, false);
@@ -147,11 +157,11 @@ AirfieldMeshes build_airfield(const RunwayDefinition& runway, double ground_exte
     const double start = -(stripes * kPeriod - (kPeriod - kStripe)) / 2.0;
     for (int i = 0; i < stripes; ++i) {
         const double z = start + i * kPeriod;
-        add_rectangle(meshes.markings, -0.45, 0.45, z, z + kStripe, kMarkingLayerM);
+        add_rectangle(meshes.markings, {-0.45, z}, {0.45, z + kStripe}, kMarkingLayerM);
     }
     // Side stripes, 0.9 m wide, just inside the runway edges.
     for (const double x : {-half_width, half_width - 0.9}) {
-        add_rectangle(meshes.markings, x, x + 0.9, -half_length, half_length, kMarkingLayerM);
+        add_rectangle(meshes.markings, {x, -half_length}, {x + 0.9, half_length}, kMarkingLayerM);
     }
     return meshes;
 }

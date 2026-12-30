@@ -2,7 +2,7 @@ add_library(circuit_world STATIC airfield.cpp sun_position.cpp)
 target_link_libraries(circuit_world PUBLIC circuit_core circuit_simulation)
 
 # Generated terrain.
-target_sources(circuit_world PRIVATE airport_layout.cpp approach_guidance.cpp taxi_route.cpp terrain_function.cpp terrain_streamer.cpp terrain_surface.cpp terrain_tiles.cpp)
+target_sources(circuit_world PRIVATE airport_layout.cpp approach_guidance.cpp field_frame.cpp plan_mesh.cpp taxi_route.cpp terrain_function.cpp terrain_streamer.cpp terrain_surface.cpp terrain_tiles.cpp)
 # The workers of terrain_streamer.cpp.
 find_package(Threads REQUIRED)
 target_link_libraries(circuit_world PUBLIC Threads::Threads)
