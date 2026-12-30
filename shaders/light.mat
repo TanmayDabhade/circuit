@@ -1,0 +1,63 @@
+// Lamps seen from afar: squares that turn to the camera and are never smaller than a pixel. What they carry in
+// their vertices is described at light_mesh() in world/airport_lights.h.
+material {
+    name : light,
+    apiLevel : 2,
+    shadingModel : unlit,
+    blending : add,
+    culling : none,
+    depthWrite : false,
+    flipUV : false,
+    requires : [ uv0, tangents, color ],
+    variables : [ glow, corner ]
+}
+
+vertex {
+    void materialVertex(inout MaterialVertexInputs material) {
+        highp vec2 carried = material.uv0;
+        vec2 corner = sign(carried);
+        float candela = abs(carried.x);
+        float beam = abs(carried.y); // 1 all round, 2 one way, 3 approach slope.
+
+        highp vec3 to_eye = getWorldCameraPosition() - material.worldPosition.xyz;
+        highp float distance = max(length(to_eye), 0.1);
+        to_eye /= distance;
+        vec3 axis = normalize(material.worldNormal);
+        vec3 color = material.color.rgb;
+        float towards = 1.0;
+        if (beam > 2.5) {
+            // From red to white within 3 minutes of arc.
+            float white = clamp(dot(to_eye, axis) / 0.00087 + 0.5, 0.0, 1.0);
+            color = mix(vec3(1.0, 0.03, 0.01), color, white);
+            vec2 front = -normalize(axis.xz);
+            towards = smoothstep(0.0, 0.3, dot(to_eye.xz, front));
+        } else if (beam > 1.5) {
+            towards = max(dot(to_eye, axis), 0.0);
+            towards *= towards;
+        }
+
+        // Luminance is intensity over area. The area seen is at least that of a dot the eye can just resolve, a
+        // third of a pixel here, so lamps fade with the square of the distance as they do outside.
+        highp float pixel_m = distance * 2.0 / (getClipFromViewMatrix()[1][1] * getResolution().y);
+        highp float dot_m = max(pixel_m / 3.0, 0.1);
+        float brightness = towards * candela / (dot_m * dot_m) * getExposure();
+        // Bright lamps glare: they look larger, not only brighter.
+        highp float radius_m = max(pixel_m, 0.1) * clamp(pow(brightness, 0.08), 0.8, 1.6);
+        material.glow = vec4(color * min(brightness, 1.0), 1.0);
+        material.corner = vec4(corner, 0.0, 0.0);
+
+        vec3 right = normalize(cross(vec3(0.0, 1.0, 0.0), to_eye) + vec3(1e-6, 0.0, 0.0));
+        vec3 up = cross(to_eye, right);
+        material.worldPosition.xyz += (right * corner.x + up * corner.y) * radius_m;
+        // Closer to the eye on the same line of sight, so that the ground does not cut off the lower half.
+        material.worldPosition.xyz = mix(material.worldPosition.xyz, getWorldCameraPosition(), 0.15);
+    }
+}
+
+fragment {
+    void material(inout MaterialInputs material) {
+        prepareMaterial(material);
+        float inside = max(1.0 - dot(variable_corner.xy, variable_corner.xy), 0.0);
+        material.baseColor = vec4(variable_glow.rgb * inside * inside, 1.0);
+    }
+}

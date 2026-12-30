@@ -3,6 +3,7 @@
 #include "simulation/geodesy.h"
 
 #include <array>
+#include <cstddef>
 #include <glm/vec3.hpp>
 
 namespace circuit::world {
@@ -32,6 +33,8 @@ public:
     /// transition. From the left as the pilot sees them: the lowest angle first, the runway beyond the last.
     /// The angle alone decides; the lights shine only towards the approach, which is for the drawing.
     std::array<double, kLights> whiteness(const glm::dvec3& eye_ecef_m) const;
+    /// The angle above the horizon at which light `index` changes.
+    static double setting_rad(std::size_t index);
     const std::array<glm::dvec3, kLights>& lights_ecef_m() const { return lights_ecef_m_; }
 
     ApproachPosition position(const glm::dvec3& aircraft_ecef_m) const;

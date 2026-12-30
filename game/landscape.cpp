@@ -3,6 +3,7 @@
 #include "game/render_anchor.h"
 #include "world/airfield.h"
 #include "world/airport_layout.h"
+#include "world/airport_lights.h"
 
 #include <algorithm>
 #include <array>
@@ -43,6 +44,11 @@ core::Result<Landscape> Landscape::load(rendering::Renderer& renderer, const cor
         return paint.error();
     }
 
+    const auto light = renderer.load_material(resources.path("shaders/light.filamat"));
+    if (!light) {
+        return light.error();
+    }
+
     Landscape landscape(renderer, terrain, ground.value());
     for (const world::Airfield& airfield : terrain.airfields()) {
         world::RunwayDefinition runway;
@@ -62,6 +68,12 @@ core::Result<Landscape> Landscape::load(rendering::Renderer& renderer, const cor
             }
             landscape.airports_.push_back(piece.value());
         }
+        const world::PlacedMesh lights = world::light_mesh(airfield, world::airport_lights(airfield));
+        const auto piece = landscape.add(lights.mesh, lights.centre_ecef_m, light.value());
+        if (!piece) {
+            return piece.error();
+        }
+        landscape.airports_.push_back(piece.value());
     }
     return landscape;
 }

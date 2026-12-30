@@ -21,6 +21,7 @@ circuit_add_material(material_files "${PROJECT_SOURCE_DIR}/shaders/terrain.mat" 
 circuit_add_material(material_files "${PROJECT_SOURCE_DIR}/shaders/pavement.mat" "${noise}")
 circuit_add_material(material_files "${PROJECT_SOURCE_DIR}/shaders/paint.mat" "${noise}")
 circuit_add_material(material_files "${PROJECT_SOURCE_DIR}/shaders/overlay.mat")
+circuit_add_material(material_files "${PROJECT_SOURCE_DIR}/shaders/light.mat")
 
 file(GLOB_RECURSE asset_files CONFIGURE_DEPENDS
     "${PROJECT_SOURCE_DIR}/assets/*.cfg" "${PROJECT_SOURCE_DIR}/assets/*.glb" "${PROJECT_SOURCE_DIR}/assets/*.jpg"

@@ -40,6 +40,10 @@ ApproachGuidance::ApproachGuidance(const simulation::GeodeticPosition& threshold
     }
 }
 
+double ApproachGuidance::setting_rad(std::size_t index) {
+    return glm::radians(kSettingsDeg.at(index));
+}
+
 std::array<double, ApproachGuidance::kLights>
 ApproachGuidance::whiteness(const glm::dvec3& eye_ecef_m) const {
     std::array<double, kLights> result{};
