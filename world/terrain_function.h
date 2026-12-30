@@ -15,6 +15,8 @@ namespace circuit::world {
 using MapPositionKm = glm::dvec2;
 
 inline constexpr MapPositionKm kMapSizeKm{1024.0, 896.0};
+/// No ground is higher: mountains have a base of 600 m, a relief of 1,800 m and a shore of 2.5 m.
+inline constexpr double kHighestGroundM = 2402.5;
 
 MapPositionKm map_from_geodetic(const simulation::GeodeticPosition& position);
 simulation::GeodeticPosition geodetic_from_map(const MapPositionKm& position, double height_m);
@@ -49,6 +51,10 @@ public:
     /// Safe to call from several threads at once.
     TerrainSample at(const MapPositionKm& position) const;
 
+    /// True only if the whole rectangle is certainly water. Looks at the maps, not at samples, so no island
+    /// is missed.
+    bool open_sea(const MapPositionKm& north_west, const MapPositionKm& south_east) const;
+
     const std::vector<Airfield>& airfields() const { return airfields_; }
 
 private:
@@ -73,6 +79,8 @@ private:
 
         /// Smooth mixture of the nine cells around a place, in km from this map's corner.
         Country sample(const glm::dvec2& position_km) const;
+        /// Whether any cell that sample() mixes for a place in this rectangle is more than water.
+        bool has_land(const glm::dvec2& from_km, const glm::dvec2& to_km) const;
     };
 
     static core::Result<Map> load_map(const std::filesystem::path& path, int columns, int rows,

@@ -295,6 +295,41 @@ TerrainFunction::Country TerrainFunction::Map::sample(const glm::dvec2& position
     return mixed;
 }
 
+bool TerrainFunction::Map::has_land(const glm::dvec2& from_km, const glm::dvec2& to_km) const {
+    const glm::dvec2 last(columns - 1.0, rows - 1.0);
+    const glm::dvec2 from = glm::clamp(glm::floor(from_km / cell_km) - 1.0, glm::dvec2(0.0), last);
+    const glm::dvec2 to = glm::clamp(glm::floor(to_km / cell_km) + 1.0, glm::dvec2(0.0), last);
+    for (auto row = static_cast<std::size_t>(from.y); row <= static_cast<std::size_t>(to.y); ++row) {
+        for (auto column = static_cast<std::size_t>(from.x); column <= static_cast<std::size_t>(to.x);
+             ++column) {
+            if (cells[row * static_cast<std::size_t>(columns) + column].land > 0.0) {
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
+bool TerrainFunction::open_sea(const MapPositionKm& north_west, const MapPositionKm& south_east) const {
+    // Noise stays within 1.4 * sqrt(1/2) < 1, which bounds how far the warp in country_at() reaches.
+    if (north_west.x > kMapSizeKm.x + 18.0 || north_west.y > kMapSizeKm.y + 18.0 || south_east.x < -18.0 ||
+        south_east.y < -18.0) {
+        return true; // 4 km past the edge plus 14 km of warp, everything has sunk.
+    }
+    for (const Airfield& airfield : airfields_) { // These raise the ground within 5 km, even from water.
+        const glm::dvec2 nearest = glm::clamp(airfield.centre_km, north_west, south_east);
+        if (glm::distance(nearest, airfield.centre_km) < 5.0) {
+            return false;
+        }
+    }
+    const bool in_strait = south_east.x > kStraitCornerKm.x && south_east.y > kStraitCornerKm.y &&
+                           north_west.x < kStraitCornerKm.x + kStraitSizeKm.x &&
+                           north_west.y < kStraitCornerKm.y + kStraitSizeKm.y;
+    return !world_.has_land(north_west - 9.0, south_east + 9.0) &&
+           !(in_strait &&
+             strait_.has_land(north_west - kStraitCornerKm - 2.5, south_east - kStraitCornerKm + 2.5));
+}
+
 TerrainFunction::Country TerrainFunction::country_at(const MapPositionKm& position) const {
     // Bends the straight borders of the cells into coasts.
     const glm::dvec2 warp(rolling(position / 17.0, 5, 11), rolling(position / 17.0, 5, 23));
