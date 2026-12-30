@@ -1,8 +1,10 @@
 #include "game/application.h"
+#include "game/flight_sound.h"
 
 #include "engine/core/file.h"
 #include "engine/core/fixed_step_scheduler.h"
 #include "engine/core/log.h"
+#include "engine/platform/audio_output.h"
 #include "engine/platform/platform.h"
 #include "engine/platform/window.h"
 #include "engine/rendering/renderer.h"
@@ -15,9 +17,12 @@
 #include <chrono>
 #include <cmath>
 #include <format>
+#include <optional>
+#include <span>
 #include <string>
 #include <thread>
 #include <utility>
+#include <variant>
 
 namespace circuit::game {
 namespace {
@@ -143,6 +148,19 @@ core::Result<void> run_windowed(const CommandLine& options, const Settings& sett
     if (!controls) {
         return controls.error();
     }
+    const bool jet = std::holds_alternative<simulation::JetParameters>(scene.configuration().engine);
+    FlightSound sound(jet ? FlightSound::Engine::kJet : FlightSound::Engine::kPiston);
+    // Declared after `sound`, so it is closed first: its thread uses it.
+    std::optional<platform::AudioOutput> audio;
+    if (settings.volume > 0.0) {
+        auto opened = platform::AudioOutput::open(
+            FlightSound::kSampleRate, [&sound](std::span<float> samples) { sound.fill(samples); });
+        if (opened) {
+            audio.emplace(std::move(opened).value());
+        } else {
+            core::log_warning("There will be no sound. {}", opened.error().message);
+        }
+    }
     bool show_statistics = false;
     std::string shown_outcome;
     std::string announcement; ///< What the title bar says until announced_until.
@@ -206,6 +224,9 @@ core::Result<void> run_windowed(const CommandLine& options, const Settings& sett
                 step_input.advance_to(input_time - scheduler.step_age(frame, step));
             scene.step(controls.value().next(keys));
         }
+        const double volume = scene.flight().crash() ? 0.0 : settings.volume;
+        sound.set(sound_state(scene.configuration(), scene.flight().simulation().state(), volume));
+
         // There is no text on the screen yet, so the title bar speaks: twice a second is quick enough to
         // read.
         if (now >= next_message) {

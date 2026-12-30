@@ -21,6 +21,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions fol
 - Landing gear, gear doors and flaps of the F-16C move with the simulation.
 - Gamepads and joysticks, with a dead zone and a softer response around the middle. No device has been tried by a person yet.
 - `--time HH:MM` sets the time of day, with dawn, dusk and night. There are no lights yet, so nights are very dark.
+- Engine, wind and wheels can be heard, computed from the flight. `sound.volume` in the settings file sets the loudness.
 - A tower on T: taxi, takeoff, landing and the way back to a stand, turn by turn. `--start stand` begins on the apron.
 - Warnings and the next step of a circuit, in the title bar until there is text on the screen.
 - Landings are scored and bad ones are crashes, with the reason in the title bar. Backspace starts again.

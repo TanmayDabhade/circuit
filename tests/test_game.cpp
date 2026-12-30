@@ -271,6 +271,15 @@ TEST_CASE("Settings are created, read back and validated", "[game]") {
     std::ofstream(path) << "window.width = 1\nwindow.height = 1\nwindow.fullscreen = false\n"
                            "graphics.quality = low\n";
     CHECK_FALSE(game::load_settings(path));
+
+    const std::string old =
+        "window.width = 800\nwindow.height = 600\nwindow.fullscreen = false\ngraphics.quality = low\n";
+    std::ofstream(path) << old; // From before there was sound.
+    CHECK(game::load_settings(path).value().volume == 0.7);
+    std::ofstream(path) << old << "sound.volume = 0\n";
+    CHECK(game::load_settings(path).value().volume == 0.0);
+    std::ofstream(path) << old << "sound.volume = 1.5\n";
+    CHECK_FALSE(game::load_settings(path));
     std::filesystem::remove(path);
 }
 

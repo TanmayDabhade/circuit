@@ -17,6 +17,8 @@ window.height = 800
 window.fullscreen = false
 # low, balanced or high
 graphics.quality = balanced
+# 0 is silent, 1 is loudest
+sound.volume = 0.7
 )";
 
 } // namespace
@@ -59,6 +61,16 @@ core::Result<Settings> load_settings(const std::filesystem::path& path) {
     settings.window_size = glm::uvec2(width.value(), height.value());
     settings.fullscreen = fullscreen.value();
     settings.quality = *quality;
+    if (file.value().contains("sound.volume")) { // Files from before there was sound do not have it.
+        const auto volume = file.value().number("sound.volume");
+        if (!volume) {
+            return volume.error();
+        }
+        if (!(volume.value() >= 0.0 && volume.value() <= 1.0)) {
+            return core::Error{std::format("{}: sound.volume must be 0 to 1", core::to_utf8(path))};
+        }
+        settings.volume = volume.value();
+    }
     return settings;
 }
 

@@ -58,7 +58,7 @@ Source: [`game/src`](https://github.com/TanmayDabhade/flightsim/tree/42b3ad228dd
 | Head-up display, on-screen text | `hud.rs`, `canvas.rs`, `ui.rs` | Planned v0.0.2 | |
 | Menu | `menu.rs` | Planned v0.0.6 | |
 | Gamepad and joystick | `input.rs` | Partial | Tested with virtual devices; real ones not tried. The mapping is fixed |
-| Sound | `sound.rs` | Planned v0.0.6 | |
+| Sound | `sound.rs` | Written anew | Decision 0008; tested as numbers, nobody has listened to it yet |
 | Warnings, hints | `game.rs` | Logic done | `game/warnings`, `game/circuit_guide`; shown in the title bar until R3. TRAFFIC waits for other aircraft |
 | Tower, taxi routes | `game.rs`, `taxi.rs` | Logic done | `game/tower`, `world/taxi_route`; other aircraft are only simulated in tests, the green lights are not drawn |
 | Flight bag, flight plan | `efb.rs`, `plan.rs` | Planned after v0.1.0 | |
