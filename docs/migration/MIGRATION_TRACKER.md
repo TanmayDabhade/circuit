@@ -89,3 +89,39 @@ The three additional profiles use `load_aircraft_configuration`. They have no vi
 as a renderable aircraft is an error. Payload is selected before constructing the simulation. Fuel mass
 then decreases during the flight. The calculations do not simulate weapon release, drag from stores or
 different fuel chemistry.
+
+### Swept contact (G1)
+
+The origin follows the ECEF segment between ticks. The sweep probes at most 0.75 m apart for paths up to
+96 m per tick, then bisects the first detected crossing to 0.01 mm. On a height discontinuity the hit
+uses the raised side. N08 tests cover a two-metre lip and 300 m/s descents on flat and inclined ground.
+A point query cannot exclude narrower intervening features or detect wingtip collisions. Exact arbitrary
+terrain sweeps would need access to terrain geometry or a conservative bound from the world.
+
+### Strut forces (G2)
+
+The suspension solver takes independent unloaded contact arms, spring and damping coefficients, mass and
+pitch and roll inertia. Each wheel samples its own ground height. Backward Euler couples vertical,
+pitch and roll speeds through nonnegative contact forces at 60 Hz. The tests use synthetic rigs and
+static moment balance. The solver assumes small rotations in the runway frame.
+Aircraft-specific rig data and snapshot integration await a shared contract. The historical aircraft
+profiles have no strut stiffness, damping, mass-centre location or inertia data.
+
+### Rolling contact (G3)
+
+The tire solver takes post-suspension loads and predicts forward, lateral and right-handed yaw velocity.
+Pedals steer the nose wheel. The two brake levers act independently on the mains. Each wheel shares
+its friction circle between longitudinal and lateral forces. Cornering stiffness is normalized by load.
+The low-speed slip model uses a 1 m/s denominator floor. P05 tests include zero load, unequal braking,
+a near-stop and a 50 kt turn. Aircraft-specific grip and stiffness require calibration before integration.
+
+### Coupled ECEF ground response
+
+`resolve_ground_reaction` applies suspension and tire impulses after external forces and before pose
+integration. It converts origin velocity to mass-centre velocity and back, including the rate cross
+offset term. The reaction reports wheel loads, compression, tire forces and whether a wheel supports
+the aircraft. A retracted or unloaded rig leaves the incoming motion unchanged.
+
+The tests supply synthetic geometry at 1500 kg. No calibrated aircraft data is implied. The step still
+uses its parked hold until the shared configuration and wheel snapshot contract is accepted. This helper
+assumes small pitch and roll relative to the ground and a common surface normal at the mass centre.

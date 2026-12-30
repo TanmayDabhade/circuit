@@ -10,7 +10,7 @@ namespace circuit::simulation {
 enum class SimulationEventKind {
     kSurfaceContact, ///< The wheels or airframe met the ground. `value` is the closing speed in m/s,
                      ///< positive.
-    kLiftoff,        ///< Last wheel left contact this tick. Reserved until wheel dynamics.
+    kLiftoff,        ///< Last wheel left contact this tick.
     kGearDownLocked,
     kGearUpLocked,
 };
