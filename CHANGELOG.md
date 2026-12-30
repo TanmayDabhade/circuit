@@ -6,6 +6,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions fol
 
 ### Added
 
+- A movable flight display shows attitude, true heading, ground speed, altitude, vertical speed, throttle, gear and fuel.
 - Back stick raises the nose at takeoff speed while the main wheels still support the aircraft.
 - Deployed wheels support taxi, pedal steering, independent main brakes and rolling touchdown.
 - Three-wheel suspension solver with separate contact heights and normal loads for headless tests.
