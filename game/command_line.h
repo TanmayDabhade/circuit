@@ -22,7 +22,7 @@ struct CommandLine {
     std::optional<std::filesystem::path> screenshot; ///< Save the last frame as PNG.
     std::optional<glm::uvec2> size;
     std::optional<rendering::GraphicsQuality> quality;
-    std::string view = "quarter";
+    std::string view = "chase";
     std::optional<std::filesystem::path> record;               ///< Save the commands of the flight here.
     std::optional<std::filesystem::path> replay;               ///< Fly the commands saved here.
     std::optional<simulation::AircraftControls> held_controls; ///< Replaces keyboard flight controls.

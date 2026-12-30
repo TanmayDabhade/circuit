@@ -46,6 +46,7 @@ Gatekeeper blocks a downloaded copy on other Macs.
 | Drag, wheel | Orbit, zoom |
 | W A S D, Q E | Move the point you look at; Shift moves faster |
 | 1 to 7 | Quarter, left, right, front, rear, top, runway view |
+| 8, 9, 0 | Chase (default), cockpit, fly-by view |
 | R | Reset the camera |
 | F, F3, F12 | Fullscreen, frame rate in the title bar, screenshot |
 | Esc | Quit |

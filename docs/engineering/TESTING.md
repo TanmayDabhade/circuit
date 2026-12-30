@@ -14,6 +14,7 @@ ctest --preset macos-release -LE "graphics|window"  # leave out what needs a GPU
 | Simulation: geodesy, frames, signs, integration, contact, determinism | `test_simulation.cpp` | nothing |
 | Aircraft data, control-surface directions, runway geometry | `test_aircraft_and_world.cpp` | nothing |
 | Command line, camera, settings, input | `test_game.cpp` | nothing |
+| Flight cameras: clear of ground and airframe, steadiness | `test_flight_cameras.cpp` | nothing |
 | Key timing at several frame rates, recording and replay | `test_input_replay.cpp` | nothing |
 | `simulation/` includes nothing it must not | `CheckSimulationIncludes.cmake` | nothing |
 | Drawing, resizing, unreadable assets, sky | `test_rendering.cpp` | GPU (label `graphics`) |

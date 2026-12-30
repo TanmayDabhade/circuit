@@ -8,7 +8,7 @@
 
 namespace circuit::game {
 
-/// Inspection camera that circles a target point in the airfield's local frame.
+/// Inspection camera that circles a target point in the render frame.
 /// Drag to orbit, wheel to zoom, WASD and Q/E to move the target, 1-7 for fixed views, R to reset.
 class OrbitCamera {
 public:
@@ -18,6 +18,12 @@ public:
     static bool has_view(std::string_view name);
     /// Unknown names are ignored; check with has_view().
     void select_view(std::string_view name);
+
+    /// True if a key for a fixed view or the reset went down in this frame.
+    static bool selects_view(const input::InputState& input);
+
+    /// Moves the camera along with the subject.
+    void follow(const glm::dvec3& subject);
 
     void update(const input::InputState& input, double elapsed_s);
 
