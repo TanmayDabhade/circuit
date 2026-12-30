@@ -18,8 +18,8 @@ Status: Pending, In progress, Completed, Blocked, Requires manual verification.
 | 5 Rendering | Filament on Metal: sky, light, shadows, materials | Completed | test_rendering; screenshots viewed |
 | 5 Rendering | Vulkan on Windows | Requires manual verification | Never run |
 | 6 F-16C | Load, place, pose control surfaces | Completed | All seven views and a control deflection viewed |
-| 6 F-16C | Tail lettering readable on both sides | Completed | tools/fix_f16c_tail_lettering.py; both sides viewed; regression test |
-| 6 F-16C | Upside-down stencils on the right of the fuselage | Pending | Defect in the model; v0.0.2 |
+| 6 F-16C | Tail lettering readable on both sides | Completed | tools/fix_f16c_lettering.py; both sides viewed; regression test |
+| 6 F-16C | Upside-down stencils on the right of the fuselage | Completed | tools/fix_f16c_lettering.py; drawn from all sides and viewed |
 | 7 Simulation contracts | Contracts, tests, specification, Codex handoff | Completed | headless suites, also under ASan and UBSan; old model and scenarios in the repository |
 | 8 Packaging | macOS package runs relocated | Completed | See the last section |
 | 8 Packaging | Launch by double-click in Finder | Requires manual verification | Not tried |

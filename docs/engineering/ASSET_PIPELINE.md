@@ -39,31 +39,35 @@ each control, right-handed about that line. `trailing_flap` and `leading_flap` a
 
 | | |
 | --- | --- |
-| Source | [`F16C/F16C_Refined_LOD0.glb`](https://github.com/TanmayDabhade/flightsim/tree/42b3ad228dd80cccdd7b221553d5266519fce96e/F16C) of the Rust simulator, with the tail lettering corrected |
+| Source | [`F16C/F16C_Refined_LOD0.glb`](https://github.com/TanmayDabhade/flightsim/tree/42b3ad228dd80cccdd7b221553d5266519fce96e/F16C) of the Rust simulator, with its lettering corrected |
 | SHA-256, original | `7504b333216ae6b6db922ad2718a97842cfd46b8c1e4c419a5d251515f931c69` |
-| SHA-256, shipped | `38eb5f8e2b36269c16367d62731611096636bd28e3b9431552a47971de34c5bb` |
+| SHA-256, shipped | `06cc6f8a01572b61544ffeedf30036370e170e486204dff8f3f1124aacc882ac` |
 | Size | 15.06 m long, 4.88 m high, 9.96 m clean span |
 | Contents | 93,636 triangles, 32 meshes, 20 materials, 1 skin, 13 embedded PNGs, 4 animation clips |
 | Axes | nose -X, +Y up, left wing +Z, wheels touch y = 0 |
 
 Joints, gear poses and materials: `docs/reference/F16C_MODEL.md`. Not used yet: LOD1 (42,145 triangles), LOD2 (15,933), the collision proxies and the animation clips.
 
-### Tail lettering
+### Lettering
 
-The original puts one picture on both sides of the fin and rudder, which mirrors "SP 412" on the right.
-`tools/fix_f16c_tail_lettering.py` derives the shipped file: the right side gets a copy of the picture with only the lettering
-turned round. Geometry, stripe and panel lines are unchanged, and the original is only read.
+The original has three defects in its pictures. `tools/fix_f16c_lettering.py` derives the shipped file without them:
+
+- One picture on both sides of the fin and rudder mirrors "SP 412" on the right. The right side gets a copy of the picture.
+- The fuselage picture wraps around the body, so the lettering and the star on its right side are upside down.
+- "NO STEP" is mirrored on top of the left wing and below the right one.
+
+Only lettering and insignia are turned. Geometry, stripe, panel lines and paint are unchanged, and the original is only read.
 
 ```sh
 cmake -P tools/fetch_aircraft_sources.cmake
-python3 tools/fix_f16c_tail_lettering.py .deps/aircraft-sources/F16C_Refined_LOD0.glb assets/aircraft/f16c/f16c_lod0.glb
+python3 tools/fix_f16c_lettering.py .deps/aircraft-sources/F16C_Refined_LOD0.glb assets/aircraft/f16c/f16c_lod0.glb
 ```
 
-Another version of Python's zlib may pack the picture differently and so change the checksum, but not the picture. Treat LOD1
-and LOD2 the same way when they are added, or better, correct the Blender source.
+Another version of Python's zlib may pack the pictures differently and so change the checksum, but not the pictures. A test
+compares the checksum above with the file. LOD1 and LOD2 have the same pictures, and the tool accepts them too.
 
-**Known defect, not corrected:** the fuselage texture wraps around the body, so the small stencils on its right side ("0412",
-"RESCUE") are upside down.
+The words on the underside of tanks and missiles read from the left of the aircraft on both sides. They share one small picture,
+and seen from below neither way is up.
 
 ## Materials
 
