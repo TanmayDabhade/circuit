@@ -2,5 +2,6 @@
 add_library(circuit_simulation STATIC
     aircraft_simulation.cpp
     geodesy.cpp
+    standard_atmosphere.cpp
     simulation_snapshot.cpp)
 target_link_libraries(circuit_simulation PUBLIC circuit_options glm::glm)
