@@ -3,6 +3,7 @@
 #include "engine/core/mesh_data.h"
 #include "simulation/geodesy.h"
 #include "simulation/surface_query.h"
+#include "world/airport_layout.h"
 
 namespace circuit::world {
 
@@ -33,7 +34,9 @@ AirfieldMeshes build_airfield(const RunwayDefinition& runway, double ground_exte
 /// drops 0.18 m below it at the ends of a 3 km runway. Valid within a few tens of kilometres.
 class FlatAirfieldSurface final : public simulation::SurfaceQuery {
 public:
-    FlatAirfieldSurface(const simulation::GeodeticPosition& centre, const RunwayDefinition& runway);
+    /// `layout` adds taxiways, for a runway to the north.
+    FlatAirfieldSurface(const simulation::GeodeticPosition& centre, const RunwayDefinition& runway,
+                        AirportLayout layout = {});
 
     simulation::SurfaceSample sample(const simulation::GeodeticPosition& position) const override;
 
@@ -42,6 +45,7 @@ public:
 private:
     simulation::LocalFrame frame_;
     RunwayDefinition runway_;
+    AirportLayout layout_;
 };
 
 } // namespace circuit::world

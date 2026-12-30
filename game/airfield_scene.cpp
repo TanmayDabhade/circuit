@@ -29,6 +29,14 @@ glm::vec3 direction_to_sun(const simulation::LocalFrame& frame, std::chrono::min
     return frame.vector_to_local(world::ecef_direction_to_sun(kDate + local_time - kUtcOffset));
 }
 
+/// Of the size of the larger airports in assets/world/airfields.txt.
+world::AirportLayout taxiways() {
+    world::Airfield airfield;
+    airfield.length_m = kRunway.length_m;
+    airfield.stands = 16;
+    return world::airport_layout(airfield);
+}
+
 } // namespace
 
 AirfieldScene::AirfieldScene(rendering::Renderer& renderer, aircraft::AircraftDefinition definition,
@@ -40,7 +48,7 @@ AirfieldScene::AirfieldScene(rendering::Renderer& renderer, aircraft::AircraftDe
 core::Result<AirfieldScene> AirfieldScene::load(rendering::Renderer& renderer,
                                                 const core::ResourceStore& resources, StartPlace place,
                                                 std::chrono::minutes local_time) {
-    const world::FlatAirfieldSurface surface(kAirfieldPosition, kRunway);
+    const world::FlatAirfieldSurface surface(kAirfieldPosition, kRunway, taxiways());
     renderer.set_sun(direction_to_sun(surface.frame(), local_time));
 
     const std::array ground_textures = {
@@ -60,9 +68,10 @@ core::Result<AirfieldScene> AirfieldScene::load(rendering::Renderer& renderer,
         return paint.error();
     }
     const world::AirfieldMeshes meshes = world::build_airfield(kRunway, kGroundExtentM);
+    const core::MeshData taxiway_mesh = world::taxiway_mesh(taxiways(), kRunway.shoulder_width_m);
     for (const auto& [mesh, material] :
          {std::pair{&meshes.ground, ground.value()}, std::pair{&meshes.pavement, pavement.value()},
-          std::pair{&meshes.markings, paint.value()}}) {
+          std::pair{&taxiway_mesh, pavement.value()}, std::pair{&meshes.markings, paint.value()}}) {
         if (const auto added = renderer.add_ground_mesh(*mesh, material); !added) {
             return added.error();
         }

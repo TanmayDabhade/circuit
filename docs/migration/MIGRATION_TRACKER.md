@@ -44,7 +44,8 @@ Source: [`game/src`](https://github.com/TanmayDabhade/flightsim/tree/42b3ad228dd
 | Clouds | `clouds.rs` | Planned after v0.1.0 | |
 | Terrain | `terrain.rs` | Planned v0.0.5 | |
 | Moving render origin | `origin.rs` | Partial | Camera-relative drawing exists; moving the frame comes with terrain |
-| Airports, taxiways | `airports.rs`, `taxi.rs`, `bases.rs` | Planned v0.0.6 | |
+| Airports, taxiways | `airports.rs`, `taxi.rs`, `bases.rs` | Layout done | All 22, with pavement under the wheels; drawn at the starting airfield only, without lines and signs |
+| Glide path, PAPI | `plan.rs` | Logic done | `world/approach_guidance`; the lights are not drawn yet (A2) |
 
 ## Application
 
@@ -61,7 +62,7 @@ Source: [`game/src`](https://github.com/TanmayDabhade/flightsim/tree/42b3ad228dd
 | Flight bag, flight plan | `efb.rs`, `plan.rs` | Planned after v0.1.0 | |
 | Challenges and best times | `game.rs` | Planned after v0.1.0 | |
 | Multiplayer | `net/` | Planned after v0.1.0 | Contracts already use ticks and copies |
-| Generated world and its 22 airfields | `theater/`, `bases.rs` | Decision with v0.0.5 | Algorithm kept in `docs/reference/WORLD_GENERATION.md` |
+| Generated world and its 22 airfields | `theater/`, `bases.rs` | Partial | `TerrainFunction` gives heights within 1 cm of the reference; `TileSelection` and `build_tile` give the meshes, `TerrainSurface` the same ground to the wheels; `TerrainStreamer` loads them in the background; colour and drawing are missing |
 
 ## Deliberate differences
 
