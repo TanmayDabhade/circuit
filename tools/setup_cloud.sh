@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Prepares a fresh Linux machine, container or cloud session to build and test everything that needs no graphics.
-# It downloads all dependencies, so later steps work without a network. Safe to run again.
+# It downloads all dependencies up front. Safe to run again.
 # Usage: tools/setup_cloud.sh
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."

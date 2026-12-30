@@ -11,8 +11,8 @@ Status: Pending, In progress, Completed, Blocked, Requires manual verification.
 | 2 Agreement and guides | AGENTS.md, CLAUDE.md, guides, templates | Completed | docs/engineering |
 | 3 Build | macOS Intel, all presets | Completed | Five presets built without errors |
 | 3 Build | Developer commands | Completed | tools/dev |
-| 3 Build | macOS Apple Silicon | Requires manual verification | Never built |
-| 3 Build | Windows build and tools/dev.cmd | Requires manual verification | Never run. Configuration reviewed by reading: library names, runtime choice, path lengths, includes |
+| 3 Build | macOS Apple Silicon | Requires manual verification | Cross-compiled on an Intel Mac and built in CI; never run on a real machine |
+| 3 Build | Windows build and tools/dev.cmd | Requires manual verification | CI compiles it and runs the tests without graphics; tools/dev.cmd and a real PC not tried |
 | 3 Build | GitHub Actions | Requires manual verification | Written; YAML parses; never triggered |
 | 4 Engine core | Window, input, timing, logging, resources, errors | Completed | test_core, test_game, test_window |
 | 5 Rendering | Filament on Metal: sky, light, shadows, materials | Completed | test_rendering; screenshots viewed |
@@ -24,7 +24,7 @@ Status: Pending, In progress, Completed, Blocked, Requires manual verification.
 | 8 Packaging | macOS package runs relocated | Completed | See the last section |
 | 8 Packaging | Launch by double-click in Finder | Requires manual verification | Not tried |
 | 8 Packaging | Developer ID signature and notarization | Pending | Needs the owner's Apple account |
-| 8 Packaging | Windows package | Requires manual verification | Rules written; never run |
+| 8 Packaging | Windows package | Requires manual verification | Rules written; produced only by CI |
 | 9 Validation | Tests, sanitizers, lint, format, damaged installs | Completed | See the last section |
 | 10 Documentation | README, roadmap, tracker, decisions | Completed | docs/ |
 | 11 Cloud development | Linux headless build, tests, format, lint | Completed | Ubuntu 24.04 container, GCC 13.3, from a clean clone with tools/setup_cloud.sh |
@@ -32,7 +32,7 @@ Status: Pending, In progress, Completed, Blocked, Requires manual verification.
 | 11 Cloud development | No dependence on local folders | Completed | Searched; the F-16C file was reproduced from the public download |
 | 11 Cloud development | Cloud guide, ownership, backlog, pull request template | Completed | docs/engineering, .github |
 | 11 Cloud development | Package check script | Completed | tools/check_package.sh, run on macOS |
-| 11 Cloud development | CI: Linux jobs, package check, reference data check | Pending | Existing workflow covers macOS and Windows and has never run |
+| 11 Cloud development | CI: Linux jobs, package check, reference data check | Pending | The workflow covers macOS and Windows only |
 | 11 Cloud development | Publication | Requires manual verification | Repository is public; licence and model markings need the owner's decision |
 
 ## Verification on 2026-12-29

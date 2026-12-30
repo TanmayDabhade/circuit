@@ -32,7 +32,8 @@ foreach(file IN LISTS staged)
     file(SIZE "${DESTINATION}/${file}" size)
     string(APPEND manifest "${hash} ${size} ${file}\n")
 endforeach()
-file(WRITE "${DESTINATION}/manifest.txt" "${manifest}")
+# file(WRITE) would use CRLF on Windows; the manifest is the same on every platform.
+file(CONFIGURE OUTPUT "${DESTINATION}/manifest.txt" CONTENT "${manifest}" @ONLY NEWLINE_STYLE LF)
 
 # An ad-hoc signature covers the resources too. Distribution needs a Developer ID signature and notarization.
 if(BUNDLE)

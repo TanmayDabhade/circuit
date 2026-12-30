@@ -44,5 +44,5 @@ finished moving after 60 frames. Attach pictures to pull requests that change th
 ## Continuous integration
 
 `.github/workflows/ci.yml` builds and tests the headless presets on macOS and Windows, checks formatting, and builds and
-packages the application. Drawing and window tests are left out because hosted runners have no dependable GPU. The
-workflow has not run yet.
+packages the application. Drawing and window tests are left out because hosted runners have no dependable GPU. Linux is
+not covered yet: run the headless presets there yourself.
