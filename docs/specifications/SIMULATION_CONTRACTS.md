@@ -1,4 +1,4 @@
-# Simulation contracts, version 2
+# Simulation contracts, version 3
 
 The headers in `simulation/` are the contract; this page explains how they fit together. `kContractVersion` in
 `contract_version.h` increases when a field, sign, unit, range or ordering changes meaning.
@@ -75,8 +75,14 @@ same bits on the same build. Across compilers or processors expect agreement to 
 
 Configured wings use air-relative lift, drag and side force, thrust with fuel burn, and commanded body rates.
 The atmosphere is supplied by the caller. Gravity acts along the ellipsoid normal. A zero-area test body
-retains analytical free fall. Ground contact stops motion and holds the aircraft until wheel dynamics arrive.
-Engines can burn fuel while parked. Liftoff and crash rules remain pending.
+retains analytical free fall. Aircraft without a deployed wheel rig retain the body contact stop.
+With gear down, sweep unloaded tire paths to the earliest hit. Apply wheel reactions during the
+remaining time and on subsequent supported ticks. The suspension controls roll and reacts to pitch on the
+runway. Back stick commands rotation above 85% of the estimated rotation speed. The estimate
+uses forward airspeed, current mass, air density, flap lift and the configured pitch limit.
+The main wheels unload as lift and thrust build. Wheel release preserves velocity.
+The state tracks seconds since liftoff up to three seconds for the pitch gain transition.
+Crash classification remains pending.
 
 The jet response includes bank compensation and a wings-level normal acceleration correction for a curved Earth.
 The pitch limiter uses the smaller of the configured positive angle limit and the current stall angle.
@@ -129,5 +135,15 @@ the shorter arc for angle of attack and is linear for the other four fields.
 
 With wheel dynamics, `on_ground` means any wheel in contact. Emit `kLiftoff` once on the tick the last wheel
 leaves contact. The simulation reports closing speed at contact and supplies attitude and gear state for that tick.
-The game derives bank and pitch and decides whether contact constitutes a crash. Individual strut properties
-and wheel states belong to the later wheel model. The legacy profile supplies no spring or damping constants.
+The game derives bank and pitch and decides whether contact constitutes a crash. The load factor
+includes the wheel impulse averaged over one full tick.
+
+## Version 3 wheel data
+
+Aircraft files require the `wheels.*` group shown in the four profiles. See
+[parameter origins and unit conversions](../reference/GROUND_PARAMETERS.md).
+An analytical test body may omit the optional rig when constructed directly in C++.
+The nose, left main and right main report positive compression in metres, normal load in newtons
+and lateral slip in m/s, positive toward wheel right. Display compression interpolates between ticks.
+Forces and slip use the most recent tick. Snapshot fields default to zero until the contact step runs.
+Recordings include the contract version and aircraft data hash. Version 2 recordings require re-recording.

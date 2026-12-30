@@ -2,6 +2,9 @@
 
 #include "simulation/flight_parameters.h"
 
+#include "simulation/ground_reaction.h"
+
+#include <optional>
 #include <string>
 #include <variant>
 
@@ -30,6 +33,7 @@ struct AircraftConfiguration {
     AeroParameters aero;
     FlapParameters flaps;
     GearParameters gear;
+    std::optional<GroundRig> ground_rig; ///< Absent for analytical test bodies.
     ResponseParameters response;
     std::variant<JetParameters, PistonParameters> engine;
 };
