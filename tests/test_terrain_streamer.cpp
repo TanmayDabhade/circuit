@@ -50,9 +50,8 @@ simulation::GeodeticPosition over(double x_km, double y_km, double height_m) {
     return world::geodetic_from_map({x_km, y_km}, height_m);
 }
 
-/// Repeats update() until everything is there. Fails after a time that only a hang could take.
+/// Repeats update() until everything is there. If that never comes, the time limit of CTest ends the test.
 int settle(TerrainStreamer& streamer, Picture& picture, const simulation::GeodeticPosition& camera) {
-    const auto give_up = std::chrono::steady_clock::now() + std::chrono::seconds(100);
     int updates = 0;
     do {
         const auto changes = streamer.update(camera);
@@ -60,9 +59,8 @@ int settle(TerrainStreamer& streamer, Picture& picture, const simulation::Geodet
         picture.apply(changes, streamer);
         ++updates;
         if (changes.added.empty()) {
-            std::this_thread::sleep_for(std::chrono::milliseconds(1));
+            std::this_thread::sleep_for(std::chrono::milliseconds(16)); // About a frame.
         }
-        REQUIRE(std::chrono::steady_clock::now() < give_up);
     } while (!streamer.complete());
     return updates;
 }
