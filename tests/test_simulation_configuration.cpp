@@ -36,7 +36,7 @@ void rejects(const std::string& text, const std::string& key) {
 } // namespace
 
 TEST_CASE("Flight configuration converts source units at load time", "[simulation][configuration]") {
-    CHECK(simulation::kContractVersion == 2);
+    CHECK(simulation::kContractVersion == 3);
     const auto config = aircraft::parse_aircraft_definition(profile(), "test.cfg").value().configuration;
     CHECK(config.aero.area_m2 == 27.87);
     CHECK(config.gear.braking_m_s2 == 5.0);
@@ -115,4 +115,27 @@ TEST_CASE("Snapshots interpolate flight data across the angle of attack branch c
     CHECK(mid.leading_edge_flap_rad == 0.2);
     CHECK(mid.trailing_edge_flap_rad == 0.3);
     CHECK(simulation::interpolated(snapshot, 1).angle_of_attack_rad == snapshot.current.angle_of_attack_rad);
+}
+
+TEST_CASE("Ground profiles reject absent, nonphysical or contradictory rig inputs",
+          "[simulation][configuration]") {
+    auto text = profile();
+    replace_line(text, "wheels.track_m", "");
+    rejects(text, "wheels.track_m");
+    text = profile();
+    replace_line(text, "wheels.main_spring_n_m", "wheels.main_spring_n_m = 0");
+    rejects(text, "wheels.main_spring_n_m");
+    text = profile();
+    replace_line(text, "wheels.free_caster", "wheels.free_caster = true");
+    rejects(text, "wheels.steer_deg");
+}
+
+TEST_CASE("Wheel compression interpolates while loads reflect the latest contact", "[simulation][snapshot]") {
+    simulation::SimulationSnapshot s;
+    s.current.wheels[2] = {0.1, 1200, 2.5};
+    const auto display = simulation::interpolated(s, 0.5);
+    CHECK(display.wheels[2].compression_m == 0.05);
+    CHECK(display.wheels[2].normal_n == 1200);
+    CHECK(display.wheels[2].slip_m_s == 2.5);
+    CHECK(display.wheels[0].normal_n == 0);
 }

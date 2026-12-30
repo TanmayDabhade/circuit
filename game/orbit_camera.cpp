@@ -57,6 +57,16 @@ void OrbitCamera::select_view(std::string_view name) {
     }
 }
 
+bool OrbitCamera::selects_view(const input::InputState& input) {
+    return input.pressed(input::Key::kR) ||
+           std::ranges::any_of(kViews, [&](const FixedView& view) { return input.pressed(view.key); });
+}
+
+void OrbitCamera::follow(const glm::dvec3& subject) {
+    target_ += subject - subject_;
+    subject_ = subject;
+}
+
 void OrbitCamera::update(const input::InputState& input, double elapsed_s) {
     using input::Key;
     for (const FixedView& view : kViews) {

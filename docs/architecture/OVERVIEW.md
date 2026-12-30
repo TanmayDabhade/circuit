@@ -30,6 +30,7 @@ entry point). `simulation` includes nothing above it, which a test checks.
 3. Each step sees the key changes that happened before its end, whichever frame delivered them. `ControlSource` turns them into
    commands through the levers in `FlightControls`, or takes the commands from a recording. The step calls `AircraftSimulation::step(controls, environment, surface)` with standard air at the aircraft's height.
 4. `AirfieldScene::present` interpolates between the last two states and gives the renderer transforms.
+   `FlightCameras` places the camera from the same interpolated pose, so the aircraft does not shake in the picture.
 5. `Renderer::draw` records the frame. Filament's own thread submits it. If the GPU is behind, the frame is skipped.
 6. The loop waits so that it never runs much faster than the display. While the window is hidden nothing is drawn.
 
