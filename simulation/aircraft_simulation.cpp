@@ -4,6 +4,7 @@
 #include "simulation/geodesy.h"
 #include "simulation/propulsion.h"
 #include "simulation/rotation.h"
+#include "simulation/surface_sweep.h"
 
 #include <algorithm>
 #include <cmath>
@@ -19,6 +20,67 @@ double approach(double current, double target, double full_travel_s) {
     }
     const double change = kStepSeconds / full_travel_s;
     return current + std::clamp(target - current, -change, change);
+}
+
+// Follow the reference rotation schedule using forward airspeed and the current wing loading.
+// Counter the main wheels' restoring moment as the elevator unloads the nose strut.
+void rotate_on_runway(const AircraftConfiguration& c, AircraftState& s, const EnvironmentState& air,
+                      const glm::dvec3& acceleration, const glm::dvec3& up, double mass) {
+    if (!c.ground_rig || air.air_density_kg_m3 <= 0 || c.gear.max_pitch_rad <= 0)
+        return;
+    const auto forward = s.ecef_from_body * glm::dvec3(0, 0, -1);
+    const double speed = glm::dot(forward, s.velocity_ecef_m_s - air.wind_ecef_m_s);
+    const auto curve = lift_curve(c, s);
+    const double cl = lift_coefficient(c.aero, curve, c.gear.max_pitch_rad);
+    if (cl <= 0 || curve.peak <= 0)
+        return;
+    const double loading = 2 * mass * kStandardGravityM_s2 / (air.air_density_kg_m3 * c.aero.area_m2);
+    const double rotation = std::max(1.1 * std::sqrt(loading / curve.peak), 0.95 * std::sqrt(loading / cl));
+    if (speed < 0.85 * rotation)
+        return;
+
+    const double pitch = std::asin(std::clamp(glm::dot(forward, up), -1.0, 1.0));
+    const double command = std::clamp(s.elevator, 0.0, 1.0);
+    const double target = std::clamp(3 * (c.gear.max_pitch_rad * command - pitch), -0.09, 0.14 * command);
+    const auto& rig = *c.ground_rig;
+    const double main_load = mass * std::max(0.0, -glm::dot(acceleration, up));
+    const double balance = main_load * rig.struts[1].arm_body_m.z / rig.inertia_kg_m2.x;
+    auto& rate = s.angular_velocity_body_rad_s.x;
+    const double authority = std::clamp(10 * command, 0.0, 1.0);
+    rate += kStepSeconds * (authority * balance + 3 * (target - rate));
+}
+
+void advance_pose(AircraftState& state, double dt) {
+    state.position_ecef_m += state.velocity_ecef_m_s * dt;
+
+    const double rate = glm::length(state.angular_velocity_body_rad_s);
+    if (rate > 0.0) {
+        // The rate is in body axes, so the increment multiplies on the right.
+        const glm::dquat increment = glm::angleAxis(rate * dt, state.angular_velocity_body_rad_s / rate);
+        state.ecef_from_body = glm::normalize(state.ecef_from_body * increment);
+    }
+}
+
+struct WheelHit {
+    double fraction;
+    double closing;
+};
+
+std::optional<WheelHit> first_wheel_hit(const GroundRig& rig, const AircraftState& start,
+                                        const AircraftState& end, const SurfaceQuery& surface) {
+    std::optional<WheelHit> first;
+    for (const auto& leg : rig.struts) {
+        const auto arm = rig.centre_from_origin_body_m + leg.arm_body_m;
+        const auto from = start.position_ecef_m + start.ecef_from_body * arm;
+        const auto to = end.position_ecef_m + end.ecef_from_body * arm;
+        const auto hit = sweep_surface(surface, from, to, 0);
+        if (hit && (!first || hit->fraction < first->fraction)) {
+            const double closing = -glm::dot((to - from) / kStepSeconds, hit->surface.normal_ecef);
+            if (closing > 0 || hit->fraction > 0)
+                first = WheelHit{hit->fraction, std::max(0.0, closing)};
+        }
+    }
+    return first;
 }
 
 } // namespace
@@ -50,8 +112,10 @@ void AircraftSimulation::step(const AircraftControls& controls, const Environmen
     const auto engine =
         engine_output(configuration_, state.throttle, environment.air_density_kg_m3, speed_m_s);
     const double thrust_n = burn_fuel(state, engine, kStepSeconds);
-    if (state.on_ground) {
-        return; // The current step has no force that could move a parked aircraft.
+    state.wheels = {};
+    const bool wheeled = configuration_.ground_rig && state.gear_extension == 1.0;
+    if (state.on_ground && !wheeled) {
+        return; // Retain the contact stop for bodies without deployed wheels.
     }
 
     const LocalFrame below(geodetic_from_ecef(state.position_ecef_m));
@@ -67,23 +131,55 @@ void AircraftSimulation::step(const AircraftControls& controls, const Environmen
         acceleration += applied;
         state.load_factor =
             glm::dot(applied, state.ecef_from_body * glm::dvec3(0, 1, 0)) / kStandardGravityM_s2;
-        advance_rates(configuration_, state, environment, loads, acceleration,
-                      -gravity_ecef / kStandardGravityM_s2, kStandardGravityM_s2,
-                      1.0 / glm::length(state.position_ecef_m), kStepSeconds);
+        if (state.on_ground)
+            rotate_on_runway(configuration_, state, environment, acceleration,
+                             -gravity_ecef / kStandardGravityM_s2, total_kg);
+        else
+            advance_rates(configuration_, state, environment, loads, acceleration,
+                          -gravity_ecef / kStandardGravityM_s2, kStandardGravityM_s2,
+                          1.0 / glm::length(state.position_ecef_m), kStepSeconds, state.since_liftoff_s);
     }
 
     // Semi-implicit Euler: velocity first, then position with the new velocity.
     state.velocity_ecef_m_s += acceleration * kStepSeconds;
-    state.position_ecef_m += state.velocity_ecef_m_s * kStepSeconds;
-
-    const double rate = glm::length(state.angular_velocity_body_rad_s);
-    if (rate > 0.0) {
-        // The rate is in body axes, so the increment multiplies on the right.
-        const glm::dquat increment =
-            glm::angleAxis(rate * kStepSeconds, state.angular_velocity_body_rad_s / rate);
-        state.ecef_from_body = glm::normalize(state.ecef_from_body * increment);
+    if (configuration_.aero.area_m2 <= 0)
+        state.load_factor = 0;
+    const bool grounded = state.on_ground;
+    state.since_liftoff_s = grounded ? 0.0 : std::min(3.0, state.since_liftoff_s + kStepSeconds);
+    double dt = kStepSeconds;
+    if (wheeled) {
+        if (!grounded) {
+            auto predicted = state;
+            advance_pose(predicted, dt);
+            const auto hit = first_wheel_hit(*configuration_.ground_rig, state, predicted, surface);
+            if (!hit) {
+                state = predicted;
+                return;
+            }
+            advance_pose(state, dt * hit->fraction);
+            dt *= 1 - hit->fraction;
+            events_.push({SimulationEventKind::kSurfaceContact, snapshot_.clock.tick, hit->closing});
+        }
+        // Keep a finite impulse interval for a contact exactly at the tick boundary.
+        const auto free_velocity = state.velocity_ecef_m_s;
+        const auto reaction =
+            resolve_ground_reaction(*configuration_.ground_rig, state, mass_kg(configuration_, state),
+                                    command, surface, std::max(dt, 1e-6));
+        for (std::size_t i = 0; i < state.wheels.size(); ++i) {
+            state.wheels[i] = {reaction.support[i].compression_m, reaction.support[i].normal_n,
+                               reaction.tires[i].slip_m_s};
+        }
+        // Include the wheel impulse averaged over the complete tick in the accelerometer reading.
+        state.load_factor +=
+            glm::dot(state.velocity_ecef_m_s - free_velocity, state.ecef_from_body * glm::dvec3(0, 1, 0)) /
+            (kStepSeconds * kStandardGravityM_s2);
+        state.on_ground = reaction.supported;
+        if (grounded && !state.on_ground)
+            events_.push({SimulationEventKind::kLiftoff, snapshot_.clock.tick, 0});
     }
-    resolve_ground_contact(state, surface);
+    advance_pose(state, dt);
+    if (!wheeled)
+        resolve_ground_contact(state, surface);
 }
 
 void AircraftSimulation::move_actuators(AircraftState& state, const AircraftControls& controls) {
@@ -107,12 +203,15 @@ void AircraftSimulation::move_actuators(AircraftState& state, const AircraftCont
 }
 
 void AircraftSimulation::resolve_ground_contact(AircraftState& state, const SurfaceQuery& surface) {
-    GeodeticPosition position = geodetic_from_ecef(state.position_ecef_m);
-    const SurfaceSample ground = surface.sample(position);
-    const double resting_height_m = ground.height_m + configuration_.origin_height_m;
-    if (position.height_m > resting_height_m) {
+    const auto hit = sweep_surface(surface, snapshot_.previous.position_ecef_m, state.position_ecef_m,
+                                   configuration_.origin_height_m);
+    if (!hit)
         return;
-    }
+    auto position = hit->position;
+    const auto& ground = hit->surface;
+    const double resting_height_m = ground.height_m + configuration_.origin_height_m;
+    state.ecef_from_body =
+        glm::normalize(glm::slerp(snapshot_.previous.ecef_from_body, state.ecef_from_body, hit->fraction));
     const double closing_speed_m_s = -glm::dot(state.velocity_ecef_m_s, ground.normal_ecef);
     events_.push(
         {SimulationEventKind::kSurfaceContact, snapshot_.clock.tick, std::max(closing_speed_m_s, 0.0)});
