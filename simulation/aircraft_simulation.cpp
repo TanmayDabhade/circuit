@@ -22,6 +22,34 @@ double approach(double current, double target, double full_travel_s) {
     return current + std::clamp(target - current, -change, change);
 }
 
+// Follow the reference rotation schedule using forward airspeed and the current wing loading.
+// Counter the main wheels' restoring moment as the elevator unloads the nose strut.
+void rotate_on_runway(const AircraftConfiguration& c, AircraftState& s, const EnvironmentState& air,
+                      const glm::dvec3& acceleration, const glm::dvec3& up, double mass) {
+    if (!c.ground_rig || air.air_density_kg_m3 <= 0 || c.gear.max_pitch_rad <= 0)
+        return;
+    const auto forward = s.ecef_from_body * glm::dvec3(0, 0, -1);
+    const double speed = glm::dot(forward, s.velocity_ecef_m_s - air.wind_ecef_m_s);
+    const auto curve = lift_curve(c, s);
+    const double cl = lift_coefficient(c.aero, curve, c.gear.max_pitch_rad);
+    if (cl <= 0 || curve.peak <= 0)
+        return;
+    const double loading = 2 * mass * kStandardGravityM_s2 / (air.air_density_kg_m3 * c.aero.area_m2);
+    const double rotation = std::max(1.1 * std::sqrt(loading / curve.peak), 0.95 * std::sqrt(loading / cl));
+    if (speed < 0.85 * rotation)
+        return;
+
+    const double pitch = std::asin(std::clamp(glm::dot(forward, up), -1.0, 1.0));
+    const double command = std::clamp(s.elevator, 0.0, 1.0);
+    const double target = std::clamp(3 * (c.gear.max_pitch_rad * command - pitch), -0.09, 0.14 * command);
+    const auto& rig = *c.ground_rig;
+    const double main_load = mass * std::max(0.0, -glm::dot(acceleration, up));
+    const double balance = main_load * rig.struts[1].arm_body_m.z / rig.inertia_kg_m2.x;
+    auto& rate = s.angular_velocity_body_rad_s.x;
+    const double authority = std::clamp(10 * command, 0.0, 1.0);
+    rate += kStepSeconds * (authority * balance + 3 * (target - rate));
+}
+
 void advance_pose(AircraftState& state, double dt) {
     state.position_ecef_m += state.velocity_ecef_m_s * dt;
 
@@ -103,10 +131,13 @@ void AircraftSimulation::step(const AircraftControls& controls, const Environmen
         acceleration += applied;
         state.load_factor =
             glm::dot(applied, state.ecef_from_body * glm::dvec3(0, 1, 0)) / kStandardGravityM_s2;
-        if (!state.on_ground)
+        if (state.on_ground)
+            rotate_on_runway(configuration_, state, environment, acceleration,
+                             -gravity_ecef / kStandardGravityM_s2, total_kg);
+        else
             advance_rates(configuration_, state, environment, loads, acceleration,
                           -gravity_ecef / kStandardGravityM_s2, kStandardGravityM_s2,
-                          1.0 / glm::length(state.position_ecef_m), kStepSeconds);
+                          1.0 / glm::length(state.position_ecef_m), kStepSeconds, state.since_liftoff_s);
     }
 
     // Semi-implicit Euler: velocity first, then position with the new velocity.
@@ -114,6 +145,7 @@ void AircraftSimulation::step(const AircraftControls& controls, const Environmen
     if (configuration_.aero.area_m2 <= 0)
         state.load_factor = 0;
     const bool grounded = state.on_ground;
+    state.since_liftoff_s = grounded ? 0.0 : std::min(3.0, state.since_liftoff_s + kStepSeconds);
     double dt = kStepSeconds;
     if (wheeled) {
         if (!grounded) {

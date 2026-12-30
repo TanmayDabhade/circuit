@@ -77,8 +77,12 @@ Configured wings use air-relative lift, drag and side force, thrust with fuel bu
 The atmosphere is supplied by the caller. Gravity acts along the ellipsoid normal. A zero-area test body
 retains analytical free fall. Aircraft without a deployed wheel rig retain the body contact stop.
 With gear down, sweep unloaded tire paths to the earliest hit. Apply wheel reactions during the
-remaining time and on subsequent supported ticks. The suspension controls pitch and roll on the
-runway. Powered rotation and crash classification remain pending.
+remaining time and on subsequent supported ticks. The suspension controls roll and reacts to pitch on the
+runway. Back stick commands rotation above 85% of the estimated rotation speed. The estimate
+uses forward airspeed, current mass, air density, flap lift and the configured pitch limit.
+The main wheels unload as lift and thrust build. Wheel release preserves velocity.
+The state tracks seconds since liftoff up to three seconds for the pitch gain transition.
+Crash classification remains pending.
 
 The jet response includes bank compensation and a wings-level normal acceleration correction for a curved Earth.
 The pitch limiter uses the smaller of the configured positive angle limit and the current stall angle.

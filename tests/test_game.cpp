@@ -32,6 +32,8 @@ core::Result<game::CommandLine> parse(std::vector<std::string_view> arguments) {
 } // namespace
 
 TEST_CASE("Command line options", "[game]") {
+    REQUIRE(parse({}));
+    CHECK(parse({}).value().view == "chase");
     const auto line = parse({"--headless", "--size", "640x360", "--quality", "low", "--view", "top",
                              "--controls", "1,-0.5,0", "--screenshot", "a b.png"});
     REQUIRE(line);
@@ -281,4 +283,52 @@ TEST_CASE("Frame statistics report once per second", "[game]") {
     }
     CHECK_THAT(summary->worst_ms, WithinAbs(50.0, 1e-9));
     CHECK(summary->frames_per_second > 45.0);
+}
+
+TEST_CASE("Keyboard back stick lifts both jets off the runway under power", "[game][takeoff]") {
+    for (const char* id : {"f16c", "f18c"}) {
+        CAPTURE(id);
+        const auto loaded = aircraft::load_aircraft_configuration(std::filesystem::path(CIRCUIT_SOURCE_DIR) /
+                                                                  "assets/aircraft" / id / "aircraft.cfg");
+        REQUIRE(loaded);
+        const auto& config = loaded.value();
+        const simulation::GeodeticPosition origin{0, 0, 0};
+        const world::FlatAirfieldSurface ground(origin, world::RunwayDefinition{});
+        const auto parked = simulation::parked_state(config, origin, 0, ground);
+        simulation::AircraftSimulation sim(config, parked);
+        game::FlightControls controls(static_cast<int>(config.flaps.settings.size()));
+        input::InputState keys;
+        keys.set_key(Key::kDown, true);
+        keys.set_key(Key::kEquals, true);
+        int liftoff = 0;
+        bool nose_up = false;
+        for (int tick = 1; tick <= 1200; ++tick) {
+            game::step_in_standard_air(sim, controls.step(keys), ground);
+            const auto& s = sim.state();
+            if (tick == 60) {
+                REQUIRE(s.on_ground);
+                CHECK(s.wheels[0].normal_n > 0);
+            }
+            if (s.on_ground && s.wheels[0].normal_n == 0 && s.wheels[1].normal_n > 0)
+                nose_up = true;
+            if (!s.on_ground && !liftoff) {
+                REQUIRE(nose_up);
+                liftoff = tick;
+                keys.set_key(Key::kDown, false);
+                // N03: no velocity reset. Even 3 g changes speed by less than 0.5 m/s at 60 Hz.
+                CHECK(glm::distance(s.velocity_ecef_m_s, sim.snapshot().previous.velocity_ecef_m_s) < 0.5);
+            }
+            if (liftoff) {
+                REQUIRE_FALSE(s.on_ground);
+                if (tick == liftoff + 120) {
+                    // Clear the initial resting height by more than one metre with the stick released.
+                    CHECK(s.position_ecef_m.x > parked.position_ecef_m.x + 1);
+                    CHECK(s.velocity_ecef_m_s.x > 0);
+                    break;
+                }
+            }
+        }
+        REQUIRE(liftoff > 0);
+        REQUIRE(liftoff <= 1080);
+    }
 }

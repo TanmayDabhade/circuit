@@ -27,7 +27,7 @@ struct CommandLine {
     std::optional<rendering::GraphicsQuality> quality;
     StartPlace start = StartPlace::kRunway;
     std::chrono::minutes local_time = kDefaultLocalTime; ///< Since midnight.
-    std::string view = "quarter"; ///< "chase" if the flight starts in the air and no view is asked for.
+    std::string view = "chase";
     std::optional<std::filesystem::path> record;               ///< Save the commands of the flight here.
     std::optional<std::filesystem::path> replay;               ///< Fly the commands saved here.
     std::optional<simulation::AircraftControls> held_controls; ///< Replaces keyboard flight controls.

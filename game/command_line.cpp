@@ -83,7 +83,6 @@ std::optional<rendering::GraphicsQuality> quality_from_name(std::string_view nam
 
 core::Result<CommandLine> parse_command_line(std::span<const std::string_view> arguments) {
     CommandLine line;
-    bool view_given = false;
     for (std::size_t i = 0; i < arguments.size(); ++i) {
         const std::string_view option = arguments[i];
         if (option == "--help" || option == "-h") {
@@ -112,7 +111,6 @@ core::Result<CommandLine> parse_command_line(std::span<const std::string_view> a
             } else if (option == "--view") {
                 valid = FlightCameras::has_view(value);
                 line.view = value;
-                view_given = true;
             } else if (option == "--controls") {
                 valid = (line.held_controls = parse_controls(value)).has_value();
             } else if (option == "--start") {
@@ -141,9 +139,6 @@ core::Result<CommandLine> parse_command_line(std::span<const std::string_view> a
     }
     if (line.replay && (line.record || line.held_controls)) {
         return core::Error{"--replay cannot be combined with --record or --controls"};
-    }
-    if (line.start == StartPlace::kAir && !view_given) {
-        line.view = "chase";
     }
     if (line.headless && !line.frames) {
         line.frames = 10; // Without a window there is no other way to stop.
