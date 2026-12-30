@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions fol
 
 - Dry standard atmosphere for geopotential heights from sea level through 20 km. Game integration is pending.
 - Air-relative lift, drag, stall, flap scheduling and sideslip forces for configured wings.
+- Jet and piston thrust, fuel consumption and payload-dependent acceleration. Wet TSFC applies to incremental thrust (P03).
 
 Version 0.0.1 is not tagged or released. It waits for validation on Windows.
 

@@ -2,6 +2,7 @@
 
 #include "simulation/aerodynamics.h"
 #include "simulation/geodesy.h"
+#include "simulation/propulsion.h"
 
 #include <algorithm>
 #include <cmath>
@@ -45,6 +46,9 @@ void AircraftSimulation::step(const AircraftControls& controls, const Environmen
     move_actuators(state, command);
     const double speed_m_s = glm::length(state.velocity_ecef_m_s - environment.wind_ecef_m_s);
     move_flaps(configuration_, state, command.flap_setting, speed_m_s, kStepSeconds);
+    const auto engine =
+        engine_output(configuration_, state.throttle, environment.air_density_kg_m3, speed_m_s);
+    const double thrust_n = burn_fuel(state, engine, kStepSeconds);
     if (state.on_ground) {
         return; // The current step has no force that could move a parked aircraft.
     }
@@ -55,11 +59,13 @@ void AircraftSimulation::step(const AircraftControls& controls, const Environmen
     glm::dvec3 acceleration = gravity_ecef;
     // A zero-area test body retains the analytical free-fall solution.
     if (configuration_.aero.area_m2 > 0) {
-        const double mass_kg = configuration_.empty_mass_kg + configuration_.payload_mass_kg + state.fuel_kg;
-        const auto loads = air_loads(configuration_, state, environment, mass_kg, kStandardGravityM_s2);
-        acceleration += loads.acceleration_m_s2;
-        state.load_factor = glm::dot(loads.acceleration_m_s2, state.ecef_from_body * glm::dvec3(0, 1, 0)) /
-                            kStandardGravityM_s2;
+        const double total_kg = mass_kg(configuration_, state);
+        const auto loads = air_loads(configuration_, state, environment, total_kg, kStandardGravityM_s2);
+        const auto applied =
+            loads.acceleration_m_s2 + state.ecef_from_body * glm::dvec3(0, 0, -thrust_n / total_kg);
+        acceleration += applied;
+        state.load_factor =
+            glm::dot(applied, state.ecef_from_body * glm::dvec3(0, 1, 0)) / kStandardGravityM_s2;
     }
 
     // Semi-implicit Euler: velocity first, then position with the new velocity.

@@ -4,6 +4,7 @@ target_link_libraries(circuit_tests PRIVATE circuit_game_logic circuit_aircraft 
 target_compile_definitions(circuit_tests PRIVATE CIRCUIT_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
 target_sources(circuit_tests PRIVATE test_simulation_atmosphere.cpp)
 target_sources(circuit_tests PRIVATE test_simulation_aero.cpp)
+target_sources(circuit_tests PRIVATE test_simulation_propulsion.cpp)
 
 # Each Catch2 test case becomes a CTest test, found by asking the built binary.
 include(Catch)
