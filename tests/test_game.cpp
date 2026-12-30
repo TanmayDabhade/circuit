@@ -1,10 +1,12 @@
 #include "aircraft/aircraft_definition.h"
 #include "engine/input/input_state.h"
+#include "game/axis_response.h"
 #include "game/command_line.h"
 #include "game/flight_controls.h"
 #include "game/flight_step.h"
 #include "game/frame_statistics.h"
 #include "game/orbit_camera.h"
+#include "game/panel.h"
 #include "game/settings.h"
 #include "world/airfield.h"
 
@@ -13,6 +15,7 @@
 #include <filesystem>
 #include <fstream>
 #include <glm/geometric.hpp>
+#include <limits>
 #include <optional>
 #include <string_view>
 #include <vector>
@@ -141,6 +144,58 @@ TEST_CASE("Brake keys work together and on each side", "[input]") {
     CHECK(brakes(Key::kG) == glm::dvec2(0.0, 0.0));
 }
 
+TEST_CASE("The stick response has a dead zone, no jump, and stops at full deflection", "[input]") {
+    CHECK(game::axis_response(0.0) == 0.0);
+    CHECK(game::axis_response(0.079) == 0.0);
+    CHECK(game::axis_response(-0.079) == 0.0);
+    CHECK(game::axis_response(0.081) < 0.001); // Starts from zero, not from 0.08.
+    CHECK(game::axis_response(1.0) == 1.0);
+    CHECK(game::axis_response(-1.0) == -1.0);
+    CHECK(game::axis_response(7.0) == 1.0);
+    CHECK(game::axis_response(std::numeric_limits<double>::quiet_NaN()) == 0.0);
+    // Dead zone 0, half cubic: 0.5 * 0.5 + 0.5 * 0.125.
+    CHECK_THAT(game::axis_response(0.5, 0.0, 0.5), WithinAbs(0.3125, 1e-12));
+    double before = -1.0;
+    for (int i = -100; i <= 100; ++i) {
+        const double now = game::axis_response(i / 100.0);
+        CHECK(now >= before);
+        CHECK(now == -game::axis_response(-i / 100.0));
+        before = now;
+    }
+}
+
+TEST_CASE("Keys and sticks together never command more than full deflection", "[input]") {
+    input::InputState input;
+    input.set_key(Key::kDown, true);
+    input.set_axis(input::Axis::kLeftY, 1.0F);
+    input.set_axis(input::Axis::kLeftX, -3.0F); // A faulty device.
+    game::FlightControls controls(1);
+    CHECK(controls.step(input).pitch == 1.0);
+    CHECK(controls.step(input).roll == -1.0);
+    input.release_all();
+    CHECK(controls.step(input).pitch == 0.0);
+    CHECK(controls.step(input).roll == 0.0);
+}
+
+TEST_CASE("Triggers and a lever move the throttle, and a resting lever lets go", "[input]") {
+    game::FlightControls controls(1);
+    input::InputState input;
+    input.set_axis(input::Axis::kRightTrigger, 1.0F);
+    for (int step = 0; step < 60; ++step) {
+        controls.step(input);
+        input.begin_frame();
+    }
+    input.set_axis(input::Axis::kRightTrigger, 0.0F);
+    CHECK_THAT(controls.step(input).throttle, WithinAbs(0.6, 1e-12)); // As with the key.
+
+    input.begin_frame();
+    input.set_axis(input::Axis::kLever, 0.25F);
+    CHECK(controls.step(input).throttle == 0.25);
+    input.begin_frame();
+    input.set_key(Key::kEquals, true);
+    CHECK_THAT(controls.step(input).throttle, WithinAbs(0.26, 1e-12)); // The key works while the lever rests.
+}
+
 TEST_CASE("Help lists the keys of every flight control", "[game]") {
     const std::string_view help = game::command_line_help();
     for (const std::string_view control : {"Stick", "Roll", "pedal", "Throttle", "Flaps", "Gear", "brake"}) {
@@ -263,4 +318,26 @@ TEST_CASE("Keyboard back stick lifts both jets off the runway under power", "[ga
         REQUIRE(liftoff > 0);
         REQUIRE(liftoff <= 1080);
     }
+}
+
+TEST_CASE("Flight panel reads true heading, attitude and local rates from the displayed state",
+          "[game][panel]") {
+    const simulation::GeodeticPosition p{0.8, -1.1, 304.8};
+    const simulation::LocalFrame frame(p);
+    simulation::AircraftState s;
+    s.position_ecef_m = simulation::ecef_from_geodetic(p);
+    s.ecef_from_body = frame.ecef_from_local() * simulation::local_from_body(glm::radians(90.), 0.1, -0.2);
+    s.velocity_ecef_m_s = frame.vector_to_ecef({0, 5.08, 0});
+    const auto d = game::instruments(s);
+    CHECK(d.heading_deg == 90);
+    CHECK_THAT(d.speed_kt, WithinAbs(0, 1e-9));
+    // Double precision round trip at Earth radius, with a microfoot altitude budget.
+    CHECK_THAT(d.altitude_ft, WithinAbs(1000, 1e-6));
+    CHECK_THAT(d.climb_fpm, WithinAbs(1000, 1e-9));
+    CHECK_THAT(d.pitch_rad, WithinAbs(0.1, 1e-12));
+    CHECK_THAT(d.bank_rad, WithinAbs(-0.2, 1e-12));
+    const auto image = game::instrument_panel(s);
+    CHECK(image.rgba.size() == 640 * 208 * 4);
+    s.throttle = 1;
+    CHECK(game::instrument_panel(s).rgba != image.rgba);
 }

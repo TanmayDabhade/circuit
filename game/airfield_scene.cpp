@@ -104,6 +104,7 @@ void AirfieldScene::step(const simulation::AircraftControls& controls) {
 
 void AirfieldScene::present(double fraction) {
     const simulation::AircraftState state = simulation::interpolated(simulation_.snapshot(), fraction);
+    displayed_ = state;
     const simulation::LocalFrame& frame = ground_.frame();
     pose_ = {frame.position_to_local(state.position_ecef_m), frame.local_from_ecef() * state.ecef_from_body,
              frame.vector_to_local(state.velocity_ecef_m_s)};

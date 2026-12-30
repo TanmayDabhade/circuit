@@ -34,6 +34,7 @@ public:
     const std::string& aircraft_sha256() const { return aircraft_sha256_; }
 
     /// Where the last present() placed the aircraft.
+    const simulation::AircraftState& displayed_state() const { return displayed_; }
     const AircraftPose& aircraft_pose() const { return pose_; }
 
 private:
@@ -52,6 +53,7 @@ private:
     simulation::AircraftSimulation simulation_;
     simulation::AircraftControls levers_;
     AircraftPose pose_;
+    simulation::AircraftState displayed_;
     rendering::ModelId model_{0};
     std::vector<MovingSurface> surfaces_;
 };
