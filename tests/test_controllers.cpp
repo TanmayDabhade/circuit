@@ -63,6 +63,12 @@ TEST_CASE("A gamepad moves axes and keys, and centres when unplugged", "[control
     CHECK(input.axis(Axis::kLeftX) == -1.0F);
     CHECK(input.axis(Axis::kRightTrigger) == 1.0F);
     CHECK(input.pressed(Key::kG));
+    SDL_SetJoystickVirtualButton(device, SDL_GAMEPAD_BUTTON_EAST, true);
+    SDL_SetJoystickVirtualButton(device, SDL_GAMEPAD_BUTTON_LEFT_SHOULDER, true);
+    poll(controllers, input);
+    CHECK(input.pressed(Key::k9));
+    CHECK(input.down(Key::kComma));
+    CHECK_FALSE(input.down(Key::kPeriod));
 
     SDL_DetachVirtualJoystick(id);
     poll(controllers, input);
