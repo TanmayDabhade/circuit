@@ -43,6 +43,8 @@ Gatekeeper blocks a downloaded copy on other Macs.
 | ], [ | Flaps down, up by one setting; automatic on the F-16C |
 | G | Gear handle up or down |
 | B; comma, period | Both wheel brakes; left, right brake |
+| Gamepad | Left stick flies, right stick is the rudder, triggers move the throttle; Y gear, A brakes, cross flaps |
+| Joystick | Stick, twist for the rudder, lever for the throttle; buttons 1 brakes, 2 gear, 3 and 4 flaps |
 | Drag, wheel | Orbit, zoom |
 | W A S D, Q E | Move the point you look at; Shift moves faster |
 | 1 to 7 | Quarter, left, right, front, rear, top, runway view |
@@ -70,7 +72,7 @@ precision, Catch2 for tests. The simulation runs at a fixed 60 Hz and does not k
 
 - The aircraft cannot roll, take off or land: touching the ground stops it where it is. On the runway the throttle only burns fuel.
 - The ground ends 20 km from the runway.
-- No rolling wheels, sound, menu, gamepad support or terrain.
+- No rolling wheels, sound, menu or terrain.
 - With the gear up, a bar of each main leg still shows below the fuselage. The defect is in the model.
 - Canopy and speedbrakes do not move, and only the most detailed aircraft model is used.
 - Small stencils on the right side of the F-16C fuselage are upside down. The defect is in the model.

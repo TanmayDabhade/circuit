@@ -12,6 +12,7 @@ target_link_libraries(circuit_core PUBLIC circuit_options glm::glm)
 if(CIRCUIT_BUILD_APP)
     # SDL and Filament stay private: headers under engine/ do not expose them.
     add_library(circuit_engine STATIC
+        platform/controllers.cpp
         platform/platform.cpp
         platform/window.cpp
         rendering/renderer.cpp

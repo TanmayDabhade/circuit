@@ -1,6 +1,7 @@
 #include "engine/platform/window.h"
 
 #include "engine/core/log.h"
+#include "engine/platform/controllers.h"
 
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_metal.h>
@@ -105,6 +106,7 @@ std::optional<input::Key> key_from_scancode(SDL_Scancode code) {
 struct Window::Impl {
     std::unique_ptr<SDL_Window, WindowDeleter> window;
     std::unique_ptr<void, MetalViewDeleter> metal_view; ///< macOS only. Destroyed before the window.
+    Controllers controllers;
 };
 
 Window::Window(std::unique_ptr<Impl> impl) : impl_(std::move(impl)) {}
@@ -140,6 +142,9 @@ WindowEvents Window::poll(input::InputState& input) {
     WindowEvents events;
     SDL_Event event;
     while (SDL_PollEvent(&event)) {
+        if (impl_->controllers.handle(event, input)) {
+            continue;
+        }
         switch (event.type) {
         case SDL_EVENT_QUIT:
         case SDL_EVENT_WINDOW_CLOSE_REQUESTED:

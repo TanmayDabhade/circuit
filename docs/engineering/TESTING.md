@@ -18,6 +18,7 @@ ctest --preset macos-release -LE "graphics|window"  # leave out what needs a GPU
 | Key timing at several frame rates, recording and replay | `test_input_replay.cpp` | nothing |
 | `simulation/` includes nothing it must not | `CheckSimulationIncludes.cmake` | nothing |
 | Drawing, resizing, unreadable assets, sky | `test_rendering.cpp` | GPU (label `graphics`) |
+| Gamepads and joysticks, with virtual devices | `test_controllers.cpp` | the application's libraries |
 | Real windows: resize, fullscreen, focus, close | `test_window.cpp` | desktop session (label `window`) |
 | Missing and corrupted data files | `CheckDamagedInstall.cmake` | built application |
 

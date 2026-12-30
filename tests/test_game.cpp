@@ -1,5 +1,6 @@
 #include "aircraft/aircraft_definition.h"
 #include "engine/input/input_state.h"
+#include "game/axis_response.h"
 #include "game/command_line.h"
 #include "game/flight_controls.h"
 #include "game/flight_step.h"
@@ -13,6 +14,7 @@
 #include <filesystem>
 #include <fstream>
 #include <glm/geometric.hpp>
+#include <limits>
 #include <optional>
 #include <string_view>
 #include <vector>
@@ -137,6 +139,58 @@ TEST_CASE("Brake keys work together and on each side", "[input]") {
     CHECK(brakes(Key::kComma) == glm::dvec2(1.0, 0.0));
     CHECK(brakes(Key::kPeriod) == glm::dvec2(0.0, 1.0));
     CHECK(brakes(Key::kG) == glm::dvec2(0.0, 0.0));
+}
+
+TEST_CASE("The stick response has a dead zone, no jump, and stops at full deflection", "[input]") {
+    CHECK(game::axis_response(0.0) == 0.0);
+    CHECK(game::axis_response(0.079) == 0.0);
+    CHECK(game::axis_response(-0.079) == 0.0);
+    CHECK(game::axis_response(0.081) < 0.001); // Starts from zero, not from 0.08.
+    CHECK(game::axis_response(1.0) == 1.0);
+    CHECK(game::axis_response(-1.0) == -1.0);
+    CHECK(game::axis_response(7.0) == 1.0);
+    CHECK(game::axis_response(std::numeric_limits<double>::quiet_NaN()) == 0.0);
+    // Dead zone 0, half cubic: 0.5 * 0.5 + 0.5 * 0.125.
+    CHECK_THAT(game::axis_response(0.5, 0.0, 0.5), WithinAbs(0.3125, 1e-12));
+    double before = -1.0;
+    for (int i = -100; i <= 100; ++i) {
+        const double now = game::axis_response(i / 100.0);
+        CHECK(now >= before);
+        CHECK(now == -game::axis_response(-i / 100.0));
+        before = now;
+    }
+}
+
+TEST_CASE("Keys and sticks together never command more than full deflection", "[input]") {
+    input::InputState input;
+    input.set_key(Key::kDown, true);
+    input.set_axis(input::Axis::kLeftY, 1.0F);
+    input.set_axis(input::Axis::kLeftX, -3.0F); // A faulty device.
+    game::FlightControls controls(1);
+    CHECK(controls.step(input).pitch == 1.0);
+    CHECK(controls.step(input).roll == -1.0);
+    input.release_all();
+    CHECK(controls.step(input).pitch == 0.0);
+    CHECK(controls.step(input).roll == 0.0);
+}
+
+TEST_CASE("Triggers and a lever move the throttle, and a resting lever lets go", "[input]") {
+    game::FlightControls controls(1);
+    input::InputState input;
+    input.set_axis(input::Axis::kRightTrigger, 1.0F);
+    for (int step = 0; step < 60; ++step) {
+        controls.step(input);
+        input.begin_frame();
+    }
+    input.set_axis(input::Axis::kRightTrigger, 0.0F);
+    CHECK_THAT(controls.step(input).throttle, WithinAbs(0.6, 1e-12)); // As with the key.
+
+    input.begin_frame();
+    input.set_axis(input::Axis::kLever, 0.25F);
+    CHECK(controls.step(input).throttle == 0.25);
+    input.begin_frame();
+    input.set_key(Key::kEquals, true);
+    CHECK_THAT(controls.step(input).throttle, WithinAbs(0.26, 1e-12)); // The key works while the lever rests.
 }
 
 TEST_CASE("Help lists the keys of every flight control", "[game]") {
