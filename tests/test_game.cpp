@@ -30,6 +30,8 @@ core::Result<game::CommandLine> parse(std::vector<std::string_view> arguments) {
 } // namespace
 
 TEST_CASE("Command line options", "[game]") {
+    REQUIRE(parse({}));
+    CHECK(parse({}).value().view == "chase");
     const auto line = parse({"--headless", "--size", "640x360", "--quality", "low", "--view", "top",
                              "--controls", "1,-0.5,0", "--screenshot", "a b.png"});
     REQUIRE(line);
