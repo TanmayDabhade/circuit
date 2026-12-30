@@ -46,6 +46,7 @@ enum class Key {
     kF3,
     kF12,
     kShift,
+    kBackspace,
     kEscape,
     kCount
 };

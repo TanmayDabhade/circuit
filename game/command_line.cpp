@@ -175,6 +175,7 @@ Flight keys, by position on a US keyboard
   G                             Gear handle up or down
   B                             Both wheel brakes while held
   , and .                       Left, right wheel brake while held
+  Backspace                     Start again
 )";
 }
 

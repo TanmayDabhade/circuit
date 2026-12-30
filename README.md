@@ -45,6 +45,7 @@ Gatekeeper blocks a downloaded copy on other Macs.
 | B; comma, period | Both wheel brakes; left, right brake |
 | Gamepad | Left stick flies, right stick is the rudder, triggers move the throttle; Y gear, A brakes, cross flaps |
 | Joystick | Stick, twist for the rudder, lever for the throttle; buttons 1 brakes, 2 gear, 3 and 4 flaps |
+| Backspace | Start again, also after a crash |
 | Drag, wheel | Orbit, zoom |
 | W A S D, Q E | Move the point you look at; Shift moves faster |
 | 1 to 7 | Quarter, left, right, front, rear, top, runway view |

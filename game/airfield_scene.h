@@ -5,9 +5,9 @@
 #include "engine/core/result.h"
 #include "engine/rendering/renderer.h"
 #include "game/aircraft_pose.h"
+#include "game/flight.h"
 #include "game/flight_start.h"
 #include "game/local_time.h"
-#include "simulation/aircraft_simulation.h"
 #include "world/airfield.h"
 
 #include <chrono>
@@ -27,6 +27,10 @@ public:
                                             std::chrono::minutes local_time = kDefaultLocalTime);
 
     void step(const simulation::AircraftControls& controls);
+    /// Puts the aircraft back to its start.
+    void restart();
+    /// Whether it crashed or landed.
+    const Flight& flight() const { return flight_; }
 
     /// Places the aircraft for drawing, `fraction` of the way between the last two simulation steps.
     void present(double fraction);
@@ -52,13 +56,13 @@ private:
     };
 
     AirfieldScene(rendering::Renderer& renderer, aircraft::AircraftDefinition definition,
-                  const world::FlatAirfieldSurface& ground, const FlightStart& start);
+                  const world::FlatAirfieldSurface& ground, const FlightStart& start, Flight flight);
 
     rendering::Renderer* renderer_;
     aircraft::AircraftDefinition definition_;
     std::string aircraft_sha256_;
     world::FlatAirfieldSurface ground_;
-    simulation::AircraftSimulation simulation_;
+    Flight flight_;
     simulation::AircraftControls levers_;
     AircraftPose pose_;
     rendering::ModelId model_{0};

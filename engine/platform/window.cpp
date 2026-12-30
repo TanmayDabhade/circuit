@@ -94,6 +94,8 @@ std::optional<input::Key> key_from_scancode(SDL_Scancode code) {
     case SDL_SCANCODE_LSHIFT:
     case SDL_SCANCODE_RSHIFT:
         return Key::kShift;
+    case SDL_SCANCODE_BACKSPACE:
+        return Key::kBackspace;
     case SDL_SCANCODE_ESCAPE:
         return Key::kEscape;
     default:

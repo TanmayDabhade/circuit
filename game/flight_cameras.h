@@ -54,6 +54,9 @@ public:
     /// Unknown names are ignored; check with has_view().
     void select_view(std::string_view name);
 
+    /// The aircraft was moved to another place: go there at once, without following.
+    void jump_to(const AircraftPose& aircraft);
+
     /// Call once per drawn frame, with the pose that is drawn.
     void update(const input::InputState& input, double elapsed_s, const AircraftPose& aircraft);
     rendering::CameraView view() const;

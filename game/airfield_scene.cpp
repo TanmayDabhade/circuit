@@ -3,7 +3,6 @@
 #include "aircraft/model_pose.h"
 #include "engine/core/file.h"
 #include "engine/core/sha256.h"
-#include "game/flight_step.h"
 #include "world/sun_position.h"
 
 #include <array>
@@ -33,9 +32,10 @@ glm::vec3 direction_to_sun(const simulation::LocalFrame& frame, std::chrono::min
 } // namespace
 
 AirfieldScene::AirfieldScene(rendering::Renderer& renderer, aircraft::AircraftDefinition definition,
-                             const world::FlatAirfieldSurface& ground, const FlightStart& start)
-    : renderer_(&renderer), definition_(std::move(definition)), ground_(ground),
-      simulation_(definition_.configuration, start.state), levers_(start.levers) {}
+                             const world::FlatAirfieldSurface& ground, const FlightStart& start,
+                             Flight flight)
+    : renderer_(&renderer), definition_(std::move(definition)), ground_(ground), flight_(std::move(flight)),
+      levers_(start.levers) {}
 
 core::Result<AirfieldScene> AirfieldScene::load(rendering::Renderer& renderer,
                                                 const core::ResourceStore& resources, StartPlace place,
@@ -81,7 +81,12 @@ core::Result<AirfieldScene> AirfieldScene::load(rendering::Renderer& renderer,
     if (!start) {
         return start.error();
     }
-    AirfieldScene scene(renderer, std::move(definition).value(), surface, start.value());
+    auto flight = Flight::create(definition.value().configuration, start.value(), surface.frame());
+    if (!flight) {
+        return flight.error();
+    }
+    AirfieldScene scene(renderer, std::move(definition).value(), surface, start.value(),
+                        std::move(flight).value());
     scene.aircraft_sha256_ = core::sha256_hex(aircraft_bytes.value());
     const auto model = renderer.load_model(aircraft_file.parent_path() / scene.definition_.model.file);
     if (!model) {
@@ -107,11 +112,17 @@ core::Result<AirfieldScene> AirfieldScene::load(rendering::Renderer& renderer,
 }
 
 void AirfieldScene::step(const simulation::AircraftControls& controls) {
-    step_in_standard_air(simulation_, controls, ground_);
+    flight_.step(controls, ground_);
+}
+
+void AirfieldScene::restart() {
+    flight_.restart();
+    present(1.0);
 }
 
 void AirfieldScene::present(double fraction) {
-    const simulation::AircraftState state = simulation::interpolated(simulation_.snapshot(), fraction);
+    const simulation::AircraftState state =
+        simulation::interpolated(flight_.simulation().snapshot(), fraction);
     const simulation::LocalFrame& frame = ground_.frame();
     pose_ = {frame.position_to_local(state.position_ecef_m), frame.local_from_ecef() * state.ecef_from_body,
              frame.vector_to_local(state.velocity_ecef_m_s)};

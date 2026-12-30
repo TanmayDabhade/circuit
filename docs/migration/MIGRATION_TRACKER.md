@@ -19,7 +19,7 @@ Source: [`game/src`](https://github.com/TanmayDabhade/flightsim/tree/42b3ad228dd
 | Jet and piston engines, fuel | `flight.rs` | Planned v0.0.3 | Codex; resolve P03 |
 | Trim, limiter, turn compensation | `flight.rs` | Planned v0.0.3 | Codex |
 | Ground roll, steering, brakes | `flight.rs` `step_ground` | Planned v0.0.4 | Codex |
-| Touchdown limits, crash | `sim.rs` `touchdown_fault` | Planned v0.0.4 | Rules move out of the simulation |
+| Touchdown limits, crash, landing score | `sim.rs` `touchdown_fault`, `finish_landing` | Logic done | `game/flight_rules`, tested; the running application not yet looked at. Tail strike and drift are new (P04) |
 
 ## Aircraft
 

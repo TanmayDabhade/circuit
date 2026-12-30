@@ -1,0 +1,55 @@
+#pragma once
+
+#include "engine/core/result.h"
+#include "game/flight_rules.h"
+#include "game/flight_start.h"
+#include "simulation/aircraft_simulation.h"
+#include "simulation/geodesy.h"
+
+#include <optional>
+
+namespace circuit::game {
+
+struct Landing {
+    double sink_m_s = 0.0;            ///< Of the hardest bounce.
+    double centreline_offset_m = 0.0; ///< Where the wheels first touched.
+    int score = 0;
+};
+
+/// One attempt after another at flying one aircraft: the simulation, and what its events mean in the game.
+class Flight {
+public:
+    /// `runway` is the frame of the runway's middle, with -Z along the runway.
+    /// Fails for an aircraft without known touchdown limits.
+    static core::Result<Flight> create(const simulation::AircraftConfiguration& aircraft,
+                                       const FlightStart& start, const simulation::LocalFrame& runway);
+
+    /// Advances one simulation step in standard air. After a crash nothing moves until restart().
+    void step(const simulation::AircraftControls& controls, const simulation::SurfaceQuery& ground);
+
+    /// Back to the start. The next flight does not depend on the last.
+    void restart();
+
+    const simulation::AircraftSimulation& simulation() const { return simulation_; }
+    const std::optional<CrashCause>& crash() const { return crash_; }
+    /// The last landing of this flight.
+    const std::optional<Landing>& landing() const { return landing_; }
+
+private:
+    Flight(const simulation::AircraftConfiguration& aircraft, const FlightStart& start,
+           const simulation::LocalFrame& runway, const TouchdownLimits& limits)
+        : start_(start), runway_(runway), limits_(limits), simulation_(aircraft, start.state) {}
+
+    std::optional<CrashCause> judge_step(const simulation::SurfaceQuery& ground);
+
+    FlightStart start_;
+    simulation::LocalFrame runway_;
+    TouchdownLimits limits_;
+    simulation::AircraftSimulation simulation_;
+    double airborne_s_ = 0.0;
+    bool landing_open_ = false; ///< Bounces still count towards landing_.
+    std::optional<CrashCause> crash_;
+    std::optional<Landing> landing_;
+};
+
+} // namespace circuit::game

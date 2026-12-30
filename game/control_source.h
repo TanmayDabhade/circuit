@@ -26,13 +26,20 @@ public:
     /// The commands for the next simulation step. Call exactly once per step.
     simulation::AircraftControls next(const input::InputState& step_keys);
 
+    /// A recording is one flight from its start, so there is no restart while one is made or played.
+    bool may_restart() const { return !replay_ && !recording_; }
+    /// Puts the levers back to their first positions. Needs may_restart().
+    void restart() { keyboard_ = FlightControls(flap_settings_, levers_); }
+
     /// Saves the recording, if there is one.
     core::Result<void> finish() const;
 
 private:
     ControlSource(int flap_settings, const simulation::AircraftControls& levers)
-        : keyboard_(flap_settings, levers) {}
+        : flap_settings_(flap_settings), levers_(levers), keyboard_(flap_settings, levers) {}
 
+    int flap_settings_;
+    simulation::AircraftControls levers_;
     FlightControls keyboard_;
     std::optional<simulation::AircraftControls> held_;
     std::optional<ControlRecording> replay_;

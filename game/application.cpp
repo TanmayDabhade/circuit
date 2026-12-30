@@ -13,8 +13,11 @@
 #include "game/step_input.h"
 
 #include <chrono>
+#include <cmath>
 #include <format>
+#include <string>
 #include <thread>
+#include <utility>
 
 namespace circuit::game {
 namespace {
@@ -48,6 +51,19 @@ core::Result<ControlSource> create_controls(const CommandLine& options, const Ai
     const simulation::AircraftConfiguration& aircraft = scene.configuration();
     return ControlSource::create(options, aircraft.id, scene.aircraft_sha256(),
                                  static_cast<int>(aircraft.flaps.settings.size()), scene.initial_levers());
+}
+
+/// The crash or landing in words, or nothing.
+std::string outcome(const Flight& flight) {
+    if (flight.crash()) {
+        return std::format("{}. Backspace starts again", describe(*flight.crash()));
+    }
+    if (const auto& landing = flight.landing()) {
+        return std::format("Landed: {}, {:.0f} ft/min, {:.0f} m from the centreline, {} points",
+                           landing_quality(landing->sink_m_s), landing->sink_m_s * 60.0 / 0.3048,
+                           std::abs(landing->centreline_offset_m), landing->score);
+    }
+    return {};
 }
 
 /// Draws a fixed number of frames as fast as possible, with the simulation advancing one step per frame, so
@@ -126,6 +142,8 @@ core::Result<void> run_windowed(const CommandLine& options, const Settings& sett
         return controls.error();
     }
     bool show_statistics = false;
+    std::string shown_outcome;
+    std::string title = kTitle;
     int frames_drawn = 0;
     const Clock::time_point started = Clock::now();
     std::chrono::nanoseconds previous_input_time = platform::input_time();
@@ -150,7 +168,18 @@ core::Result<void> run_windowed(const CommandLine& options, const Settings& sett
         }
         if (input.pressed(input::Key::kF3)) {
             show_statistics = !show_statistics;
-            window.set_title(kTitle);
+            window.set_title(title);
+        }
+
+        if (input.pressed(input::Key::kBackspace)) {
+            if (controls.value().may_restart()) {
+                controls.value().restart();
+                scene.restart();
+                camera.jump_to(scene.aircraft_pose());
+                core::log_info("Back to the start");
+            } else {
+                core::log_warning("There is no restart while a flight is recorded or replayed");
+            }
         }
 
         const auto frame = scheduler.advance(elapsed);
@@ -163,6 +192,15 @@ core::Result<void> run_windowed(const CommandLine& options, const Settings& sett
             const input::InputState& keys =
                 step_input.advance_to(input_time - scheduler.step_age(frame, step));
             scene.step(controls.value().next(keys));
+        }
+        // There is no text on the screen yet, so the title bar says it.
+        if (auto news = outcome(scene.flight()); news != shown_outcome) {
+            shown_outcome = std::move(news);
+            title = shown_outcome.empty() ? kTitle : std::format("{} | {}", kTitle, shown_outcome);
+            window.set_title(title);
+            if (!shown_outcome.empty()) {
+                core::log_info("{}", shown_outcome);
+            }
         }
 
         // A run with a frame limit is a test and must finish even if another window covers this one.
@@ -195,7 +233,7 @@ core::Result<void> run_windowed(const CommandLine& options, const Settings& sett
             core::log_debug("{:.1f} fps, mean {:.2f} ms, worst {:.2f} ms", summary->frames_per_second,
                             summary->mean_ms, summary->worst_ms);
             if (show_statistics) {
-                window.set_title(std::format("{} | {:.0f} fps, mean {:.1f} ms, worst {:.1f} ms", kTitle,
+                window.set_title(std::format("{} | {:.0f} fps, mean {:.1f} ms, worst {:.1f} ms", title,
                                              summary->frames_per_second, summary->mean_ms,
                                              summary->worst_ms));
             }
