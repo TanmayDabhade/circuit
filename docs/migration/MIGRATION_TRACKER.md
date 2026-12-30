@@ -96,3 +96,12 @@ The origin follows the ECEF segment between ticks. The sweep probes at most 0.75
 uses the raised side. N08 tests cover a two-metre lip and 300 m/s descents on flat and inclined ground.
 A point query cannot exclude narrower intervening features or detect wingtip collisions. Exact arbitrary
 terrain sweeps would need access to terrain geometry or a conservative bound from the world.
+
+### Strut forces (G2)
+
+The suspension solver takes independent unloaded contact arms, spring and damping coefficients, mass and
+pitch and roll inertia. Each wheel samples its own ground height. Backward Euler couples vertical,
+pitch and roll speeds through nonnegative contact forces at 60 Hz. The tests use synthetic rigs and
+static moment balance. The solver assumes small rotations in the runway frame.
+Aircraft-specific rig data and snapshot integration await a shared contract. The historical aircraft
+profiles have no strut stiffness, damping, mass-centre location or inertia data.
