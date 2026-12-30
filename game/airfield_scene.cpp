@@ -1,6 +1,7 @@
 #include "game/airfield_scene.h"
 
 #include "aircraft/model_pose.h"
+#include "game/flight_step.h"
 
 #include <array>
 #include <cmath>
@@ -93,7 +94,7 @@ core::Result<AirfieldScene> AirfieldScene::load(rendering::Renderer& renderer,
 }
 
 void AirfieldScene::step(const simulation::AircraftControls& controls) {
-    simulation_.step(controls, simulation::EnvironmentState{}, ground_);
+    step_in_standard_air(simulation_, controls, ground_);
 }
 
 void AirfieldScene::present(double fraction) {
@@ -106,6 +107,10 @@ void AirfieldScene::present(double fraction) {
     for (const MovingSurface& surface : surfaces_) {
         renderer_->set_node_motion(surface.node, aircraft::surface_rotation(surface.definition, state));
     }
+}
+
+int AirfieldScene::flap_settings() const {
+    return static_cast<int>(definition_.configuration.flaps.settings.size());
 }
 
 glm::dvec3 AirfieldScene::aircraft_center() const {

@@ -24,6 +24,9 @@ public:
     /// Places the aircraft for drawing, `fraction` of the way between the last two simulation steps.
     void present(double fraction);
 
+    /// How many flap settings the aircraft has.
+    int flap_settings() const;
+
     /// The middle of the aircraft in the render frame.
     glm::dvec3 aircraft_center() const;
 

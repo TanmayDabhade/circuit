@@ -82,7 +82,7 @@ The original planning rows above describe the migration sequence. The dry atmosp
 engines, rate response and four aircraft profiles now run headlessly. The flat comparison passes the 22
 derived scenarios using the old constants. See `tests/fixtures/README.md` for the exact boundary between
 shared equations and the test adapter. The ground adapter exists only to reproduce historical events.
-Production wheels, game input and live atmospheric sampling remain separate tasks.
+The game supplies standard air at the aircraft's height and keyboard levers (D8). Production wheels remain a separate task.
 
 The three additional profiles use `load_aircraft_configuration`. They have no visual assets. Loading one
 as a renderable aircraft is an error. Payload is selected before constructing the simulation. Fuel mass

@@ -4,7 +4,8 @@ A native flight simulator for macOS and Windows, written in C++20. The goal of t
 circuit: start, taxi, take off, fly the pattern and land.
 
 **Version 0.0.1 is a foundation, not a game yet.** An F-16C stands on a runway under a computed sky, its control surfaces
-follow the keyboard, and you can look at it from any side. It cannot fly: there are no aerodynamics or engines.
+follow the keyboard, and you can look at it from any side. It cannot fly yet: the flight model
+runs, but the wheels do not roll, so the aircraft never leaves its place.
 
 | Platform | Status |
 | --- | --- |
@@ -38,6 +39,10 @@ Gatekeeper blocks a downloaded copy on other Macs.
 | Up, Down | Stick forward, back |
 | Left, Right | Roll |
 | Z, X | Rudder left, right |
+| =, - | Throttle up, down while held |
+| ], [ | Flaps down, up by one setting; automatic on the F-16C |
+| G | Gear handle up or down |
+| B; comma, period | Both wheel brakes; left, right brake |
 | Drag, wheel | Orbit, zoom |
 | W A S D, Q E | Move the point you look at; Shift moves faster |
 | 1 to 7 | Quarter, left, right, front, rear, top, runway view |
@@ -62,7 +67,9 @@ precision, Catch2 for tests. The simulation runs at a fixed 60 Hz and does not k
 
 ## Known limitations
 
-- No flight model, engines, wheels, sound, menu, gamepad support or terrain.
+- The parked aircraft does not move. Throttle, flap, gear and brake keys reach the simulation, but only fuel burn responds and
+  nothing on screen shows it.
+- No rolling wheels, sound, menu, gamepad support or terrain.
 - Landing gear and canopy do not move, and only the most detailed aircraft model is used.
 - Small stencils on the right side of the F-16C fuselage are upside down. The defect is in the model.
 - Time of day and weather are fixed.
