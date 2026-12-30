@@ -15,12 +15,9 @@ public:
     /// and gear down.
     explicit FlightControls(int flap_settings) : last_flap_setting_(flap_settings - 1) {}
 
-    /// Moves the levers that react to a key going down. Call once per frame, even if the frame has no step,
-    /// or short presses are lost.
-    void handle_presses(const input::InputState& input);
-
-    /// Moves the throttle by one simulation step and returns the commands for that step.
-    simulation::AircraftControls step(const input::InputState& input);
+    /// Moves the levers by one simulation step and returns the commands for that step. `keys` are the keys of
+    /// that step, from StepInput.
+    simulation::AircraftControls step(const input::InputState& keys);
 
 private:
     int last_flap_setting_;

@@ -8,6 +8,7 @@
 #include "world/airfield.h"
 
 #include <glm/vec3.hpp>
+#include <string>
 #include <vector>
 
 namespace circuit::game {
@@ -24,8 +25,9 @@ public:
     /// Places the aircraft for drawing, `fraction` of the way between the last two simulation steps.
     void present(double fraction);
 
-    /// How many flap settings the aircraft has.
-    int flap_settings() const;
+    const simulation::AircraftConfiguration& configuration() const { return definition_.configuration; }
+    /// Checksum of the aircraft's definition file.
+    const std::string& aircraft_sha256() const { return aircraft_sha256_; }
 
     /// The middle of the aircraft in the render frame.
     glm::dvec3 aircraft_center() const;
@@ -40,6 +42,7 @@ private:
 
     rendering::Renderer* renderer_;
     aircraft::AircraftDefinition definition_;
+    std::string aircraft_sha256_;
     world::FlatAirfieldSurface ground_;
     simulation::AircraftSimulation simulation_;
     rendering::ModelId model_{0};

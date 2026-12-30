@@ -23,16 +23,20 @@ entry point). `simulation` includes nothing above it, which a test checks.
 
 `game/application.cpp`, on the main thread:
 
-1. `Window::poll` drains operating-system events into `InputState`. Losing focus releases every key.
+1. `Window::poll` drains operating-system events into `InputState`. Losing focus releases every key. `StepInput` queues the key
+   changes with the times the operating system gave them.
 2. `FixedStepScheduler::advance` turns the elapsed time into zero or more steps of exactly 1/60 s. After a stall it runs
    at most eight and reports the time it dropped, so slow frames cannot snowball.
-3. `FlightControls` keeps the throttle, flap and gear levers. Presses count once per frame, the throttle moves once per step.
-   Each step calls `AircraftSimulation::step(controls, environment, surface)` with standard air at the aircraft's height.
+3. Each step sees the key changes that happened before its end, whichever frame delivered them. `ControlSource` turns them into
+   commands through the levers in `FlightControls`, or takes the commands from a recording. The step calls `AircraftSimulation::step(controls, environment, surface)` with standard air at the aircraft's height.
 4. `AirfieldScene::present` interpolates between the last two states and gives the renderer transforms.
 5. `Renderer::draw` records the frame. Filament's own thread submits it. If the GPU is behind, the frame is skipped.
 6. The loop waits so that it never runs much faster than the display. While the window is hidden nothing is drawn.
 
 Drawing is therefore up to one step (17 ms) behind the simulation, in exchange for smooth motion at any refresh rate.
+
+`--record` writes the commands of every step to a text file; `--replay` flies them again. The file names the contract version and
+the checksum of the aircraft file, and is refused if either differs. The same build repeats a flight bit for bit.
 
 `--headless` replaces the clock with one step per frame, which makes its pictures repeatable.
 

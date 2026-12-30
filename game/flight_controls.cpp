@@ -12,31 +12,27 @@ constexpr double kThrottlePerStep = 0.6 / simulation::kStepsPerSecond;
 
 } // namespace
 
-void FlightControls::handle_presses(const input::InputState& input) {
+simulation::AircraftControls FlightControls::step(const input::InputState& keys) {
     using input::Key;
-    if (input.pressed(Key::kLeftBracket)) {
+    if (keys.pressed(Key::kLeftBracket)) {
         levers_.flap_setting = std::max(levers_.flap_setting - 1, 0);
     }
-    if (input.pressed(Key::kRightBracket)) {
+    if (keys.pressed(Key::kRightBracket)) {
         levers_.flap_setting = std::min(levers_.flap_setting + 1, last_flap_setting_);
     }
-    if (input.pressed(Key::kG)) {
+    if (keys.pressed(Key::kG)) {
         levers_.gear_down = !levers_.gear_down;
     }
-}
-
-simulation::AircraftControls FlightControls::step(const input::InputState& input) {
-    using input::Key;
-    const double throttle_direction = static_cast<double>(input.axis(Key::kMinus, Key::kEquals));
+    const double throttle_direction = static_cast<double>(keys.axis(Key::kMinus, Key::kEquals));
     levers_.throttle = std::clamp(levers_.throttle + throttle_direction * kThrottlePerStep, 0.0, 1.0);
 
     simulation::AircraftControls controls = levers_;
-    controls.pitch = static_cast<double>(input.axis(Key::kUp, Key::kDown));
-    controls.roll = static_cast<double>(input.axis(Key::kLeft, Key::kRight));
-    controls.yaw = static_cast<double>(input.axis(Key::kZ, Key::kX));
-    const bool both_brakes = input.down(Key::kB);
-    controls.brake_left = both_brakes || input.down(Key::kComma) ? 1.0 : 0.0;
-    controls.brake_right = both_brakes || input.down(Key::kPeriod) ? 1.0 : 0.0;
+    controls.pitch = static_cast<double>(keys.axis(Key::kUp, Key::kDown));
+    controls.roll = static_cast<double>(keys.axis(Key::kLeft, Key::kRight));
+    controls.yaw = static_cast<double>(keys.axis(Key::kZ, Key::kX));
+    const bool both_brakes = keys.down(Key::kB);
+    controls.brake_left = both_brakes || keys.down(Key::kComma) ? 1.0 : 0.0;
+    controls.brake_right = both_brakes || keys.down(Key::kPeriod) ? 1.0 : 0.0;
     return controls;
 }
 

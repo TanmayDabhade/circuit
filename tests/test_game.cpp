@@ -50,6 +50,8 @@ TEST_CASE("Command line mistakes are reported", "[game]") {
     CHECK_FALSE(parse({"--view", "inside"}));
     CHECK_FALSE(parse({"--controls", "1,2"}));
     CHECK_FALSE(parse({"--screenshot"}));
+    CHECK_FALSE(parse({"--replay", "a", "--record", "b"}));
+    CHECK_FALSE(parse({"--replay", "a", "--controls", "0,0,0"}));
 }
 
 TEST_CASE("Losing focus releases held keys", "[input]") {
@@ -91,15 +93,15 @@ TEST_CASE("Throttle key moves a lever that stays where it is left", "[input]") {
     CHECK(controls.step(input).throttle == 0.0);
 }
 
-TEST_CASE("Flap and gear keys act once per press, also in a frame without a step", "[input]") {
+TEST_CASE("Flap and gear keys act once per press", "[input]") {
     input::InputState input;
     game::FlightControls controls(3);
     const auto press = [&](Key key) {
         input.begin_frame();
         input.set_key(key, true);
-        controls.handle_presses(input);
-        input.begin_frame(); // The key is still held in the next frame.
-        controls.handle_presses(input);
+        controls.step(input);
+        input.begin_frame(); // The key is still held in the next step.
+        controls.step(input);
         input.set_key(key, false);
     };
     CHECK(controls.step(input).flap_setting == 0);

@@ -4,6 +4,7 @@
 
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_metal.h>
+#include <chrono>
 #include <format>
 #include <optional>
 #include <utility>
@@ -142,7 +143,7 @@ WindowEvents Window::poll(input::InputState& input) {
             events.pixel_size_changed = true;
             break;
         case SDL_EVENT_WINDOW_FOCUS_LOST:
-            input.release_all();
+            input.release_all(std::chrono::nanoseconds(event.window.timestamp));
             SDL_CaptureMouse(false);
             break;
         case SDL_EVENT_KEY_DOWN:
@@ -151,7 +152,7 @@ WindowEvents Window::poll(input::InputState& input) {
             if (const auto key = key_from_scancode(event.key.scancode);
                 key &&
                 (!event.key.down || (event.key.mod & (SDL_KMOD_GUI | SDL_KMOD_CTRL | SDL_KMOD_ALT)) == 0)) {
-                input.set_key(*key, event.key.down);
+                input.set_key(*key, event.key.down, std::chrono::nanoseconds(event.key.timestamp));
             }
             break;
         case SDL_EVENT_MOUSE_BUTTON_DOWN:

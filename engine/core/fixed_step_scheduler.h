@@ -23,6 +23,11 @@ public:
     /// Accounts for one frame. Negative elapsed time counts as zero.
     Frame advance(std::chrono::nanoseconds elapsed);
 
+    /// How long before the end of the latest frame its step `step` ended, for step in [0, steps). Rounded up
+    /// to a nanosecond, so that frame end minus age is the same moment however frames divide the time. After
+    /// dropped time these are the latest steps, and the dropped time lies before the first.
+    std::chrono::nanoseconds step_age(const Frame& frame, int step) const;
+
     /// Forgets accumulated time, for resuming after a pause or a load.
     void reset() { accumulated_ = 0; }
 

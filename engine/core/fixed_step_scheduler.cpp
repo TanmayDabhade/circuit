@@ -33,4 +33,9 @@ FixedStepScheduler::Frame FixedStepScheduler::advance(std::chrono::nanoseconds e
     return frame;
 }
 
+std::chrono::nanoseconds FixedStepScheduler::step_age(const Frame& frame, int step) const {
+    const std::int64_t scaled = accumulated_ + (frame.steps - 1 - step) * kNanosecondsPerSecond;
+    return std::chrono::nanoseconds((scaled + steps_per_second_ - 1) / steps_per_second_);
+}
+
 } // namespace circuit::core
