@@ -44,6 +44,7 @@ Source: [`game/src`](https://github.com/TanmayDabhade/flightsim/tree/42b3ad228dd
 | Terrain | `terrain.rs` | Planned v0.0.5 | |
 | Moving render origin | `origin.rs` | Partial | Camera-relative drawing exists; moving the frame comes with terrain |
 | Airports, taxiways | `airports.rs`, `taxi.rs`, `bases.rs` | Layout done | All 22, with pavement under the wheels; drawn at the starting airfield only, without lines and signs |
+| Glide path, PAPI | `plan.rs` | Logic done | `world/approach_guidance`; the lights are not drawn yet (A2) |
 
 ## Application
 
