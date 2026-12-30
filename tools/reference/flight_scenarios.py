@@ -3,7 +3,7 @@ Expected values come from flight_port.py (a re-implementation), NOT from the Rus
 import sys,json,math
 from flight_port import *
 P9=0.9
-def run(d,eps=0.,dt=1/60.):
+def run(d,eps=0.,dt=1/60.,observe=None):
     ac=d['aircraft'];a=AC[ac];i=d['init']
     if i['mode']=='ground':
         s=S(ac);s.gear=s.gcmd=1.;s.ground=True;snap(s,i.get('flaps',a['takeoff']));s.speed=i.get('kt',0.)/KT;s.thr=i.get('throttle',0.)
@@ -16,6 +16,7 @@ def run(d,eps=0.,dt=1/60.):
     s.speed+=eps
     if not s.ground: s.v=mul(s.v,1+eps/max(s.speed,1))
     alt0=s.alt;x=z=0.;t=0.;ev={};f0=s.fuel;am=0.;gm=0.;n=round(d['duration_s']/dt);cps=[]
+    if observe: observe(0,s,x,z)
     for k in range(n):
         t=k*dt;c=[0.,0.,0.,0.];br=False
         for (t0,t1,p,r,y,th,b) in d['controls']:
@@ -30,8 +31,10 @@ def run(d,eps=0.,dt=1/60.):
             if L>1.02*G and s.elev>0: to_air(s);ev['liftoff']={'t_s':round(t+dt,2),'kt':round(s.speed*KT,1),'roll_m':round(math.hypot(x,z),1)}
         else:
             air(s,dt);x+=s.v[0]*dt;z+=s.v[2]*dt;s.alt+=s.v[1]*dt
-            if s.alt<=0 and d.get('land'): 
+            if s.alt<=0 and d.get('land'):
+                if observe: observe(k+1,s,x,z)
                 ev['touchdown']={'t_s':round(t,2),'fpm':round(-s.vs*196.85),'kt':round(s.speed*KT,1)};break
+        if observe: observe(k+1,s,x,z)
         am=max(am,s.alpha);gm=max(gm,s.gl if not s.ground else 1.)
         if (k+1)%round(d['duration_s']/dt/5)==0: cps.append({'t_s':round((k+1)*dt,2),'tas_kt':round(s.speed*KT,2),'alt_m':round(s.alt,2),'pitch_deg':round(math.degrees(s.pitch),3),'roll_deg':round(math.degrees(s.roll),3),'fuel_kg':round(s.fuel,3)})
         if d.get('stop') and s.speed<.05: ev['stop']={'t_s':round(t,2),'distance_m':round(math.hypot(x,z),1)};break
@@ -61,13 +64,14 @@ D=[
 ('ground_handling','GH-1','c172s',g(kt=8,throttle=.12),20,[H(10,y=1.),H(20,t0=10,b=True)],{}),
 ('ground_handling','GH-2','f16c',g(kt=20,throttle=.1),20,[H(5,y=.5),H(20,t0=5)],{})]
 SRC={'c172s':'Cessna 172S POH (sea level: 126 kt, 730 ft/min, 960 ft ground roll, 53/48 KCAS stall, 14,000 ft)','da40ng':'Diamond DA40 tech-specs page (154 kt TAS at 16,000 ft MCP, 651 ft/min, 397 m ground roll, 52 KIAS/58 KCAS landing stall, 16,400 ft)','f16c':'USAF fact sheet (27,000 lbf class thrust, 19,700 lb empty, 9 g); full flight-manual data not obtained','f18c':'US Navy fact file (figures not retrieved); NASA HARV aerodynamic reports are candidate sources'}
-out=[]
-for cat,i,ac,init,T,ctl,ex in D:
-    d=dict(aircraft=ac,init=init,duration_s=T,controls=ctl,**ex);s,p,r=run(d);s2,p2,_=run(d,1e-9);div=math.dist(p,p2);dv=abs(s.speed-s2.speed)
-    _,p3,_=run(d,dt=1/240.);dd=math.dist(p,p3)
-    out.append(dict(id=i,category=cat,aircraft=ac,initial_state=dict(init,heading_deg=0,fuel='full unless fuel_kg given',atmosphere='model ISA, no wind'),controls=[dict(t0=c[0],t1=c[1],pitch=c[2],roll=c[3],yaw=c[4],throttle_rate=c[5],brake=c[6]) for c in ctl],controller=({'rotate':'full aft stick at rotate_speed(), then P-hold pitch gain 6/rad','hold_pitch_deg':ex.get('hold_pitch_deg')} if ex.get('rotate') else 'open loop'),duration_s=T,timestep_s='1/60',outputs=['t','ECEF position','local velocity','quaternion','body rates','alpha','beta','g','fuel','surfaces','events'],
-     derived_reference=r,status='DERIVED from Python re-implementation; Rust capture NOT RUN',numerics={'growth_of_1e-9_mps_perturbation_m':float(f'{div:.3g}'),'speed_growth_mps':float(f'{dv:.3g}'),'difference_60Hz_vs_240Hz_m':round(dd,3)},
-     comparison={'level_1_port_equivalence':'same timestep, same tick-by-tick inputs; compare every tick','position_m':0.01,'speed_mps':0.001,'attitude_deg':0.001,'fuel_kg':0.0001,'event_ticks':1,'level_2_physics':'compare against the physical source with the band in docs/specifications/VALIDATION.md, never against the old program'},
-     physical_source=SRC[ac]))
-json.dump({'provenance':'flight_port.py at assessed commit 42b3ad2; flat local frame, so the v^2/R curvature term present in the Rust ECEF loop is absent','capture_from_original':'not executed: standing user instruction forbids cargo; see docs/specifications/VALIDATION.md','scenarios':out},open(sys.argv[1],'w'),indent=1,allow_nan=False)
-for o in out: print(o['id'],o['derived_reference']['events'],o['derived_reference']['end'],'a',o['derived_reference']['max_alpha_deg'],'g',o['derived_reference']['max_g'],'fuel',o['derived_reference']['fuel_used_kg'],o['numerics'])
+if __name__ == '__main__':
+    out=[]
+    for cat,i,ac,init,T,ctl,ex in D:
+        d=dict(aircraft=ac,init=init,duration_s=T,controls=ctl,**ex);s,p,r=run(d);s2,p2,_=run(d,1e-9);div=math.dist(p,p2);dv=abs(s.speed-s2.speed)
+        _,p3,_=run(d,dt=1/240.);dd=math.dist(p,p3)
+        out.append(dict(id=i,category=cat,aircraft=ac,initial_state=dict(init,heading_deg=0,fuel='full unless fuel_kg given',atmosphere='model ISA, no wind'),controls=[dict(t0=c[0],t1=c[1],pitch=c[2],roll=c[3],yaw=c[4],throttle_rate=c[5],brake=c[6]) for c in ctl],controller=({'rotate':'full aft stick at rotate_speed(), then P-hold pitch gain 6/rad','hold_pitch_deg':ex.get('hold_pitch_deg')} if ex.get('rotate') else 'open loop'),duration_s=T,timestep_s='1/60',outputs=['t','ECEF position','local velocity','quaternion','body rates','alpha','beta','g','fuel','surfaces','events'],
+         derived_reference=r,status='DERIVED from Python re-implementation; Rust capture NOT RUN',numerics={'growth_of_1e-9_mps_perturbation_m':float(f'{div:.3g}'),'speed_growth_mps':float(f'{dv:.3g}'),'difference_60Hz_vs_240Hz_m':round(dd,3)},
+         comparison={'level_1_port_equivalence':'same timestep, same tick-by-tick inputs; compare every tick','position_m':0.01,'speed_mps':0.001,'attitude_deg':0.001,'fuel_kg':0.0001,'event_ticks':1,'level_2_physics':'compare against the physical source with the band in docs/specifications/VALIDATION.md, never against the old program'},
+         physical_source=SRC[ac]))
+    json.dump({'provenance':'flight_port.py at assessed commit 42b3ad2; flat local frame, so the v^2/R curvature term present in the Rust ECEF loop is absent','capture_from_original':'not executed: standing user instruction forbids cargo; see docs/specifications/VALIDATION.md','scenarios':out},open(sys.argv[1],'w'),indent=1,allow_nan=False)
+    for o in out: print(o['id'],o['derived_reference']['events'],o['derived_reference']['end'],'a',o['derived_reference']['max_alpha_deg'],'g',o['derived_reference']['max_g'],'fuel',o['derived_reference']['fuel_used_kg'],o['numerics'])
