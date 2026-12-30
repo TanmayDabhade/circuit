@@ -3,6 +3,7 @@
 #include "simulation/aerodynamics.h"
 #include "simulation/geodesy.h"
 #include "simulation/propulsion.h"
+#include "simulation/rotation.h"
 
 #include <algorithm>
 #include <cmath>
@@ -66,6 +67,9 @@ void AircraftSimulation::step(const AircraftControls& controls, const Environmen
         acceleration += applied;
         state.load_factor =
             glm::dot(applied, state.ecef_from_body * glm::dvec3(0, 1, 0)) / kStandardGravityM_s2;
+        advance_rates(configuration_, state, environment, loads, acceleration,
+                      -gravity_ecef / kStandardGravityM_s2, kStandardGravityM_s2,
+                      1.0 / glm::length(state.position_ecef_m), kStepSeconds);
     }
 
     // Semi-implicit Euler: velocity first, then position with the new velocity.

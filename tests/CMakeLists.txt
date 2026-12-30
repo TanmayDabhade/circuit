@@ -6,6 +6,7 @@ target_compile_definitions(circuit_tests PRIVATE CIRCUIT_SOURCE_DIR="${PROJECT_S
 target_sources(circuit_tests PRIVATE test_simulation_atmosphere.cpp)
 target_sources(circuit_tests PRIVATE test_simulation_aero.cpp)
 target_sources(circuit_tests PRIVATE test_simulation_propulsion.cpp)
+target_sources(circuit_tests PRIVATE test_simulation_rotation.cpp)
 
 # Each Catch2 test case becomes a CTest test, found by asking the built binary.
 include(Catch)
