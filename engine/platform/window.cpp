@@ -23,6 +23,8 @@ struct MetalViewDeleter {
 std::optional<input::Key> key_from_scancode(SDL_Scancode code) {
     using input::Key;
     switch (code) {
+    case SDL_SCANCODE_H:
+        return Key::kH;
     case SDL_SCANCODE_W:
         return Key::kW;
     case SDL_SCANCODE_A:
@@ -111,6 +113,7 @@ struct Window::Impl {
     std::unique_ptr<SDL_Window, WindowDeleter> window;
     std::unique_ptr<void, MetalViewDeleter> metal_view; ///< macOS only. Destroyed before the window.
     Controllers controllers;
+    std::unique_ptr<SDL_Window, WindowDeleter> panel;
 };
 
 Window::Window(std::unique_ptr<Impl> impl) : impl_(std::move(impl)) {}
@@ -147,6 +150,11 @@ WindowEvents Window::poll(input::InputState& input) {
     SDL_Event event;
     while (SDL_PollEvent(&event)) {
         if (impl_->controllers.handle(event, input)) {
+            continue;
+        }
+        if (impl_->panel && SDL_GetWindowFromEvent(&event) == impl_->panel.get()) {
+            if (event.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED)
+                events.panel_closed = true;
             continue;
         }
         switch (event.type) {
@@ -188,6 +196,36 @@ WindowEvents Window::poll(input::InputState& input) {
         }
     }
     return events;
+}
+
+void Window::hide_panel() {
+    impl_->panel.reset();
+}
+bool Window::show_panel(core::Image image) {
+    const auto w = static_cast<int>(image.width);
+    const auto h = static_cast<int>(image.height);
+    if (w <= 0 || h <= 0 ||
+        image.rgba.size() != static_cast<std::size_t>(w) * static_cast<std::size_t>(h) * 4)
+        return false;
+    if (!impl_->panel) {
+        impl_->panel.reset(SDL_CreateWindow("Circuit   /   Flight instruments", w, h,
+                                            SDL_WINDOW_NOT_FOCUSABLE | SDL_WINDOW_ALWAYS_ON_TOP));
+        if (!impl_->panel)
+            return false;
+        int x = 0, y = 0, main_width = 0, main_height = 0;
+        if (SDL_GetWindowPosition(impl_->window.get(), &x, &y) &&
+            SDL_GetWindowSize(impl_->window.get(), &main_width, &main_height) && main_width >= w &&
+            main_height >= h + 48)
+            SDL_SetWindowPosition(impl_->panel.get(), x + (main_width - w) / 2, y + main_height - h - 12);
+    }
+
+    auto* target = SDL_GetWindowSurface(impl_->panel.get());
+    if (!target)
+        return false;
+    std::unique_ptr<SDL_Surface, decltype(&SDL_DestroySurface)> source(
+        SDL_CreateSurfaceFrom(w, h, SDL_PIXELFORMAT_RGBA32, image.rgba.data(), w * 4), SDL_DestroySurface);
+    return source && SDL_BlitSurfaceScaled(source.get(), nullptr, target, nullptr, SDL_SCALEMODE_NEAREST) &&
+           SDL_UpdateWindowSurface(impl_->panel.get());
 }
 
 void* Window::native_surface() const {
