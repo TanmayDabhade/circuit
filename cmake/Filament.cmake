@@ -44,7 +44,9 @@ find_program(CIRCUIT_MATC matc PATHS "${filament_root}/bin" NO_DEFAULT_PATH NO_C
 # Order matters for single-pass linkers: users before their dependencies.
 set(CIRCUIT_FILAMENT_LICENSE "${filament_root}/LICENSE" CACHE INTERNAL "")
 set(filament_libraries filament backend)
-if(WIN32)
+# The upstream packages include the OpenGL and Vulkan backends, which need these two. Circuit's own Intel Mac build
+# has Metal only.
+if(WIN32 OR filament_arch STREQUAL "arm64")
     list(APPEND filament_libraries bluegl bluevk)
 endif()
 list(APPEND filament_libraries filabridge filaflat geometry ibl-lite smol-v abseil zstd utils)

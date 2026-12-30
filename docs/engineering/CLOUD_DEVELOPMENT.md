@@ -23,7 +23,8 @@ tools/setup_cloud.sh
 ```
 
 It installs a compiler, CMake, Ninja and Python with `apt` if they are missing, downloads the pinned dependencies and format tools, and
-builds `headless-debug` and `headless-sanitize`. Running it again is harmless. After it, building and testing need no network.
+builds `headless-debug` and `headless-sanitize`. Running it again is harmless. It is meant to fetch everything, so that
+building and testing afterwards need no network; that part has not been tested.
 
 | Service | What matters |
 | --- | --- |

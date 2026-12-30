@@ -19,6 +19,9 @@ Result<ResourceStore> ResourceStore::open(std::filesystem::path root) {
     std::size_t file_count = 0;
     std::istringstream lines(std::string(manifest.value().begin(), manifest.value().end()));
     for (std::string line; std::getline(lines, line);) {
+        if (line.ends_with('\r')) {
+            line.pop_back(); // Tools on Windows may write CRLF.
+        }
         std::istringstream fields(line);
         std::string expected_hash;
         std::uintmax_t expected_size = 0;

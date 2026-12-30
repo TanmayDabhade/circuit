@@ -11,7 +11,7 @@ Version 0.0.1 is not tagged or released. It waits for validation on Windows.
 ### Added
 
 - Native application for macOS with a resizable, high-DPI, fullscreen-capable window. The Windows build is prepared but
-  has not been compiled or run.
+  is compiled by CI but has never drawn a picture.
 - Physically based scene through Filament: computed clear sky and matching sunlight, haze, shadows, a marked 3,000 m
   runway and grass.
 - The F-16C model, parked on its wheels, with stabilators, flaperons and rudder that follow the controls.
@@ -20,7 +20,7 @@ Version 0.0.1 is not tagged or released. It waits for validation on Windows.
   There are no aerodynamics yet: the aircraft cannot fly.
 - Checksum-verified data files, settings, log file, and a relocatable macOS package.
 - Reference for porting flight dynamics: the old equations, aircraft data and 22 scenarios.
-- Unit, rendering, window and damaged-installation tests; sanitizer presets; CI configuration (not yet run).
+- Unit, rendering, window and damaged-installation tests; sanitizer presets; CI.
 - Linux: simulation, logic and tests build without graphics libraries; `tools/setup_cloud.sh` prepares a fresh machine.
 - `docs/reference/`: performance, world generation, networking, gameplay and defects of the Rust simulator, with runnable reference
   calculations in `tools/reference/`.
@@ -29,13 +29,15 @@ Version 0.0.1 is not tagged or released. It waits for validation on Windows.
 
 ### Fixed
 
+- The application links on Apple Silicon, where the OpenGL and Vulkan helper libraries were missing.
+- Data files are found on Windows, where the manifest was written with other line endings.
 - Catch2 files already in `.deps/` are verified again each time instead of being trusted.
 
 - The lettering on the right side of the F-16C's tail is no longer mirrored as it was in the original model.
 
 ### Known limitations
 
-- Nothing has been built or run on Windows, with Vulkan, or on Apple Silicon. CI has never run.
+- Drawing has never been tried on Windows, with Vulkan, or on Apple Silicon.
 - The macOS package is signed ad hoc and not notarized.
 - Small stencils on the right side of the fuselage are upside down; gear and canopy do not move.
 - Neither the code nor the F-16C model has a licence yet.

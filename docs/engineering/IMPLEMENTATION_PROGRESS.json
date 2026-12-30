@@ -53,12 +53,12 @@
         {
           "task": "macOS Apple Silicon",
           "status": "Requires manual verification",
-          "evidence": "Never built"
+          "evidence": "Cross-compiled on an Intel Mac and built in CI; never run on a real machine"
         },
         {
           "task": "Windows build and tools/dev.cmd",
           "status": "Requires manual verification",
-          "evidence": "Never run. Configuration reviewed by reading: library names, runtime choice, path lengths, includes"
+          "evidence": "CI compiles it and runs the tests without graphics; tools/dev.cmd and a real PC not tried"
         },
         {
           "task": "GitHub Actions",
@@ -143,7 +143,7 @@
         {
           "task": "Windows package",
           "status": "Requires manual verification",
-          "evidence": "Rules written; never run"
+          "evidence": "Rules written; produced only by CI"
         }
       ]
     },
@@ -198,7 +198,7 @@
         {
           "task": "CI: Linux jobs, package check, reference data check",
           "status": "Pending",
-          "evidence": "Existing workflow covers macOS and Windows and has never run"
+          "evidence": "The workflow covers macOS and Windows only"
         },
         {
           "task": "Publication",

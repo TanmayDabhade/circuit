@@ -126,6 +126,14 @@ TEST_CASE("Intact resources open", "[core][resources]") {
     CHECK(store.value().file_count() == 1);
 }
 
+TEST_CASE("A manifest with Windows line endings is read like any other", "[core][resources]") {
+    const TemporaryResources resources("crlf");
+    resources.write("manifest.txt", std::format("{} 3 assets/a file.txt\r\n", sha256_hex(bytes_of("abc"))));
+    const auto store = ResourceStore::open(resources.root());
+    REQUIRE(store);
+    CHECK(store.value().file_count() == 1);
+}
+
 TEST_CASE("Damaged and missing resources are reported by name", "[core][resources]") {
     const TemporaryResources resources("damaged");
     resources.write("assets/a file.txt", "abd"); // Same size, different content.

@@ -9,8 +9,8 @@ follow the keyboard, and you can look at it from any side. It cannot fly: there 
 | Platform | Status |
 | --- | --- |
 | macOS 13.3+, Intel | Builds, tested, packaged and run |
-| macOS 13.3+, Apple Silicon | Prepared, never built |
-| Windows 10+ x64 | Prepared, never built |
+| macOS 13.3+, Apple Silicon | Built by CI, never run on a real machine |
+| Windows 10+ x64 | Built by CI, never run on a real machine |
 | Linux | Simulation and tests only; no application |
 
 ## Build and run
@@ -66,7 +66,8 @@ precision, Catch2 for tests. The simulation runs at a fixed 60 Hz and does not k
 - Landing gear and canopy do not move, and only the most detailed aircraft model is used.
 - Small stencils on the right side of the F-16C fuselage are upside down. The defect is in the model.
 - Time of day and weather are fixed.
-- Windows, Vulkan, Apple Silicon and CI have never been tried.
+- Nobody has seen the application run on Windows, with Vulkan, or on Apple Silicon. CI only compiles it and runs tests
+  that need no graphics.
 
 ## Licence
 

@@ -26,7 +26,7 @@ On an Intel Mac, `setup` compiles Filament from source because Google publishes 
 
 ## Windows
 
-**Not yet tried on a real machine.** In "x64 Native Tools Command Prompt for VS 2022":
+**Compiled only in CI; not yet tried on a real machine.** In "x64 Native Tools Command Prompt for VS 2022":
 
 ```bat
 tools\dev.cmd build
