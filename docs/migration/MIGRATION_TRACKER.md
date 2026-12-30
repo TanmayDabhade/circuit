@@ -29,8 +29,8 @@ Source: [`game/src`](https://github.com/TanmayDabhade/flightsim/tree/42b3ad228dd
 | F-16C stabilators, flaperons, rudder | `viper.rs` `joint` | Done | Hinges and angles in `aircraft.cfg`; directions tested |
 | F-16C leading-edge flaps, gear, canopy, speedbrakes | `viper.rs` | Planned v0.0.2 | |
 | F-16C LOD1, LOD2 | `F16C/` | Planned v0.0.2 | |
-| F-16C performance data | `aircraft.rs` | Partial | Flight parameters loaded by contract v2. Force and response models pending |
-| F/A-18C, C172S, DA40NG data | `aircraft.rs` | Planned v0.0.3 | |
+| F-16C performance data | `aircraft.rs` | Partial | Flight parameters, forces and rate response tested. Ground motion pending |
+| F/A-18C, C172S, DA40NG data | `aircraft.rs` | Done | Physics-only profiles under `assets/aircraft` |
 | F/A-18C, C172S, DA40NG models | `jet.rs`, `craft.rs` | Planned v0.1.0 | Were built from code; new models needed |
 
 ## World
@@ -70,3 +70,21 @@ Source: [`game/src`](https://github.com/TanmayDabhade/flightsim/tree/42b3ad228dd
 | Throttle input | rate | position | Matches hardware; independent of sampling |
 | Rate signs | right positive | right-handed axes | One rule for all rotations |
 | Player data folder | `Circuit` | `Circuit Simulator` | The old game's saves stay untouched |
+| N06 | Degenerate lift could do work | Lift is zero when projected up has length at most 1e-8 | No unique lift direction |
+| P09 | F-16C limit 25° above clean stall | Production uses the lower of stall and configured limit | Reduce pitch demand before stall |
+| P03 | Incremental wet TSFC | Retained, 4.539 kg/s at full burner, sea level | Owner selected incremental thrust |
+| Exhaustion | Lost final tick of thrust | Proportional impulse on final tick | Use only available fuel |
+| Level trim | Flat replay has no horizon transport | ECEF jet response includes local curvature and normal acceleration feedback | Hands-off trim |
+
+## Flight implementation through D7
+
+The original planning rows above describe the migration sequence. The dry atmosphere, aerodynamic forces,
+engines, rate response and four aircraft profiles now run headlessly. The flat comparison passes the 22
+derived scenarios using the old constants. See `tests/fixtures/README.md` for the exact boundary between
+shared equations and the test adapter. The ground adapter exists only to reproduce historical events.
+Production wheels, game input and live atmospheric sampling remain separate tasks.
+
+The three additional profiles use `load_aircraft_configuration`. They have no visual assets. Loading one
+as a renderable aircraft is an error. Payload is selected before constructing the simulation. Fuel mass
+then decreases during the flight. The calculations do not simulate weapon release, drag from stores or
+different fuel chemistry.

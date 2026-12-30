@@ -10,12 +10,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions fol
 - Air-relative lift, drag, stall, flap scheduling and sideslip forces for configured wings.
 - Jet and piston thrust, fuel consumption and payload-dependent acceleration. Wet TSFC applies to incremental thrust (P03).
 - Body rate response, angle and load limiters, and a clean level flight trim solver.
+- F-16C, F/A-18C, C172S and DA40NG physics profiles, with 22 legacy replay tests. Only the F-16C has a visual model.
 
 Version 0.0.1 is not tagged or released. It waits for validation on Windows.
 
 ### Changed
 
-- Simulation contract v2 requires flight parameters in aircraft files and exposes flap angles, angle of attack, sideslip and load factor in snapshots. Flight dynamics remain pending.
+- Simulation contract v2 requires flight parameters in aircraft files and exposes flap angles, angle of attack, sideslip and load factor in snapshots.
 
 ## 0.0.1 (in validation)
 

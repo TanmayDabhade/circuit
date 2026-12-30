@@ -101,7 +101,7 @@ double jet_compensation(const AircraftConfiguration& c, const AircraftState& s, 
 // flight.rs step_air at 42b3ad2 uses pilot signs. Convert once at the body-rate boundary.
 void advance_rates(const AircraftConfiguration& c, AircraftState& s, const EnvironmentState& air,
                    const AirLoads& loads, const glm::dvec3& acceleration, const glm::dvec3& up,
-                   double gravity_m_s2, double curvature_per_m, double dt_s) {
+                   double gravity_m_s2, double curvature_per_m, double dt_s, double since_liftoff_s) {
     const auto& r = c.response;
     const double speed = loads.speed_m_s;
     const double eff =
@@ -138,8 +138,17 @@ void advance_rates(const AircraftConfiguration& c, AircraftState& s, const Envir
         if (eff < 0.6)
             pitch -= 2.5 * alpha * (0.6 - eff);
     }
+    // flight.rs step_air eases the pitch gain for the first three seconds off the runway.
+    double gain = 7;
+    if (since_liftoff_s < 3) {
+        const double x = std::clamp(since_liftoff_s / 3, 0.0, 1.0);
+        const double blend = x * x * (3 - 2 * x);
+        const double limit = 0.182 + 1.5 * r.pitch_rad_s * blend;
+        pitch = std::clamp(pitch, -limit, limit);
+        gain = 2.5 + 4.5 * blend;
+    }
     auto& rate = s.angular_velocity_body_rad_s;
-    rate.x = std::lerp(rate.x, pitch, std::min(7 * dt_s, 1.0));
+    rate.x = std::lerp(rate.x, pitch, std::min(gain * dt_s, 1.0));
     rate.y = std::lerp(rate.y, -yaw, std::min(4 * dt_s, 1.0));
     rate.z = std::lerp(rate.z, -roll, std::min(9 * dt_s, 1.0));
 }

@@ -153,7 +153,8 @@ void read_physics(FieldReader& read, simulation::AircraftConfiguration& configur
     }
 }
 
-core::Result<AircraftDefinition> read_definition(const core::KeyValueFile& file, const std::string& name) {
+core::Result<AircraftDefinition> read_definition(const core::KeyValueFile& file, const std::string& name,
+                                                 bool require_model) {
     FieldReader read(file);
     AircraftDefinition definition;
 
@@ -170,26 +171,27 @@ core::Result<AircraftDefinition> read_definition(const core::KeyValueFile& file,
 
     read_physics(read, configuration);
 
-    ModelDefinition& model = definition.model;
-    model.file = read.text("model.file");
-    model.nose_azimuth_deg = read.number("model.nose_azimuth_deg", -360.0, 360.0);
-    model.origin_m = read.vector("model.origin_m");
-    std::istringstream nodes(read.text("model.surfaces"));
-    for (std::string node; nodes >> node;) {
-        const std::string prefix = "surface." + node + ".";
-        ControlSurface surface;
-        surface.node = node;
-        surface.hinge_a = read.vector(prefix + "hinge_a_m");
-        surface.hinge_b = read.vector(prefix + "hinge_b_m");
-        surface.elevator_rad = glm::radians(read.number(prefix + "elevator_deg", -90.0, 90.0));
-        surface.aileron_rad = glm::radians(read.number(prefix + "aileron_deg", -90.0, 90.0));
-        surface.rudder_rad = glm::radians(read.number(prefix + "rudder_deg", -90.0, 90.0));
-        if (glm::distance(surface.hinge_a, surface.hinge_b) < 1e-3) {
-            read.fail(std::format("surface '{}' needs two distinct hinge points", node));
+    if (require_model || file.contains("model.file")) {
+        ModelDefinition& model = definition.model;
+        model.file = read.text("model.file");
+        model.nose_azimuth_deg = read.number("model.nose_azimuth_deg", -360.0, 360.0);
+        model.origin_m = read.vector("model.origin_m");
+        std::istringstream nodes(read.text("model.surfaces"));
+        for (std::string node; nodes >> node;) {
+            const std::string prefix = "surface." + node + ".";
+            ControlSurface surface;
+            surface.node = node;
+            surface.hinge_a = read.vector(prefix + "hinge_a_m");
+            surface.hinge_b = read.vector(prefix + "hinge_b_m");
+            surface.elevator_rad = glm::radians(read.number(prefix + "elevator_deg", -90.0, 90.0));
+            surface.aileron_rad = glm::radians(read.number(prefix + "aileron_deg", -90.0, 90.0));
+            surface.rudder_rad = glm::radians(read.number(prefix + "rudder_deg", -90.0, 90.0));
+            if (glm::distance(surface.hinge_a, surface.hinge_b) < 1e-3) {
+                read.fail(std::format("surface '{}' needs two distinct hinge points", node));
+            }
+            model.surfaces.push_back(std::move(surface));
         }
-        model.surfaces.push_back(std::move(surface));
     }
-
     if (auto error = read.finish()) {
         return core::Error{std::format("Aircraft definition {}: {}", name, error->message)};
     }
@@ -197,6 +199,17 @@ core::Result<AircraftDefinition> read_definition(const core::KeyValueFile& file,
 }
 
 } // namespace
+
+core::Result<simulation::AircraftConfiguration>
+load_aircraft_configuration(const std::filesystem::path& path) {
+    auto file = core::KeyValueFile::load(path);
+    if (!file)
+        return file.error();
+    auto definition = read_definition(file.value(), core::to_utf8(path), false);
+    if (!definition)
+        return definition.error();
+    return std::move(definition.value().configuration);
+}
 
 core::Result<AircraftDefinition> load_aircraft_definition(const std::filesystem::path& path) {
     auto bytes = core::read_file(path);
@@ -212,7 +225,7 @@ core::Result<AircraftDefinition> parse_aircraft_definition(std::string_view text
     if (!file) {
         return file.error();
     }
-    return read_definition(file.value(), name);
+    return read_definition(file.value(), name, true);
 }
 
 } // namespace circuit::aircraft

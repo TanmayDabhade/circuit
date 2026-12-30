@@ -89,6 +89,8 @@ The caller sets the initial attitude, velocity, gear and throttle. No altitude t
 `interpolated(snapshot, fraction)` gives the state to draw. It is for display only and must not be fed back.
 
 ## Version 2 flight data
+Use `load_aircraft_configuration` for physics-only files or complete aircraft. The full definition loader
+requires model keys. Loadout mass is fixed when the configuration is copied. Remaining fuel mass is dynamic.
 
 Version 2 extends the configuration and snapshot schema. Wheel dynamics remain pending.
 A version 1 aircraft file must be migrated before loading. See `assets/aircraft/f16c/aircraft.cfg` for a complete

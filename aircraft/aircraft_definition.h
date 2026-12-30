@@ -36,6 +36,10 @@ struct AircraftDefinition {
     ModelDefinition model;
 };
 
+/// Reads a complete aircraft or a physics-only profile. No model is synthesized.
+core::Result<simulation::AircraftConfiguration>
+load_aircraft_configuration(const std::filesystem::path& path);
+
 /// Loads and validates `aircraft.cfg`. Missing, malformed, out-of-range and unknown keys are errors.
 core::Result<AircraftDefinition> load_aircraft_definition(const std::filesystem::path& path);
 core::Result<AircraftDefinition> parse_aircraft_definition(std::string_view text, const std::string& name);
