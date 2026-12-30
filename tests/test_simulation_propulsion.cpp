@@ -1,4 +1,6 @@
 #include "aircraft/aircraft_definition.h"
+#include "simulation/aerodynamics.h"
+#include "simulation/aircraft_simulation.h"
 #include "simulation/propulsion.h"
 #include "simulation/simulation_clock.h"
 
@@ -54,5 +56,54 @@ TEST_CASE("Payload and remaining fuel contribute to mass and a partial last tick
     CHECK(s.fuel_kg == 0);
     CHECK(burn_fuel(s, {500, 1}, kStepSeconds) == 0);
     CHECK(mass_kg(c, s) == 1250);
+}
+} // namespace
+
+namespace {
+struct SeaLevelStrip final : SurfaceQuery {
+    SurfaceSample sample(const GeodeticPosition& p) const override {
+        return {0, LocalFrame(p).vector_to_ecef({0, 1, 0}), SurfaceKind::kRunway};
+    }
+};
+
+TEST_CASE("Propeller aircraft meet sea-level roll and excess-power climb targets at gross weight",
+          "[simulation][propeller]") {
+    for (bool cessna : {true, false}) {
+        const std::string id = cessna ? "c172s" : "da40ng";
+        CAPTURE(id);
+        auto c = circuit::aircraft::load_aircraft_configuration(std::filesystem::path(CIRCUIT_SOURCE_DIR) /
+                                                                "assets/aircraft" / id / "aircraft.cfg")
+                     .value();
+        const double mass = cessna ? 1157 : 1310;
+        c.payload_mass_kg = mass - c.empty_mass_kg - c.fuel_capacity_kg;
+        const SeaLevelStrip runway;
+        const auto start = parked_state(c, {0, 0, 0}, 0, runway);
+        AircraftSimulation sim(c, start);
+        AircraftControls controls;
+        controls.throttle = 1;
+        controls.pitch = 1;
+        controls.flap_setting = c.flaps.takeoff_setting;
+        for (int tick = 0; tick < 3600 && sim.state().on_ground; ++tick)
+            sim.step(controls, {}, runway);
+        REQUIRE_FALSE(sim.state().on_ground);
+        // At longitude and latitude zero the ECEF Z axis points north along the runway.
+        const double roll = sim.state().position_ecef_m.z;
+        const double target_m = cessna ? 293 : 397;
+        const double target_fpm = cessna ? 730 : 651;
+        // D11 sea-level acceptance bands from the engineering backlog.
+        CHECK_THAT(roll, WithinAbs(target_m, target_m * 0.15));
+        const double weight = mass * kStandardGravityM_s2;
+        double best_fpm = 0;
+        for (double v = 25; v < 90; v += 0.25) {
+            const double scale = 0.5 * 1.225 * v * v * c.aero.area_m2;
+            const double cl = weight / scale;
+            if (cl > c.aero.cl_max)
+                continue;
+            const double drag = scale * drag_coefficient(c, start, cl, v / 340.294);
+            const double available = engine_output(c, 1, 1.225, v).thrust_n;
+            best_fpm = std::max(best_fpm, (available - drag) * v / weight * 60 / 0.3048);
+        }
+        CHECK_THAT(best_fpm, WithinAbs(target_fpm, target_fpm * 0.10));
+    }
 }
 } // namespace
