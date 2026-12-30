@@ -1,7 +1,10 @@
 #pragma once
 
 #include "simulation/surface_query.h"
+#include "world/airport_layout.h"
 #include "world/terrain_function.h"
+
+#include <vector>
 
 namespace circuit::world {
 
@@ -13,12 +16,13 @@ namespace circuit::world {
 class TerrainSurface final : public simulation::SurfaceQuery {
 public:
     /// `terrain` must outlive the surface.
-    explicit TerrainSurface(const TerrainFunction& terrain) : terrain_(&terrain) {}
+    explicit TerrainSurface(const TerrainFunction& terrain);
 
     simulation::SurfaceSample sample(const simulation::GeodeticPosition& position) const override;
 
 private:
     const TerrainFunction* terrain_;
+    std::vector<AirportLayout> airports_; ///< In the order of terrain_->airfields().
 };
 
 } // namespace circuit::world

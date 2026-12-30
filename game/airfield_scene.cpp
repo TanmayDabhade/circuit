@@ -32,6 +32,14 @@ glm::vec3 direction_to_sun() {
             -std::cos(kSunAzimuthRad) * horizontal};
 }
 
+/// Of the size of the larger airports in assets/world/airfields.txt.
+world::AirportLayout taxiways() {
+    world::Airfield airfield;
+    airfield.length_m = kRunway.length_m;
+    airfield.stands = 16;
+    return world::airport_layout(airfield);
+}
+
 simulation::AircraftState parked(const aircraft::AircraftDefinition& definition,
                                  const world::FlatAirfieldSurface& ground) {
     const auto position = simulation::geodetic_from_ecef(ground.frame().position_to_ecef(kParkingLocalM));
@@ -41,7 +49,8 @@ simulation::AircraftState parked(const aircraft::AircraftDefinition& definition,
 } // namespace
 
 AirfieldScene::AirfieldScene(rendering::Renderer& renderer, aircraft::AircraftDefinition definition)
-    : renderer_(&renderer), definition_(std::move(definition)), ground_(kAirfieldPosition, kRunway),
+    : renderer_(&renderer), definition_(std::move(definition)),
+      ground_(kAirfieldPosition, kRunway, taxiways()),
       simulation_(definition_.configuration, parked(definition_, ground_)) {}
 
 core::Result<AirfieldScene> AirfieldScene::load(rendering::Renderer& renderer,
@@ -65,9 +74,10 @@ core::Result<AirfieldScene> AirfieldScene::load(rendering::Renderer& renderer,
         return paint.error();
     }
     const world::AirfieldMeshes meshes = world::build_airfield(kRunway, kGroundExtentM);
+    const core::MeshData taxiway_mesh = world::taxiway_mesh(taxiways(), kRunway.shoulder_width_m);
     for (const auto& [mesh, material] :
          {std::pair{&meshes.ground, ground.value()}, std::pair{&meshes.pavement, pavement.value()},
-          std::pair{&meshes.markings, paint.value()}}) {
+          std::pair{&taxiway_mesh, pavement.value()}, std::pair{&meshes.markings, paint.value()}}) {
         if (const auto added = renderer.add_ground_mesh(*mesh, material); !added) {
             return added.error();
         }

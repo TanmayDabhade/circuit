@@ -4,23 +4,21 @@
 
 #include <algorithm>
 #include <cmath>
+#include <glm/common.hpp>
 #include <glm/geometric.hpp>
 #include <numbers>
 
 namespace circuit::world {
-namespace {
 
-bool on_runway(const Airfield& airfield, const MapPositionKm& position) {
-    const glm::dvec2 offset_m = (position - airfield.centre_km) * 1000.0;
-    const glm::dvec2 along(std::sin(airfield.heading_rad), -std::cos(airfield.heading_rad));
-    return std::abs(glm::dot(offset_m, along)) <= airfield.length_m / 2.0 &&
-           std::abs(offset_m.x * along.y - offset_m.y * along.x) <= airfield.runway_width_m() / 2.0;
+TerrainSurface::TerrainSurface(const TerrainFunction& terrain) : terrain_(&terrain) {
+    for (const Airfield& airfield : terrain.airfields()) {
+        airports_.push_back(airport_layout(airfield));
+    }
 }
-
-} // namespace
 
 simulation::SurfaceSample TerrainSurface::sample(const simulation::GeodeticPosition& position) const {
     constexpr double kPi = std::numbers::pi;
+    constexpr double kAirportRadiusKm = 2.0; // No pavement is farther from the middle of its runway.
     constexpr double kRows = static_cast<double>(kTileCells << kFinestTileLevel);
     constexpr double kStep = kPi / kRows;
 
@@ -58,10 +56,14 @@ simulation::SurfaceSample TerrainSurface::sample(const simulation::GeodeticPosit
                       glm::dot(up, result.normal_ecef);
 
     const MapPositionKm place = map_from_geodetic(position);
-    if (std::ranges::any_of(terrain_->airfields(),
-                            [&](const Airfield& airfield) { return on_runway(airfield, place); })) {
-        result.kind = simulation::SurfaceKind::kRunway;
-    } else if (terrain_->at(place).water) {
+    for (std::size_t k = 0; k < airports_.size(); ++k) {
+        const Airfield& airfield = terrain_->airfields()[k];
+        const glm::dvec2 offset_km = glm::abs(place - airfield.centre_km);
+        if (std::max(offset_km.x, offset_km.y) < kAirportRadiusKm) {
+            result.kind = airports_[k].surface_at(field_from_map(airfield, place));
+        }
+    }
+    if (result.kind == simulation::SurfaceKind::kTerrain && terrain_->at(place).water) {
         result.kind = simulation::SurfaceKind::kWater;
     }
     return result;

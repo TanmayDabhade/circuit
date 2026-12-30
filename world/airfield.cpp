@@ -4,6 +4,7 @@
 #include <array>
 #include <cmath>
 #include <cstdint>
+#include <utility>
 
 namespace circuit::world {
 namespace {
@@ -156,8 +157,8 @@ AirfieldMeshes build_airfield(const RunwayDefinition& runway, double ground_exte
 }
 
 FlatAirfieldSurface::FlatAirfieldSurface(const simulation::GeodeticPosition& centre,
-                                         const RunwayDefinition& runway)
-    : frame_(centre), runway_(runway) {}
+                                         const RunwayDefinition& runway, AirportLayout layout)
+    : frame_(centre), runway_(runway), layout_(std::move(layout)) {}
 
 simulation::SurfaceSample FlatAirfieldSurface::sample(const simulation::GeodeticPosition& position) const {
     // Follow the vertical through `position` to where it crosses the plane y = 0.
@@ -173,7 +174,8 @@ simulation::SurfaceSample FlatAirfieldSurface::sample(const simulation::Geodetic
     const glm::dvec3 on_plane = on_ellipsoid + up * result.height_m;
     const bool on_runway =
         std::abs(on_plane.x) <= runway_.width_m / 2.0 && std::abs(on_plane.z) <= runway_.length_m / 2.0;
-    result.kind = on_runway ? simulation::SurfaceKind::kRunway : simulation::SurfaceKind::kTerrain;
+    result.kind =
+        on_runway ? simulation::SurfaceKind::kRunway : layout_.surface_at({on_plane.x, -on_plane.z});
     return result;
 }
 

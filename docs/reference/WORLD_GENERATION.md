@@ -78,6 +78,7 @@ The ceiling keeps terrain under a 3° approach: 25 m/km against the glide path's
 | Buildings | from 355: tower 12 x 12 x 28 high beside the row; hangars 60 x 50 x 14, one per four stands, 80 apart |
 
 Pavement was drawn 0.20, 0.25 and 0.30 m above the ground (apron, taxiway, runway) to avoid flicker.
+Circuit cuts the rectangles so that they do not overlap, and adds holding positions 90 m from the centreline (`world/airport_layout`).
 
 ## Tiles
 

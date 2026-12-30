@@ -43,7 +43,7 @@ Source: [`game/src`](https://github.com/TanmayDabhade/flightsim/tree/42b3ad228dd
 | Clouds | `clouds.rs` | Planned after v0.1.0 | |
 | Terrain | `terrain.rs` | Planned v0.0.5 | |
 | Moving render origin | `origin.rs` | Partial | Camera-relative drawing exists; moving the frame comes with terrain |
-| Airports, taxiways | `airports.rs`, `taxi.rs`, `bases.rs` | Planned v0.0.6 | |
+| Airports, taxiways | `airports.rs`, `taxi.rs`, `bases.rs` | Layout done | All 22, with pavement under the wheels; drawn at the starting airfield only, without lines and signs |
 
 ## Application
 

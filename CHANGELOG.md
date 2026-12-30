@@ -19,6 +19,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions fol
 - Chase, cockpit and fly-by cameras on 8, 9 and 0, and as `--view` names. The inspection camera follows the aircraft.
 - Body rate response, angle and load limiters, and a clean level flight trim solver.
 - F-16C, F/A-18C, C172S and DA40NG physics profiles, with 22 legacy replay tests. Only the F-16C has a visual model.
+- Taxiways, an apron and 16 stands beside the runway, with paved grip. No lines or signs yet.
 
 Version 0.0.1 is not tagged or released. It waits for validation on Windows.
 
