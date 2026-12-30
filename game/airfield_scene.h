@@ -6,9 +6,11 @@
 #include "engine/rendering/renderer.h"
 #include "game/aircraft_pose.h"
 #include "game/flight_start.h"
+#include "game/local_time.h"
 #include "simulation/aircraft_simulation.h"
 #include "world/airfield.h"
 
+#include <chrono>
 #include <string>
 #include <vector>
 
@@ -17,10 +19,12 @@ namespace circuit::game {
 /// The F-16C at an airfield: the simulation of it, and its picture.
 class AirfieldScene {
 public:
-    /// Loads everything into `renderer`, which must outlive the scene.
+    /// Loads everything into `renderer`, which must outlive the scene. The sun stays where it is at
+    /// `local_time`, counted from midnight.
     static core::Result<AirfieldScene> load(rendering::Renderer& renderer,
                                             const core::ResourceStore& resources,
-                                            StartPlace place = StartPlace::kRunway);
+                                            StartPlace place = StartPlace::kRunway,
+                                            std::chrono::minutes local_time = kDefaultLocalTime);
 
     void step(const simulation::AircraftControls& controls);
 

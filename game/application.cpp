@@ -58,7 +58,7 @@ core::Result<void> run_headless(const CommandLine& options, rendering::GraphicsQ
     if (!renderer) {
         return renderer.error();
     }
-    auto scene = AirfieldScene::load(renderer.value(), resources, options.start);
+    auto scene = AirfieldScene::load(renderer.value(), resources, options.start, options.local_time);
     if (!scene) {
         return scene.error();
     }
@@ -109,7 +109,7 @@ core::Result<void> run_windowed(const CommandLine& options, const Settings& sett
         return created_renderer.error();
     }
     rendering::Renderer& renderer = created_renderer.value();
-    auto loaded_scene = AirfieldScene::load(renderer, resources, options.start);
+    auto loaded_scene = AirfieldScene::load(renderer, resources, options.start, options.local_time);
     if (!loaded_scene) {
         return loaded_scene.error();
     }

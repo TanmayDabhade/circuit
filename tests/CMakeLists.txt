@@ -7,6 +7,7 @@ target_compile_definitions(circuit_tests PRIVATE CIRCUIT_SOURCE_DIR="${PROJECT_S
 target_sources(circuit_tests PRIVATE test_flight_cameras.cpp)
 target_sources(circuit_tests PRIVATE test_flight_start.cpp)
 target_sources(circuit_tests PRIVATE test_input_replay.cpp)
+target_sources(circuit_tests PRIVATE test_sky.cpp)
 target_sources(circuit_tests PRIVATE test_simulation_atmosphere.cpp)
 target_sources(circuit_tests PRIVATE test_simulation_aero.cpp)
 target_sources(circuit_tests PRIVATE test_simulation_propulsion.cpp)

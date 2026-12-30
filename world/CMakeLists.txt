@@ -1,2 +1,2 @@
-add_library(circuit_world STATIC airfield.cpp)
+add_library(circuit_world STATIC airfield.cpp sun_position.cpp)
 target_link_libraries(circuit_world PUBLIC circuit_core circuit_simulation)

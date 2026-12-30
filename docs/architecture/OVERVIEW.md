@@ -51,7 +51,9 @@ exit code for automated runs. A damaged settings file is reported and defaults a
 
 - **Light** is photometric. `SkyModel` integrates scattering through the atmosphere for the sun's position. The same model
   gives the sky picture, the ambient light and reflections, the colour and strength of sunlight and the colour of haze,
-  so they always agree. Exposure is fixed, as on a camera in daylight.
+  so they always agree. Exposure is that of a camera in daylight and grows as the light on the ground fades, slower than
+  the light does. The time of day comes from `--time`; the sun's place follows from it in `world/sun_position` and stays
+  for the whole flight, because filtering a new sky for reflections takes too long for one frame.
 - **Precision:** transforms and the camera are double precision and Filament subtracts the camera position before
   converting to float. The render frame is the airfield's tangent plane, good for tens of kilometres. Moving that frame
   with the aircraft is part of the terrain milestone.

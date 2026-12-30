@@ -3,8 +3,10 @@
 #include "engine/core/result.h"
 #include "engine/rendering/graphics_quality.h"
 #include "game/flight_start.h"
+#include "game/local_time.h"
 #include "simulation/aircraft_controls.h"
 
+#include <chrono>
 #include <filesystem>
 #include <glm/vec2.hpp>
 #include <optional>
@@ -24,6 +26,7 @@ struct CommandLine {
     std::optional<glm::uvec2> size;
     std::optional<rendering::GraphicsQuality> quality;
     StartPlace start = StartPlace::kRunway;
+    std::chrono::minutes local_time = kDefaultLocalTime; ///< Since midnight.
     std::string view = "quarter"; ///< "chase" if the flight starts in the air and no view is asked for.
     std::optional<std::filesystem::path> record;               ///< Save the commands of the flight here.
     std::optional<std::filesystem::path> replay;               ///< Fly the commands saved here.

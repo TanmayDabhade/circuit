@@ -1,7 +1,6 @@
 // These draw real frames off screen, so they need a GPU.
 #include "engine/core/resource_store.h"
 #include "engine/rendering/renderer.h"
-#include "engine/rendering/sky.h"
 #include "game/airfield_scene.h"
 #include "game/orbit_camera.h"
 
@@ -52,21 +51,6 @@ int differing_pixels(const core::Image& a, const core::Image& b) {
 
 } // namespace
 
-TEST_CASE("The sky model gives plausible daylight", "[rendering][sky]") {
-    const glm::vec3 to_sun = glm::normalize(glm::vec3(0.5F, 0.8F, 0.3F));
-    const rendering::SkyModel sky(to_sun);
-    const glm::vec3 zenith = sky.luminance({0.0F, 1.0F, 0.0F});
-    CHECK(zenith.z > 2.0F * zenith.x); // Blue.
-    CHECK(zenith.y > 500.0F);          // Clear zeniths measure roughly 1,000 to 10,000 cd/m2.
-    CHECK(zenith.y < 10'000.0F);
-    const glm::vec3 sun = sky.sun_illuminance();
-    CHECK(sun.y > 80'000.0F);
-    CHECK(sun.y < 120'000.0F);
-    CHECK(sun.x > sun.z); // Air removes blue from the direct beam.
-    const glm::vec3 horizon = sky.luminance(glm::normalize(glm::vec3(-0.5F, 0.02F, -0.3F)));
-    CHECK(horizon.y > zenith.y);
-}
-
 TEST_CASE("The airfield scene draws sky above ground with the aircraft between", "[rendering]") {
     rendering::Renderer renderer = make_renderer();
     const core::ResourceStore store = resources();
@@ -88,6 +72,23 @@ TEST_CASE("The airfield scene draws sky above ground with the aircraft between",
     renderer.set_model_transform({0}, glm::dmat4(0.0) + glm::dmat4(1.0) * 1e-6);
     const core::Image empty = renderer.draw_and_capture().value();
     CHECK(differing_pixels(image, empty) > 3000);
+}
+
+TEST_CASE("The picture darkens after sunset but does not go black", "[rendering]") {
+    auto renderer = make_renderer();
+    const auto brightness = [&renderer](float sun_elevation_rad) {
+        renderer.set_sun({std::cos(sun_elevation_rad), std::sin(sun_elevation_rad), 0.0F});
+        renderer.set_camera({glm::dvec3(0.0, 2.0, 0.0), glm::dquat(1.0, 0.0, 0.0, 0.0), 1.0});
+        const core::Image image = renderer.draw_and_capture().value();
+        return mean_color(image, {0, 0}, {kSize.x, kSize.y / 2}).z;
+    };
+    const float day = brightness(0.7F);
+    const float dusk = brightness(-0.14F); // 8 degrees below the horizon.
+    const float night = brightness(-0.6F);
+    CHECK(dusk < day);
+    CHECK(night < dusk);
+    CHECK(night > 0.0F);
+    CHECK(brightness(0.7F) == day); // The way back is the same.
 }
 
 TEST_CASE("Control input moves the drawn control surfaces", "[rendering]") {

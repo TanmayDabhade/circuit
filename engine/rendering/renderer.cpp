@@ -61,7 +61,10 @@ using filament::Engine;
 using filament::Texture;
 
 /// Image-based light values are stored divided by this, which keeps them well inside half-float range.
-constexpr float kSkyIntensity = 30'000.0F;
+constexpr float kDaySkyIntensity = 30'000.0F;
+constexpr float kAperture = 16.0F;
+constexpr float kShutterS = 1.0F / 125.0F;
+constexpr float kDaySensitivity = 160.0F;
 constexpr std::uint32_t kSkyFaceSize = 128;
 constexpr float kHorizonMargin = 2.0F * 2.0F / static_cast<float>(kSkyFaceSize); ///< About two texels.
 
@@ -244,7 +247,7 @@ void Renderer::Impl::configure_view(float refresh_rate_hz) {
     view->setName("main");
     // The "sunny 16" rule, two thirds of a stop brighter so an 18% grey card in this sun displays as mid
     // grey.
-    camera->setExposure(16.0F, 1.0F / 125.0F, 160.0F);
+    camera->setExposure(kAperture, kShutterS, kDaySensitivity);
 
     const filament::ACESLegacyToneMapper tone_mapper;
     color_grading = own(*engine, filament::ColorGrading::Builder().toneMapper(&tone_mapper).build(*engine));
@@ -304,6 +307,10 @@ void Renderer::set_sun(const glm::vec3& to_sun) {
     Impl& r = *impl_;
     Engine& engine = *r.engine;
     const SkyModel sky(to_sun);
+    const float gain = exposure_gain(sky.ground_illuminance().y);
+    r.camera->setExposure(kAperture, kShutterS, kDaySensitivity * gain);
+    // Follows the exposure, so the texture's half floats hold numbers of the same size by day and by night.
+    const float sky_intensity = kDaySkyIntensity / gain;
 
     std::vector<fm::half4> texels;
     texels.reserve(std::size_t{6} * kSkyFaceSize * kSkyFaceSize);
@@ -315,7 +322,7 @@ void Renderer::set_sun(const glm::vec3& to_sun) {
                     // Continue the sky just past the horizon, or filtering would mix ground into its edge.
                     direction = glm::normalize(glm::vec3(direction.x, 0.0F, direction.z));
                 }
-                const glm::vec3 value = sky.luminance(direction) / kSkyIntensity;
+                const glm::vec3 value = sky.luminance(direction) / sky_intensity;
                 texels.emplace_back(fm::half(value.x), fm::half(value.y), fm::half(value.z), fm::half(1.0F));
             }
         }
@@ -344,11 +351,11 @@ void Renderer::set_sun(const glm::vec3& to_sun) {
     r.indirect_light = own(engine, filament::IndirectLight::Builder()
                                        .reflections(r.reflections.get())
                                        .irradiance(r.irradiance.get())
-                                       .intensity(kSkyIntensity)
+                                       .intensity(sky_intensity)
                                        .build(engine));
     r.skybox = own(engine, filament::Skybox::Builder()
                                .environment(r.sky_texture.get())
-                               .intensity(kSkyIntensity)
+                               .intensity(sky_intensity)
                                .showSun(true)
                                .build(engine));
     r.scene->setIndirectLight(r.indirect_light.get());
@@ -360,7 +367,7 @@ void Renderer::set_sun(const glm::vec3& to_sun) {
     for (int i = 0; i < kAzimuths; ++i) {
         const float azimuth = 2.0F * std::numbers::pi_v<float> * static_cast<float>(i) / kAzimuths;
         horizon += sky.luminance(glm::normalize(glm::vec3(std::sin(azimuth), 0.02F, std::cos(azimuth)))) /
-                   (kSkyIntensity * kAzimuths);
+                   (sky_intensity * kAzimuths);
     }
     filament::FogOptions fog;
     fog.enabled = true;
@@ -371,8 +378,9 @@ void Renderer::set_sun(const glm::vec3& to_sun) {
     r.view->setFogOptions(fog);
 
     const glm::vec3 illuminance = sky.sun_illuminance();
-    const float brightest = std::max({illuminance.x, illuminance.y, illuminance.z, 1.0F});
-    const glm::vec3 color = illuminance / brightest;
+    // Zero after sunset. The light stays in the scene, dark, and then needs some colour.
+    const float brightest = std::max({illuminance.x, illuminance.y, illuminance.z});
+    const glm::vec3 color = brightest > 0.0F ? illuminance / brightest : glm::vec3(1.0F);
 
     const bool low = r.quality == GraphicsQuality::kLow;
     const bool high = r.quality == GraphicsQuality::kHigh;
@@ -391,7 +399,7 @@ void Renderer::set_sun(const glm::vec3& to_sun) {
         .color({color.x, color.y, color.z})
         .intensity(brightest)
         .direction({-to_sun.x, -to_sun.y, -to_sun.z})
-        .castShadows(true)
+        .castShadows(brightest > 0.0F)
         .shadowOptions(shadows)
         .build(engine, r.sun_entity.get());
     r.scene->addEntity(r.sun_entity.get());

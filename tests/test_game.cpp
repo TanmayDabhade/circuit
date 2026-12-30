@@ -193,6 +193,20 @@ TEST_CASE("Triggers and a lever move the throttle, and a resting lever lets go",
     CHECK_THAT(controls.step(input).throttle, WithinAbs(0.26, 1e-12)); // The key works while the lever rests.
 }
 
+TEST_CASE("The time of day is a 24-hour clock", "[game]") {
+    const auto parse = [](std::string_view time) {
+        const std::string_view arguments[] = {"--time", time};
+        return game::parse_command_line(arguments);
+    };
+    CHECK(game::parse_command_line({}).value().local_time == std::chrono::minutes(15 * 60 + 10));
+    CHECK(parse("00:00").value().local_time == std::chrono::minutes(0));
+    CHECK(parse("23:59").value().local_time == std::chrono::minutes(23 * 60 + 59));
+    for (const std::string_view wrong : {"24:00", "12:60", "9:30", "1230", "-1:00", "12:3a", ""}) {
+        CAPTURE(wrong);
+        CHECK_FALSE(parse(wrong));
+    }
+}
+
 TEST_CASE("Help lists the keys of every flight control", "[game]") {
     const std::string_view help = game::command_line_help();
     for (const std::string_view control : {"Stick", "Roll", "pedal", "Throttle", "Flaps", "Gear", "brake"}) {

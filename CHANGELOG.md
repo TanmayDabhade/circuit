@@ -15,6 +15,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions fol
 - `--start air` begins in trimmed level flight towards the runway, so the F-16C can be flown before it can take off.
 - Landing gear, gear doors and flaps of the F-16C move with the simulation.
 - Gamepads and joysticks, with a dead zone and a softer response around the middle. No device has been tried by a person yet.
+- `--time HH:MM` sets the time of day, with dawn, dusk and night. There are no lights yet, so nights are very dark.
 - Body rate response, angle and load limiters, and a clean level flight trim solver.
 - F-16C, F/A-18C, C172S and DA40NG physics profiles, with 22 legacy replay tests. Only the F-16C has a visual model.
 

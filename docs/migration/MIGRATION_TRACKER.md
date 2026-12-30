@@ -40,7 +40,7 @@ Source: [`game/src`](https://github.com/TanmayDabhade/flightsim/tree/42b3ad228dd
 | --- | --- | --- | --- |
 | Runway and markings | `marks.rs`, `pavement.rs` | Done | `world/airfield`, one runway. Written anew |
 | Flat ground and surface query | `terrain.rs`, `sim.rs` `surface` | Done | `FlatAirfieldSurface` |
-| Sky, sun, haze | `sky.rs` | Done | `SkyModel`; fixed time of day |
+| Sky, sun, haze | `sky.rs` | Done | `SkyModel`; time of day from `--time`, still during a flight; no moon or stars |
 | Clouds | `clouds.rs` | Planned after v0.1.0 | |
 | Terrain | `terrain.rs` | Planned v0.0.5 | |
 | Moving render origin | `origin.rs` | Partial | Camera-relative drawing exists; moving the frame comes with terrain |

@@ -4,6 +4,7 @@
 #include "engine/core/file.h"
 #include "engine/core/sha256.h"
 #include "game/flight_step.h"
+#include "world/sun_position.h"
 
 #include <array>
 #include <cmath>
@@ -21,13 +22,12 @@ constexpr simulation::GeodeticPosition kAirfieldPosition{0.0, glm::radians(-150.
 constexpr world::RunwayDefinition kRunway;
 constexpr double kGroundExtentM = 20'000.0;
 
-constexpr float kSunAzimuthRad = glm::radians(235.0F);
-constexpr float kSunElevationRad = glm::radians(38.0F);
+/// Clocks at the airfield, 150 degrees west, are ten hours behind UTC. The date is fixed.
+constexpr std::chrono::hours kUtcOffset{-10};
+constexpr std::chrono::sys_days kDate{std::chrono::December / 21 / 2026};
 
-glm::vec3 direction_to_sun() {
-    const float horizontal = std::cos(kSunElevationRad);
-    return {std::sin(kSunAzimuthRad) * horizontal, std::sin(kSunElevationRad),
-            -std::cos(kSunAzimuthRad) * horizontal};
+glm::vec3 direction_to_sun(const simulation::LocalFrame& frame, std::chrono::minutes local_time) {
+    return frame.vector_to_local(world::ecef_direction_to_sun(kDate + local_time - kUtcOffset));
 }
 
 } // namespace
@@ -38,8 +38,10 @@ AirfieldScene::AirfieldScene(rendering::Renderer& renderer, aircraft::AircraftDe
       simulation_(definition_.configuration, start.state), levers_(start.levers) {}
 
 core::Result<AirfieldScene> AirfieldScene::load(rendering::Renderer& renderer,
-                                                const core::ResourceStore& resources, StartPlace place) {
-    renderer.set_sun(direction_to_sun());
+                                                const core::ResourceStore& resources, StartPlace place,
+                                                std::chrono::minutes local_time) {
+    const world::FlatAirfieldSurface surface(kAirfieldPosition, kRunway);
+    renderer.set_sun(direction_to_sun(surface.frame(), local_time));
 
     const std::array ground_textures = {
         rendering::MaterialTexture{"colorMap", resources.path("assets/textures/ground_color.jpg"), true},
@@ -75,7 +77,6 @@ core::Result<AirfieldScene> AirfieldScene::load(rendering::Renderer& renderer,
     if (!aircraft_bytes) {
         return aircraft_bytes.error();
     }
-    const world::FlatAirfieldSurface surface(kAirfieldPosition, kRunway);
     const auto start = flight_start(place, definition.value().configuration, surface.frame(), surface);
     if (!start) {
         return start.error();
