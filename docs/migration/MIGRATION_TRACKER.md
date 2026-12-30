@@ -60,6 +60,7 @@ Source: [`game/src`](https://github.com/TanmayDabhade/flightsim/tree/42b3ad228dd
 | Gamepad and joystick | `input.rs` | Partial | Tested with virtual devices; real ones not tried. The mapping is fixed |
 | Sound | `sound.rs` | Planned v0.0.6 | |
 | Warnings, hints | `game.rs` | Logic done | `game/warnings`, `game/circuit_guide`; shown in the title bar until R3. TRAFFIC waits for other aircraft |
+| Tower, taxi routes | `game.rs`, `taxi.rs` | Logic done | `game/tower`, `world/taxi_route`; other aircraft are only simulated in tests, the green lights are not drawn |
 | Flight bag, flight plan | `efb.rs`, `plan.rs` | Planned after v0.1.0 | |
 | Challenges and best times | `game.rs` | Planned after v0.1.0 | |
 | Multiplayer | `net/` | Planned after v0.1.0 | Contracts already use ticks and copies |

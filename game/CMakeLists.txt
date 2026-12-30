@@ -13,6 +13,7 @@ add_library(circuit_game_logic STATIC
     orbit_camera.cpp
     settings.cpp
     step_input.cpp
+    tower.cpp
     warnings.cpp)
 target_link_libraries(circuit_game_logic PUBLIC circuit_core circuit_simulation circuit_world)
 

@@ -18,6 +18,7 @@ enum class Key {
     kQ,
     kE,
     kR,
+    kT,
     kZ,
     kX,
     kUp,

@@ -153,7 +153,7 @@ std::string_view command_line_help() {
   --size WIDTHxHEIGHT           Window size in points, or image size with --headless
   --view NAME                   quarter, left, right, front, rear, top, runway,
                                 chase, cockpit or flyby
-  --start runway|air            Stand on the runway, or fly level towards it
+  --start runway|stand|air      Stand on the runway or on the apron, or fly level towards the runway
   --time HH:MM                  Time of day at the airfield (default 15:10). The sun sets
                                 at 18:00, and it is dark by 19:15
   --screenshot FILE.png         Save the final frame; use with --frames or --headless
@@ -175,6 +175,7 @@ Flight keys, by position on a US keyboard
   G                             Gear handle up or down
   B                             Both wheel brakes while held
   , and .                       Left, right wheel brake while held
+  T                             Call the tower
   Backspace                     Start again
 )";
 }

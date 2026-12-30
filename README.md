@@ -5,7 +5,8 @@ circuit: start, taxi, take off, fly the pattern and land.
 
 The F-16C starts on the runway in chase view. Hold `=` to reach full throttle, then hold
 **Down Arrow** to pull back. The nose rises as airspeed builds. Ease off after liftoff.
-Press `8` to return to chase view. `Circuit --start air` begins in level flight instead.
+Press `8` to return to chase view. `Circuit --start air` begins in level flight instead,
+`--start stand` on the apron.
 
 | Platform | Status |
 | --- | --- |
@@ -45,6 +46,7 @@ Gatekeeper blocks a downloaded copy on other Macs.
 | B; comma, period | Both wheel brakes; left, right brake |
 | Gamepad | Left stick flies, right stick is the rudder, triggers move the throttle; Y gear, A brakes, cross flaps |
 | Joystick | Stick, twist for the rudder, lever for the throttle; buttons 1 brakes, 2 gear, 3 and 4 flaps |
+| T | Call the tower: taxi, takeoff, landing |
 | Backspace | Start again, also after a crash |
 | Drag, wheel | Orbit, zoom |
 | W A S D, Q E | Move the point you look at; Shift moves faster |

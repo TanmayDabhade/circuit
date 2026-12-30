@@ -9,6 +9,7 @@
 #include "game/flight.h"
 #include "game/flight_start.h"
 #include "game/local_time.h"
+#include "game/tower.h"
 #include "world/airfield.h"
 
 #include <chrono>
@@ -34,6 +35,8 @@ public:
     const Flight& flight() const { return flight_; }
     /// The most urgent warning, or else what to do next to fly a circuit.
     std::string advice() const;
+    /// Calls the tower and returns its answer.
+    std::string call_tower();
 
     /// Places the aircraft for drawing, `fraction` of the way between the last two simulation steps.
     void present(double fraction);
@@ -61,12 +64,15 @@ private:
     AirfieldScene(rendering::Renderer& renderer, aircraft::AircraftDefinition definition,
                   const world::FlatAirfieldSurface& ground, const FlightStart& start, Flight flight);
 
+    TowerTraffic pilot_as_traffic() const;
+
     rendering::Renderer* renderer_;
     aircraft::AircraftDefinition definition_;
     std::string aircraft_sha256_;
     world::FlatAirfieldSurface ground_;
     Flight flight_;
     CircuitGuide guide_;
+    Tower tower_;
     simulation::AircraftControls levers_;
     AircraftPose pose_;
     rendering::ModelId model_{0};

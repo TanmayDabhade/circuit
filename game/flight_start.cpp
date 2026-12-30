@@ -1,5 +1,6 @@
 #include "game/flight_start.h"
 
+#include "game/starting_airfield.h"
 #include "simulation/propulsion.h"
 #include "simulation/rotation.h"
 #include "simulation/standard_atmosphere.h"
@@ -19,7 +20,7 @@ constexpr double kAirSpeedFactor = 1.7;
 } // namespace
 
 std::optional<StartPlace> start_from_name(std::string_view name) {
-    for (const StartPlace place : {StartPlace::kRunway, StartPlace::kAir}) {
+    for (const StartPlace place : {StartPlace::kRunway, StartPlace::kStand, StartPlace::kAir}) {
         if (name == name_of(place)) {
             return place;
         }
@@ -28,7 +29,15 @@ std::optional<StartPlace> start_from_name(std::string_view name) {
 }
 
 std::string_view name_of(StartPlace start) {
-    return start == StartPlace::kAir ? "air" : "runway";
+    switch (start) {
+    case StartPlace::kStand:
+        return "stand";
+    case StartPlace::kAir:
+        return "air";
+    case StartPlace::kRunway:
+        break;
+    }
+    return "runway";
 }
 
 core::Result<FlightStart> flight_start(StartPlace place, const simulation::AircraftConfiguration& aircraft,
@@ -38,6 +47,15 @@ core::Result<FlightStart> flight_start(StartPlace place, const simulation::Aircr
     if (place == StartPlace::kRunway) {
         const auto position = simulation::geodetic_from_ecef(airfield.position_to_ecef(kParkingLocalM));
         start.state = simulation::parked_state(aircraft, position, 0.0, ground);
+        return start;
+    }
+    if (place == StartPlace::kStand) {
+        const world::AirportLayout layout = world::airport_layout(starting_airfield());
+        const int stand = layout.stands[layout.stands.size() / 2];
+        const world::FieldPositionM field_m = layout.nodes[static_cast<std::size_t>(stand)].position_m;
+        const auto position =
+            simulation::geodetic_from_ecef(airfield.position_to_ecef({field_m.x, 0.0, -field_m.y}));
+        start.state = simulation::parked_state(aircraft, position, layout.stand_heading_rad, ground);
         return start;
     }
     simulation::AircraftState& state = start.state;

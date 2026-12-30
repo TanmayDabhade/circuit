@@ -25,6 +25,8 @@ namespace {
 using Clock = std::chrono::steady_clock;
 
 constexpr const char* kTitle = "Circuit";
+/// Long enough to read a sentence twice.
+constexpr std::chrono::seconds kAnnouncementTime{8};
 constexpr glm::uvec2 kHeadlessSize{1280, 720};
 /// How often to look for events while there is nothing to draw.
 constexpr std::chrono::milliseconds kHiddenPollInterval{50};
@@ -143,6 +145,8 @@ core::Result<void> run_windowed(const CommandLine& options, const Settings& sett
     }
     bool show_statistics = false;
     std::string shown_outcome;
+    std::string announcement; ///< What the title bar says until announced_until.
+    Clock::time_point announced_until = Clock::now();
     std::string title = kTitle;
     Clock::time_point next_message = Clock::now();
     int frames_drawn = 0;
@@ -176,11 +180,19 @@ core::Result<void> run_windowed(const CommandLine& options, const Settings& sett
             if (controls.value().may_restart()) {
                 controls.value().restart();
                 scene.restart();
+                announced_until = now;
                 camera.jump_to(scene.aircraft_pose());
                 core::log_info("Back to the start");
             } else {
                 core::log_warning("There is no restart while a flight is recorded or replayed");
             }
+        }
+
+        if (input.pressed(input::Key::kT) && !scene.flight().crash()) {
+            announcement = scene.call_tower();
+            announced_until = now + kAnnouncementTime;
+            next_message = now;
+            core::log_info("Tower: {}", announcement);
         }
 
         const auto frame = scheduler.advance(elapsed);
@@ -202,10 +214,13 @@ core::Result<void> run_windowed(const CommandLine& options, const Settings& sett
                 shown_outcome = std::move(news);
                 if (!shown_outcome.empty()) {
                     core::log_info("{}", shown_outcome);
+                    announcement = shown_outcome;
+                    announced_until = now + kAnnouncementTime;
                 }
             }
-            auto message =
-                std::format("{} | {}", kTitle, shown_outcome.empty() ? scene.advice() : shown_outcome);
+            // A crash stays; a landing or the tower makes room for the next thing to do.
+            const bool announced = scene.flight().crash() || now < announced_until;
+            auto message = std::format("{} | {}", kTitle, announced ? announcement : scene.advice());
             if (message != title) {
                 title = std::move(message);
                 window.set_title(title);
