@@ -1,5 +1,6 @@
 #pragma once
 
+#include "engine/core/image.h"
 #include "engine/core/result.h"
 #include "engine/input/input_state.h"
 
@@ -12,6 +13,7 @@ namespace circuit::platform {
 /// What happened to the window since the last poll.
 struct WindowEvents {
     bool close_requested = false;
+    bool panel_closed = false;
     bool pixel_size_changed =
         false; ///< Also set when the window moves to a display with another pixel density.
 };
@@ -37,6 +39,8 @@ public:
     /// True when drawing is pointless: minimized or completely hidden.
     bool hidden() const;
 
+    bool show_panel(core::Image image);
+    void hide_panel();
     void toggle_fullscreen();
     void set_title(const std::string& title);
 
