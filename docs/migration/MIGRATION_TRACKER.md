@@ -105,3 +105,11 @@ pitch and roll speeds through nonnegative contact forces at 60 Hz. The tests use
 static moment balance. The solver assumes small rotations in the runway frame.
 Aircraft-specific rig data and snapshot integration await a shared contract. The historical aircraft
 profiles have no strut stiffness, damping, mass-centre location or inertia data.
+
+### Rolling contact (G3)
+
+The tire solver takes post-suspension loads and predicts forward, lateral and right-handed yaw velocity.
+Pedals steer the nose wheel. The two brake levers act independently on the mains. Each wheel shares
+its friction circle between longitudinal and lateral forces. Cornering stiffness is normalized by load.
+The low-speed slip model uses a 1 m/s denominator floor. P05 tests include zero load, unequal braking,
+a near-stop and a 50 kt turn. Aircraft-specific grip and stiffness require calibration before integration.
