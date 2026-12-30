@@ -60,7 +60,7 @@ Source: [`game/src`](https://github.com/TanmayDabhade/flightsim/tree/42b3ad228dd
 | Flight bag, flight plan | `efb.rs`, `plan.rs` | Planned after v0.1.0 | |
 | Challenges and best times | `game.rs` | Planned after v0.1.0 | |
 | Multiplayer | `net/` | Planned after v0.1.0 | Contracts already use ticks and copies |
-| Generated world and its 22 airfields | `theater/`, `bases.rs` | Partial | `TerrainFunction` gives heights within 1 cm of the reference; `TileSelection` and `build_tile` give the meshes; loading, colour and drawing are missing |
+| Generated world and its 22 airfields | `theater/`, `bases.rs` | Partial | `TerrainFunction` gives heights within 1 cm of the reference; `TileSelection` and `build_tile` give the meshes, `TerrainSurface` the same ground to the wheels; loading, colour and drawing are missing |
 
 ## Deliberate differences
 

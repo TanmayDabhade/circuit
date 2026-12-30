@@ -30,6 +30,8 @@ struct Airfield {
     double length_m = 0.0;
     int stands = 0;
     int apron_side = 1; ///< 1: right of the runway along its heading, -1: left.
+
+    double runway_width_m() const { return length_m > 2000.0 ? 45.0 : 30.0; }
 };
 
 struct TerrainSample {
