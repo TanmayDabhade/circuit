@@ -11,6 +11,7 @@
 #include <fstream>
 #include <glm/ext/matrix_transform.hpp>
 #include <glm/geometric.hpp>
+#include <glm/trigonometric.hpp>
 
 using namespace circuit;
 using Catch::Matchers::ContainsSubstring;
@@ -90,6 +91,25 @@ TEST_CASE("The picture darkens after sunset but does not go black", "[rendering]
     CHECK(night < dusk);
     CHECK(night > 0.0F);
     CHECK(brightness(0.7F) == day); // The way back is the same.
+}
+
+TEST_CASE("Distant ground does not glow against the dark side of the sky at dusk", "[rendering]") {
+    auto renderer = make_renderer();
+    const core::ResourceStore store = resources();
+    auto scene = game::AirfieldScene::load(renderer, store);
+    REQUIRE(scene);
+    renderer.set_sun({std::cos(-0.1F), std::sin(-0.1F), 0.0F}); // Set in the east, 6 degrees down.
+    // From 50 m up, looking level to the west.
+    renderer.set_camera({glm::translate(glm::dmat4(1.0), glm::dvec3(0.0, 50.0, 0.0)) *
+                             glm::rotate(glm::dmat4(1.0), glm::radians(90.0), glm::dvec3(0.0, 1.0, 0.0)),
+                         1.0});
+    const core::Image image = renderer.draw_and_capture().value();
+    const unsigned middle = kSize.y / 2;
+    const glm::vec3 sky = mean_color(image, {0, middle - 6}, {kSize.x, middle - 3});
+    const glm::vec3 ground = mean_color(image, {0, middle + 1}, {kSize.x, middle + 4});
+    INFO("sky " << sky.x << ", ground " << ground.x);
+    CHECK(sky.x > 5.0F);
+    CHECK(ground.x < sky.x);
 }
 
 TEST_CASE("Control input moves the drawn control surfaces", "[rendering]") {
