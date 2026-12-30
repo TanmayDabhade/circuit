@@ -20,8 +20,6 @@ namespace {
 constexpr simulation::GeodeticPosition kAirfieldPosition{0.0, glm::radians(-150.0), 0.0};
 constexpr world::RunwayDefinition kRunway;
 constexpr double kGroundExtentM = 20'000.0;
-/// Lined up on the centreline past the runway number, facing north.
-constexpr glm::dvec3 kParkingLocalM{0.0, 0.0, 1380.0};
 
 constexpr float kSunAzimuthRad = glm::radians(235.0F);
 constexpr float kSunElevationRad = glm::radians(38.0F);
@@ -32,20 +30,15 @@ glm::vec3 direction_to_sun() {
             -std::cos(kSunAzimuthRad) * horizontal};
 }
 
-simulation::AircraftState parked(const aircraft::AircraftDefinition& definition,
-                                 const world::FlatAirfieldSurface& ground) {
-    const auto position = simulation::geodetic_from_ecef(ground.frame().position_to_ecef(kParkingLocalM));
-    return simulation::parked_state(definition.configuration, position, 0.0, ground);
-}
-
 } // namespace
 
-AirfieldScene::AirfieldScene(rendering::Renderer& renderer, aircraft::AircraftDefinition definition)
-    : renderer_(&renderer), definition_(std::move(definition)), ground_(kAirfieldPosition, kRunway),
-      simulation_(definition_.configuration, parked(definition_, ground_)) {}
+AirfieldScene::AirfieldScene(rendering::Renderer& renderer, aircraft::AircraftDefinition definition,
+                             const world::FlatAirfieldSurface& ground, const FlightStart& start)
+    : renderer_(&renderer), definition_(std::move(definition)), ground_(ground),
+      simulation_(definition_.configuration, start.state), levers_(start.levers) {}
 
 core::Result<AirfieldScene> AirfieldScene::load(rendering::Renderer& renderer,
-                                                const core::ResourceStore& resources) {
+                                                const core::ResourceStore& resources, StartPlace place) {
     renderer.set_sun(direction_to_sun());
 
     const std::array ground_textures = {
@@ -82,7 +75,12 @@ core::Result<AirfieldScene> AirfieldScene::load(rendering::Renderer& renderer,
     if (!aircraft_bytes) {
         return aircraft_bytes.error();
     }
-    AirfieldScene scene(renderer, std::move(definition).value());
+    const world::FlatAirfieldSurface surface(kAirfieldPosition, kRunway);
+    const auto start = flight_start(place, definition.value().configuration, surface.frame(), surface);
+    if (!start) {
+        return start.error();
+    }
+    AirfieldScene scene(renderer, std::move(definition).value(), surface, start.value());
     scene.aircraft_sha256_ = core::sha256_hex(aircraft_bytes.value());
     const auto model = renderer.load_model(aircraft_file.parent_path() / scene.definition_.model.file);
     if (!model) {

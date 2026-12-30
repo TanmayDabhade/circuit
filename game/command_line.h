@@ -2,6 +2,7 @@
 
 #include "engine/core/result.h"
 #include "engine/rendering/graphics_quality.h"
+#include "game/flight_start.h"
 #include "simulation/aircraft_controls.h"
 
 #include <filesystem>
@@ -22,7 +23,8 @@ struct CommandLine {
     std::optional<std::filesystem::path> screenshot; ///< Save the last frame as PNG.
     std::optional<glm::uvec2> size;
     std::optional<rendering::GraphicsQuality> quality;
-    std::string view = "quarter";
+    StartPlace start = StartPlace::kRunway;
+    std::string view = "quarter"; ///< "chase" if the flight starts in the air and no view is asked for.
     std::optional<std::filesystem::path> record;               ///< Save the commands of the flight here.
     std::optional<std::filesystem::path> replay;               ///< Fly the commands saved here.
     std::optional<simulation::AircraftControls> held_controls; ///< Replaces keyboard flight controls.

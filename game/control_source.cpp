@@ -9,9 +9,15 @@
 namespace circuit::game {
 
 core::Result<ControlSource> ControlSource::create(const CommandLine& options, const std::string& aircraft_id,
-                                                  const std::string& aircraft_sha256, int flap_settings) {
-    ControlSource source(flap_settings);
-    source.held_ = options.held_controls;
+                                                  const std::string& aircraft_sha256, int flap_settings,
+                                                  const simulation::AircraftControls& levers) {
+    ControlSource source(flap_settings, levers);
+    if (options.held_controls) {
+        source.held_ = levers;
+        source.held_->pitch = options.held_controls->pitch;
+        source.held_->roll = options.held_controls->roll;
+        source.held_->yaw = options.held_controls->yaw;
+    }
     if (options.replay) {
         auto replay = load_recording(*options.replay);
         if (!replay) {
@@ -24,10 +30,15 @@ core::Result<ControlSource> ControlSource::create(const CommandLine& options, co
                             "would not repeat the flight",
                             core::to_utf8(*options.replay), replay.value().aircraft_id(), aircraft_id)};
         }
+        if (replay.value().start() != name_of(options.start)) {
+            return core::Error{std::format("{} starts elsewhere; add --start {}",
+                                           core::to_utf8(*options.replay), replay.value().start())};
+        }
         source.replay_ = std::move(replay).value();
     }
     if (options.record) {
-        source.recording_ = ControlRecording(aircraft_id, aircraft_sha256);
+        source.recording_ =
+            ControlRecording(aircraft_id, aircraft_sha256, std::string(name_of(options.start)));
         source.recording_path_ = *options.record;
         // Learn now, not after the flight, that the file cannot be written.
         if (const auto saved = source.finish(); !saved) {

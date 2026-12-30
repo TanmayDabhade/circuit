@@ -47,7 +47,7 @@ std::filesystem::path screenshot_path(const std::filesystem::path& folder) {
 core::Result<ControlSource> create_controls(const CommandLine& options, const AirfieldScene& scene) {
     const simulation::AircraftConfiguration& aircraft = scene.configuration();
     return ControlSource::create(options, aircraft.id, scene.aircraft_sha256(),
-                                 static_cast<int>(aircraft.flaps.settings.size()));
+                                 static_cast<int>(aircraft.flaps.settings.size()), scene.initial_levers());
 }
 
 /// Draws a fixed number of frames as fast as possible, with the simulation advancing one step per frame, so
@@ -58,7 +58,7 @@ core::Result<void> run_headless(const CommandLine& options, rendering::GraphicsQ
     if (!renderer) {
         return renderer.error();
     }
-    auto scene = AirfieldScene::load(renderer.value(), resources);
+    auto scene = AirfieldScene::load(renderer.value(), resources, options.start);
     if (!scene) {
         return scene.error();
     }
@@ -109,7 +109,7 @@ core::Result<void> run_windowed(const CommandLine& options, const Settings& sett
         return created_renderer.error();
     }
     rendering::Renderer& renderer = created_renderer.value();
-    auto loaded_scene = AirfieldScene::load(renderer, resources);
+    auto loaded_scene = AirfieldScene::load(renderer, resources, options.start);
     if (!loaded_scene) {
         return loaded_scene.error();
     }

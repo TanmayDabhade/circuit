@@ -36,8 +36,8 @@ entry point). `simulation` includes nothing above it, which a test checks.
 
 Drawing is therefore up to one step (17 ms) behind the simulation, in exchange for smooth motion at any refresh rate.
 
-`--record` writes the commands of every step to a text file; `--replay` flies them again. The file names the contract version and
-the checksum of the aircraft file, and is refused if either differs. The same build repeats a flight bit for bit.
+`--record` writes the commands of every step to a text file; `--replay` flies them again. The file names the contract version,
+the checksum of the aircraft file and the start, and is refused if any differs. The same build repeats a flight bit for bit.
 
 `--headless` replaces the clock with one step per frame, which makes its pictures repeatable.
 

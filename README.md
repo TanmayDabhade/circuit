@@ -4,8 +4,8 @@ A native flight simulator for macOS and Windows, written in C++20. The goal of t
 circuit: start, taxi, take off, fly the pattern and land.
 
 **Version 0.0.1 is a foundation, not a game yet.** An F-16C stands on a runway under a computed sky, its control surfaces
-follow the keyboard, and you can look at it from any side. It cannot fly yet: the flight model
-runs, but the wheels do not roll, so the aircraft never leaves its place.
+follow the keyboard, and you can look at it from any side. It cannot take off yet, because the wheels do
+not roll; `Circuit --start air` begins in level flight instead.
 
 | Platform | Status |
 | --- | --- |
@@ -68,8 +68,8 @@ precision, Catch2 for tests. The simulation runs at a fixed 60 Hz and does not k
 
 ## Known limitations
 
-- The parked aircraft does not move. Throttle, flap, gear and brake keys reach the simulation, but only fuel burn responds and
-  nothing on screen shows it.
+- The aircraft cannot roll, take off or land: touching the ground stops it where it is. On the runway the throttle only burns fuel.
+- The ground ends 20 km from the runway.
 - No rolling wheels, sound, menu, gamepad support or terrain.
 - Landing gear and canopy do not move, and only the most detailed aircraft model is used.
 - Small stencils on the right side of the F-16C fuselage are upside down. The defect is in the model.

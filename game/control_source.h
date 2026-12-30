@@ -17,9 +17,11 @@ namespace circuit::game {
 /// if asked to.
 class ControlSource {
 public:
-    /// Fails if a recording cannot be read, belongs to another aircraft, or cannot be written.
+    /// `levers` are the first positions of throttle, flaps and gear.
+    /// Fails if a recording cannot be read, belongs to another aircraft or start, or cannot be written.
     static core::Result<ControlSource> create(const CommandLine& options, const std::string& aircraft_id,
-                                              const std::string& aircraft_sha256, int flap_settings);
+                                              const std::string& aircraft_sha256, int flap_settings,
+                                              const simulation::AircraftControls& levers);
 
     /// The commands for the next simulation step. Call exactly once per step.
     simulation::AircraftControls next(const input::InputState& step_keys);
@@ -28,7 +30,8 @@ public:
     core::Result<void> finish() const;
 
 private:
-    explicit ControlSource(int flap_settings) : keyboard_(flap_settings) {}
+    ControlSource(int flap_settings, const simulation::AircraftControls& levers)
+        : keyboard_(flap_settings, levers) {}
 
     FlightControls keyboard_;
     std::optional<simulation::AircraftControls> held_;

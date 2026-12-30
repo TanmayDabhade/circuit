@@ -39,6 +39,9 @@ TEST_CASE("Command line options", "[game]") {
     CHECK(line.value().quality == rendering::GraphicsQuality::kLow);
     CHECK(line.value().held_controls->roll == -0.5);
     CHECK(line.value().screenshot == "a b.png");
+    CHECK(line.value().start == game::StartPlace::kRunway);
+    CHECK(parse({"--start", "air"}).value().view == "chase");
+    CHECK(parse({"--view", "top", "--start", "air"}).value().view == "top");
 }
 
 TEST_CASE("Command line mistakes are reported", "[game]") {
@@ -48,6 +51,7 @@ TEST_CASE("Command line mistakes are reported", "[game]") {
     CHECK_FALSE(parse({"--frames", "-1"}));
     CHECK_FALSE(parse({"--frames", "9999999999"}));
     CHECK_FALSE(parse({"--view", "inside"}));
+    CHECK_FALSE(parse({"--start", "moon"}));
     CHECK_FALSE(parse({"--controls", "1,2"}));
     CHECK_FALSE(parse({"--screenshot"}));
     CHECK_FALSE(parse({"--replay", "a", "--record", "b"}));

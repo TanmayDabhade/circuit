@@ -17,7 +17,7 @@
 namespace circuit::game {
 namespace {
 
-constexpr int kFormatVersion = 1;
+constexpr int kFormatVersion = 2;
 constexpr std::string_view kMagic = "circuit-controls";
 
 /// Compares bits, because 0.0 == -0.0 would let a replay differ from the flight.
@@ -38,8 +38,9 @@ bool at_end(std::istringstream& line) {
 
 } // namespace
 
-ControlRecording::ControlRecording(std::string aircraft_id, std::string aircraft_sha256)
-    : aircraft_id_(std::move(aircraft_id)), aircraft_sha256_(std::move(aircraft_sha256)) {}
+ControlRecording::ControlRecording(std::string aircraft_id, std::string aircraft_sha256, std::string start)
+    : aircraft_id_(std::move(aircraft_id)), aircraft_sha256_(std::move(aircraft_sha256)),
+      start_(std::move(start)) {}
 
 void ControlRecording::add(const simulation::AircraftControls& controls) {
     // The simulation flies sanitized commands; storing those keeps NaN out of the file.
@@ -56,10 +57,10 @@ const simulation::AircraftControls& ControlRecording::at(std::uint64_t step) con
 }
 
 std::string ControlRecording::to_text() const {
-    std::string text =
-        std::format("{} {}\ncontract {}\naircraft {} {}\n"
-                    "# step pitch roll yaw throttle brake_left brake_right flap_setting gear_down\n",
-                    kMagic, kFormatVersion, simulation::kContractVersion, aircraft_id_, aircraft_sha256_);
+    std::string text = std::format(
+        "{} {}\ncontract {}\naircraft {} {}\nstart {}\n"
+        "# step pitch roll yaw throttle brake_left brake_right flap_setting gear_down\n",
+        kMagic, kFormatVersion, simulation::kContractVersion, aircraft_id_, aircraft_sha256_, start_);
     for (const auto& [step, c] : changes_) {
         // {} writes the shortest text that reads back as the same double.
         text += std::format("{} {} {} {} {} {} {} {} {}\n", step, c.pitch, c.roll, c.yaw, c.throttle,
@@ -114,7 +115,12 @@ core::Result<ControlRecording> ControlRecording::from_text(std::string_view text
         return error("expected 'aircraft ID SHA256'");
     }
 
-    ControlRecording recording(id, sha256);
+    std::string start;
+    if (!next_line() || !(line >> word >> start) || word != "start" || !at_end(line)) {
+        return error("expected 'start NAME'");
+    }
+
+    ControlRecording recording(id, sha256, start);
     while (next_line()) {
         if (line.str().starts_with("end ")) {
             std::uint64_t steps = 0;

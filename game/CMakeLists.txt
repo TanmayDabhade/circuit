@@ -5,6 +5,7 @@ add_library(circuit_game_logic STATIC
     control_source.cpp
     flight_cameras.cpp
     flight_controls.cpp
+    flight_start.cpp
     flight_step.cpp
     orbit_camera.cpp
     settings.cpp

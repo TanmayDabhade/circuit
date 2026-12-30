@@ -5,6 +5,7 @@
 #include "engine/core/result.h"
 #include "engine/rendering/renderer.h"
 #include "game/aircraft_pose.h"
+#include "game/flight_start.h"
 #include "simulation/aircraft_simulation.h"
 #include "world/airfield.h"
 
@@ -13,12 +14,13 @@
 
 namespace circuit::game {
 
-/// The F-16C parked on a runway: the simulation of it, and its picture.
+/// The F-16C at an airfield: the simulation of it, and its picture.
 class AirfieldScene {
 public:
     /// Loads everything into `renderer`, which must outlive the scene.
     static core::Result<AirfieldScene> load(rendering::Renderer& renderer,
-                                            const core::ResourceStore& resources);
+                                            const core::ResourceStore& resources,
+                                            StartPlace place = StartPlace::kRunway);
 
     void step(const simulation::AircraftControls& controls);
 
@@ -26,6 +28,8 @@ public:
     void present(double fraction);
 
     const simulation::AircraftConfiguration& configuration() const { return definition_.configuration; }
+    /// Throttle, flap and gear levers that go with the initial state.
+    const simulation::AircraftControls& initial_levers() const { return levers_; }
     /// Checksum of the aircraft's definition file.
     const std::string& aircraft_sha256() const { return aircraft_sha256_; }
 
@@ -38,13 +42,15 @@ private:
         rendering::NodeId node;
     };
 
-    AirfieldScene(rendering::Renderer& renderer, aircraft::AircraftDefinition definition);
+    AirfieldScene(rendering::Renderer& renderer, aircraft::AircraftDefinition definition,
+                  const world::FlatAirfieldSurface& ground, const FlightStart& start);
 
     rendering::Renderer* renderer_;
     aircraft::AircraftDefinition definition_;
     std::string aircraft_sha256_;
     world::FlatAirfieldSurface ground_;
     simulation::AircraftSimulation simulation_;
+    simulation::AircraftControls levers_;
     AircraftPose pose_;
     rendering::ModelId model_{0};
     std::vector<MovingSurface> surfaces_;

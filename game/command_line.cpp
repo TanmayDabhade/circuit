@@ -65,6 +65,7 @@ std::optional<rendering::GraphicsQuality> quality_from_name(std::string_view nam
 
 core::Result<CommandLine> parse_command_line(std::span<const std::string_view> arguments) {
     CommandLine line;
+    bool view_given = false;
     for (std::size_t i = 0; i < arguments.size(); ++i) {
         const std::string_view option = arguments[i];
         if (option == "--help" || option == "-h") {
@@ -77,7 +78,7 @@ core::Result<CommandLine> parse_command_line(std::span<const std::string_view> a
             line.headless = true;
         } else if (option == "--frames" || option == "--size" || option == "--quality" ||
                    option == "--view" || option == "--screenshot" || option == "--controls" ||
-                   option == "--record" || option == "--replay") {
+                   option == "--record" || option == "--replay" || option == "--start") {
             if (i + 1 == arguments.size()) {
                 return core::Error{std::format("{} needs a value", option)};
             }
@@ -92,8 +93,13 @@ core::Result<CommandLine> parse_command_line(std::span<const std::string_view> a
             } else if (option == "--view") {
                 valid = FlightCameras::has_view(value);
                 line.view = value;
+                view_given = true;
             } else if (option == "--controls") {
                 valid = (line.held_controls = parse_controls(value)).has_value();
+            } else if (option == "--start") {
+                const auto start = start_from_name(value);
+                valid = start.has_value();
+                line.start = start.value_or(line.start);
             } else if (option == "--record") {
                 line.record = core::path_from_utf8(value);
             } else if (option == "--replay") {
@@ -113,6 +119,9 @@ core::Result<CommandLine> parse_command_line(std::span<const std::string_view> a
     if (line.replay && (line.record || line.held_controls)) {
         return core::Error{"--replay cannot be combined with --record or --controls"};
     }
+    if (line.start == StartPlace::kAir && !view_given) {
+        line.view = "chase";
+    }
     if (line.headless && !line.frames) {
         line.frames = 10; // Without a window there is no other way to stop.
     }
@@ -126,6 +135,7 @@ std::string_view command_line_help() {
   --size WIDTHxHEIGHT           Window size in points, or image size with --headless
   --view NAME                   quarter, left, right, front, rear, top, runway,
                                 chase, cockpit or flyby
+  --start runway|air            Stand on the runway, or fly level towards it
   --screenshot FILE.png         Save the final frame; use with --frames or --headless
   --frames N                    Exit after N frames
   --headless                    Render without opening a window
