@@ -8,8 +8,8 @@
 #include "engine/rendering/renderer.h"
 #include "game/airfield_scene.h"
 #include "game/control_source.h"
+#include "game/flight_cameras.h"
 #include "game/frame_statistics.h"
-#include "game/orbit_camera.h"
 #include "game/step_input.h"
 
 #include <chrono>
@@ -62,9 +62,8 @@ core::Result<void> run_headless(const CommandLine& options, rendering::GraphicsQ
     if (!scene) {
         return scene.error();
     }
-    OrbitCamera camera(scene.value().aircraft_center());
+    FlightCameras camera(scene.value().aircraft_pose());
     camera.select_view(options.view);
-    renderer.value().set_camera(camera.view());
 
     auto controls = create_controls(options, scene.value());
     if (!controls) {
@@ -75,6 +74,8 @@ core::Result<void> run_headless(const CommandLine& options, rendering::GraphicsQ
     for (int frame = 1; frame <= frames; ++frame) {
         scene.value().step(controls.value().next(no_keys));
         scene.value().present(1.0);
+        camera.update(no_keys, simulation::kStepSeconds, scene.value().aircraft_pose());
+        renderer.value().set_camera(camera.view());
         const bool last = frame == frames;
         if (last && options.screenshot) {
             if (const auto saved = save_frame(renderer.value(), *options.screenshot); !saved) {
@@ -113,7 +114,7 @@ core::Result<void> run_windowed(const CommandLine& options, const Settings& sett
         return loaded_scene.error();
     }
     AirfieldScene& scene = loaded_scene.value();
-    OrbitCamera camera(scene.aircraft_center());
+    FlightCameras camera(scene.aircraft_pose());
     camera.select_view(options.view);
 
     core::FixedStepScheduler scheduler(simulation::kStepsPerSecond);
@@ -170,7 +171,7 @@ core::Result<void> run_windowed(const CommandLine& options, const Settings& sett
             continue;
         }
         scene.present(frame.interpolation);
-        camera.update(input, std::chrono::duration<double>(elapsed).count());
+        camera.update(input, std::chrono::duration<double>(elapsed).count(), scene.aircraft_pose());
         renderer.set_camera(camera.view());
 
         const bool last = options.frames && frames_drawn + 1 >= *options.frames;

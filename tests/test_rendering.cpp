@@ -72,7 +72,7 @@ TEST_CASE("The airfield scene draws sky above ground with the aircraft between",
     const core::ResourceStore store = resources();
     auto scene = game::AirfieldScene::load(renderer, store);
     REQUIRE(scene);
-    game::OrbitCamera camera(scene.value().aircraft_center());
+    game::OrbitCamera camera(scene.value().aircraft_pose().position_m);
     camera.select_view("left");
     renderer.set_camera(camera.view());
     const core::Image image = renderer.draw_and_capture().value();
@@ -95,7 +95,7 @@ TEST_CASE("Control input moves the drawn control surfaces", "[rendering]") {
     const core::ResourceStore store = resources();
     auto scene = game::AirfieldScene::load(renderer, store);
     REQUIRE(scene);
-    game::OrbitCamera camera(scene.value().aircraft_center());
+    game::OrbitCamera camera(scene.value().aircraft_pose().position_m);
     camera.select_view("rear");
     renderer.set_camera(camera.view());
     const core::Image neutral = renderer.draw_and_capture().value();

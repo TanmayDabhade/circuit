@@ -1,7 +1,7 @@
 #include "game/command_line.h"
 
 #include "engine/core/file.h"
-#include "game/orbit_camera.h"
+#include "game/flight_cameras.h"
 
 #include <charconv>
 #include <cstdlib>
@@ -90,7 +90,7 @@ core::Result<CommandLine> parse_command_line(std::span<const std::string_view> a
             } else if (option == "--quality") {
                 valid = (line.quality = quality_from_name(value)).has_value();
             } else if (option == "--view") {
-                valid = OrbitCamera::has_view(value);
+                valid = FlightCameras::has_view(value);
                 line.view = value;
             } else if (option == "--controls") {
                 valid = (line.held_controls = parse_controls(value)).has_value();
@@ -124,7 +124,8 @@ std::string_view command_line_help() {
 
   --quality low|balanced|high   Graphics preset (default: settings file)
   --size WIDTHxHEIGHT           Window size in points, or image size with --headless
-  --view NAME                   quarter, left, right, front, rear, top or runway
+  --view NAME                   quarter, left, right, front, rear, top, runway,
+                                chase, cockpit or flyby
   --screenshot FILE.png         Save the final frame; use with --frames or --headless
   --frames N                    Exit after N frames
   --headless                    Render without opening a window

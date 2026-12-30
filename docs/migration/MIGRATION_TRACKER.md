@@ -52,7 +52,7 @@ Source: [`game/src`](https://github.com/TanmayDabhade/flightsim/tree/42b3ad228dd
 | Window, fullscreen, settings | `main.rs`, `menu.rs` | Done | No menu; settings are a text file |
 | Frame pacing | `pacing.rs` | Done | |
 | Inspection camera | `camera.rs` | Done | |
-| Chase, cockpit, tower cameras | `camera.rs` | Planned v0.0.2 | |
+| Chase, cockpit, fly-by cameras | `camera.rs` | Partial | `game/flight_cameras.*`; tested without graphics, not yet looked at. A tower camera needs an airport |
 | Head-up display, on-screen text | `hud.rs`, `canvas.rs`, `ui.rs` | Planned v0.0.2 | |
 | Menu | `menu.rs` | Planned v0.0.6 | |
 | Gamepad and joystick | `input.rs` | Planned v0.0.3 | |
