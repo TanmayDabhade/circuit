@@ -1,6 +1,7 @@
 #include "engine/platform/platform.h"
 
 #include "engine/core/file.h"
+#include "engine/core/log.h"
 
 #include <SDL3/SDL.h>
 #include <cstdint>
@@ -12,6 +13,10 @@ namespace circuit::platform {
 core::Result<VideoSession> VideoSession::start() {
     if (!SDL_Init(SDL_INIT_VIDEO)) {
         return core::Error{std::format("Could not start the video system: {}", SDL_GetError())};
+    }
+    // The keyboard is enough to fly, so this is not a reason to stop.
+    if (!SDL_InitSubSystem(SDL_INIT_GAMEPAD)) {
+        core::log_warning("Gamepads and joysticks are not available: {}", SDL_GetError());
     }
     return VideoSession();
 }

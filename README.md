@@ -43,10 +43,14 @@ Gatekeeper blocks a downloaded copy on other Macs.
 | ], [ | Flaps down, up by one setting; automatic on the F-16C |
 | G | Gear handle up or down |
 | B; comma, period | Both wheel brakes; left, right brake |
+| Gamepad | Left stick pitch and roll, right stick yaw, RT/LT throttle up/down, north gear, south brakes, D-pad up/down flaps |
+| Gamepad views | West chase, east cockpit, right stick click fly-by. Left/right shoulder brake the corresponding wheel |
+| Joystick | Stick, twist for the rudder, lever for the throttle; buttons 1 brakes, 2 gear, 3 and 4 flaps |
 | Drag, wheel | Orbit, zoom |
 | W A S D, Q E | Move the point you look at; Shift moves faster |
 | 1 to 7 | Quarter, left, right, front, rear, top, runway view |
 | 8, 9, 0 | Chase (default), cockpit, fly-by view |
+| H or left stick click | Toggle the movable instrument panel. Cockpit view opens it automatically |
 | R | Reset the camera |
 | F, F3, F12 | Fullscreen, frame rate in the title bar, screenshot |
 | Esc | Quit |
@@ -70,9 +74,9 @@ precision, Catch2 for tests. The simulation runs at a fixed 60 Hz and does not k
 
 - Takeoff distance and rotation speed still need comparison with published performance.
 - The ground ends 20 km from the runway.
-- The wheels do not turn in the picture. No sound, menu, gamepad support or terrain.
 - With the gear up, a bar of each main leg still shows below the fuselage. The defect is in the model.
 - Canopy and speedbrakes do not move, and only the most detailed aircraft model is used.
+- No rolling wheels, sound, menu or terrain.
 - Small stencils on the right side of the F-16C fuselage are upside down. The defect is in the model.
 - Time of day and weather are fixed.
 - Nobody has seen the application run on Windows, with Vulkan, or on Apple Silicon. CI only compiles it and runs tests

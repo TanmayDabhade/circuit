@@ -6,6 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions fol
 
 ### Added
 
+- C172S and DA40 NG thrust now uses advance ratio with separate climb and cruise efficiency.
+- A movable flight display shows attitude, true heading, ground speed, altitude, vertical speed, throttle, gear and fuel.
 - Back stick raises the nose at takeoff speed while the main wheels still support the aircraft.
 - Deployed wheels support taxi, pedal steering, independent main brakes and rolling touchdown.
 - Three-wheel suspension solver with separate contact heights and normal loads for headless tests.
@@ -19,6 +21,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions fol
 - Chase, cockpit and fly-by cameras on 8, 9 and 0, and as `--view` names. The inspection camera follows the aircraft.
 - `--start air` begins in trimmed level flight towards the runway, so the F-16C can be flown before it can take off.
 - Landing gear, gear doors and flaps of the F-16C move with the simulation.
+- Gamepads and joysticks, with a dead zone and a softer response around the middle. No device has been tried by a person yet.
 - Body rate response, angle and load limiters, and a clean level flight trim solver.
 - F-16C, F/A-18C, C172S and DA40NG physics profiles, with 22 legacy replay tests. Only the F-16C has a visual model.
 

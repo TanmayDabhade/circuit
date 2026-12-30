@@ -3,17 +3,23 @@
 namespace circuit::game {
 
 void StepInput::queue(const input::InputState& frame) {
-    waiting_.insert(waiting_.end(), frame.key_changes().begin(), frame.key_changes().end());
+    waiting_keys_.insert(waiting_keys_.end(), frame.key_changes().begin(), frame.key_changes().end());
+    waiting_axes_.insert(waiting_axes_.end(), frame.axis_changes().begin(), frame.axis_changes().end());
 }
 
 const input::InputState& StepInput::advance_to(std::chrono::nanoseconds step_end) {
-    keys_.begin_frame();
-    while (!waiting_.empty() && waiting_.front().time < step_end) {
-        const input::KeyChange& change = waiting_.front();
-        keys_.set_key(change.key, change.down, change.time);
-        waiting_.pop_front();
+    state_.begin_frame();
+    while (!waiting_keys_.empty() && waiting_keys_.front().time < step_end) {
+        const input::KeyChange& change = waiting_keys_.front();
+        state_.set_key(change.key, change.down, change.time);
+        waiting_keys_.pop_front();
     }
-    return keys_;
+    while (!waiting_axes_.empty() && waiting_axes_.front().time < step_end) {
+        const input::AxisChange& change = waiting_axes_.front();
+        state_.set_axis(change.axis, change.value, change.time);
+        waiting_axes_.pop_front();
+    }
+    return state_;
 }
 
 } // namespace circuit::game
