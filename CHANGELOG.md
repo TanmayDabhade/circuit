@@ -6,6 +6,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions fol
 
 ### Added
 
+- Three-wheel suspension solver with separate contact heights and normal loads for headless tests.
 - Dry standard atmosphere for geopotential heights from sea level through 20 km. The game uses it at the aircraft's height.
 - Air-relative lift, drag, stall, flap scheduling and sideslip forces for configured wings.
 - Jet and piston thrust, fuel consumption and payload-dependent acceleration. Wet TSFC applies to incremental thrust (P03).
