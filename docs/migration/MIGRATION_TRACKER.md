@@ -55,7 +55,7 @@ Source: [`game/src`](https://github.com/TanmayDabhade/flightsim/tree/42b3ad228dd
 | Chase, cockpit, fly-by cameras | `camera.rs` | Partial | `game/flight_cameras.*`; tested without graphics, not yet looked at. A tower camera needs an airport |
 | Head-up display, on-screen text | `hud.rs`, `canvas.rs`, `ui.rs` | Planned v0.0.2 | |
 | Menu | `menu.rs` | Planned v0.0.6 | |
-| Gamepad and joystick | `input.rs` | Planned v0.0.3 | |
+| Gamepad and joystick | `input.rs` | Partial | Tested with virtual devices; real ones not tried. The mapping is fixed |
 | Sound | `sound.rs` | Planned v0.0.6 | |
 | Flight bag, flight plan | `efb.rs`, `plan.rs` | Planned after v0.1.0 | |
 | Challenges and best times | `game.rs` | Planned after v0.1.0 | |

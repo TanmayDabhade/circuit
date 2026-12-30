@@ -57,7 +57,19 @@ struct KeyChange {
     bool down = false;
 };
 
-/// Keyboard and mouse for one frame. begin_frame() clears what is per-frame; the window then reports events.
+/// Analogue inputs. Sticks are -1 to 1 with +X right and +Y towards the player, triggers and the lever 0
+/// to 1.
+enum class Axis { kLeftX, kLeftY, kRightX, kLeftTrigger, kRightTrigger, kLever, kCount };
+
+/// One axis reaching a new position, on the same clock.
+struct AxisChange {
+    std::chrono::nanoseconds time{0};
+    Axis axis = Axis::kCount;
+    float value = 0.0F;
+};
+
+/// Keyboard, mouse and game controllers for one frame. begin_frame() clears what is per-frame; the window
+/// then reports events.
 class InputState {
 public:
     void begin_frame();
@@ -65,7 +77,12 @@ public:
     void set_orbit_button(bool down) { orbit_button_ = down; }
     void add_mouse_motion(glm::vec2 points) { mouse_motion_ += points; }
     void add_wheel(float steps) { wheel_ += steps; }
-    /// Releases everything. Called when the window loses focus, because key-up events then go elsewhere.
+    void set_axis(Axis axis, float value, std::chrono::nanoseconds time = {});
+    /// Brings sticks and triggers to rest, for a device that went away. The lever has no resting place and
+    /// stays.
+    void center_axes(std::chrono::nanoseconds time = {});
+    /// Releases everything and centres the axes. Called when the window loses focus, because key-up events
+    /// then go elsewhere.
     void release_all(std::chrono::nanoseconds time = {});
 
     bool down(Key key) const { return down_[index(key)]; }
@@ -77,16 +94,24 @@ public:
     float axis(Key negative, Key positive) const {
         return (down(positive) ? 1.0F : 0.0F) - (down(negative) ? 1.0F : 0.0F);
     }
+    float axis(Axis axis) const { return axes_[index(axis)]; }
+    /// True only in the frame the axis changed.
+    bool axis_moved(Axis axis) const { return axis_moved_[index(axis)]; }
+    std::span<const AxisChange> axis_changes() const { return axis_changes_; }
     bool orbit_button() const { return orbit_button_; }
     glm::vec2 mouse_motion() const { return mouse_motion_; }
     float wheel() const { return wheel_; }
 
 private:
     static std::size_t index(Key key) { return static_cast<std::size_t>(key); }
+    static std::size_t index(Axis axis) { return static_cast<std::size_t>(axis); }
 
     std::array<bool, static_cast<std::size_t>(Key::kCount)> down_{};
     std::array<bool, static_cast<std::size_t>(Key::kCount)> pressed_{};
     std::vector<KeyChange> key_changes_;
+    std::array<float, static_cast<std::size_t>(Axis::kCount)> axes_{};
+    std::array<bool, static_cast<std::size_t>(Axis::kCount)> axis_moved_{};
+    std::vector<AxisChange> axis_changes_;
     bool orbit_button_ = false;
     glm::vec2 mouse_motion_{0.0F};
     float wheel_ = 0.0F;

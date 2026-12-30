@@ -172,6 +172,18 @@ TEST_CASE("A key tapped between two steps still counts", "[input]") {
     CHECK_FALSE(commands.back().gear_down);
 }
 
+TEST_CASE("Stick positions reach the step in which they were reported", "[input]") {
+    input::InputState window;
+    window.set_axis(input::Axis::kLeftY, 1.0F, 20ms);
+    window.set_axis(input::Axis::kLeftY, -1.0F, 40ms);
+    game::StepInput step_input;
+    step_input.queue(window);
+    game::FlightControls controls(1);
+    CHECK(controls.step(step_input.advance_to(17ms)).pitch == 0.0);
+    CHECK(controls.step(step_input.advance_to(33ms)).pitch == 1.0);
+    CHECK(controls.step(step_input.advance_to(50ms)).pitch == -1.0);
+}
+
 TEST_CASE("One minute of flight replays bit for bit from its file", "[game][replay]") {
     const auto configuration = aircraft::load_aircraft_configuration(
         std::filesystem::path(CIRCUIT_SOURCE_DIR) / "assets/aircraft/f16c/aircraft.cfg");
