@@ -47,6 +47,11 @@ struct TerrainTile {
 /// Safe to call from several threads at once.
 TerrainTile build_tile(const TerrainFunction& terrain, const TileKey& key);
 
+/// Distance to the nearest place in the tile that ground could reach. `camera_ecef_m` is the same place as
+/// `camera`.
+double tile_distance_m(const TileKey& key, const simulation::GeodeticPosition& camera,
+                       const glm::dvec3& camera_ecef_m);
+
 /// Chooses the tiles to show: finer ones near the camera. Together they cover the Earth once.
 class TileSelection {
 public:
@@ -58,6 +63,8 @@ public:
     void update(const simulation::GeodeticPosition& camera);
 
     std::span<const TileKey> tiles() const { return tiles_; }
+    /// The tiles above them.
+    const std::set<TileKey>& split() const { return split_; }
 
 private:
     void visit(const TileKey& key, const simulation::GeodeticPosition& camera,

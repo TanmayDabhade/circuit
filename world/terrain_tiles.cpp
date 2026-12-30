@@ -52,9 +52,10 @@ std::pair<MapPositionKm, MapPositionKm> map_bounds(const TileKey& key) {
     return {{from.x - half_width_km, from.y}, {from.x + half_width_km, from.y + degrees * 110.57428}};
 }
 
-/// Distance to the nearest place in the tile that ground could reach.
-double distance_m(const TileKey& key, const simulation::GeodeticPosition& camera,
-                  const glm::dvec3& camera_ecef_m) {
+} // namespace
+
+double tile_distance_m(const TileKey& key, const simulation::GeodeticPosition& camera,
+                       const glm::dvec3& camera_ecef_m) {
     const Corner north_west = corner_of(key, 0, 0);
     const double half = key.size_rad() / 2.0;
     const double middle = north_west.longitude_rad + half;
@@ -64,8 +65,6 @@ double distance_m(const TileKey& key, const simulation::GeodeticPosition& camera
         middle + std::clamp(east, -half, half), std::clamp(camera.height_m, 0.0, kHighestGroundM)};
     return glm::distance(simulation::ecef_from_geodetic(nearest), camera_ecef_m);
 }
-
-} // namespace
 
 std::array<TileKey, 4> TileKey::children() const {
     const int c = 2 * column;
@@ -172,7 +171,7 @@ void TileSelection::visit(const TileKey& key, const simulation::GeodeticPosition
                           const glm::dvec3& camera_ecef_m, std::set<TileKey>& split) {
     const double limit = split_.contains(key) ? kMergeDistance : kSplitDistance;
     bool divide =
-        key.level < kFinestTileLevel && distance_m(key, camera, camera_ecef_m) < limit * width_m(key);
+        key.level < kFinestTileLevel && tile_distance_m(key, camera, camera_ecef_m) < limit * width_m(key);
     if (divide && key.level >= kFinestSeaLevel) {
         const auto [north_west, south_east] = map_bounds(key);
         divide = !terrain_->open_sea(north_west, south_east);
