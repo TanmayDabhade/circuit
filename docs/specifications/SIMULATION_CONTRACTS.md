@@ -124,6 +124,7 @@ The simulation owns the actuator angles. Presentation reads them from snapshots.
   P03 applies wet TSFC only to the additional thrust above the dry rating.
 - `piston` requires `piston.power_w`, `piston.static_thrust_n`, `piston.efficiency`, `piston.bsfc_kg_per_kwh`,
   `piston.stability_per_s` and `piston.trim_m_s`. The last two describe the legacy piston aircraft pitch response.
+  Optional piston keys `piston.propeller_diameter_m`, `piston.reference_rpm` and `piston.climb_efficiency` must be supplied together. See [propeller performance](../reference/PROPELLER.md).
 
 ### State and event ownership
 
