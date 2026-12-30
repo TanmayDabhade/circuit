@@ -15,6 +15,7 @@ struct GroundRig {
     double rolling_coefficient;
     double cornering_per_rad;
     std::array<double, 3> grip;
+    bool free_caster = false;
 };
 
 struct GroundReaction {

@@ -1,9 +1,16 @@
 #pragma once
 
+#include <array>
 #include <glm/gtc/quaternion.hpp>
 #include <glm/vec3.hpp>
 
 namespace circuit::simulation {
+
+struct WheelState {
+    double compression_m = 0;
+    double normal_n = 0;
+    double slip_m_s = 0;
+};
 
 /// The authoritative state of one aircraft at the end of a step.
 ///
@@ -34,7 +41,8 @@ struct AircraftState {
     double sideslip_rad = 0.0;
     double load_factor = 0.0;
 
-    bool on_ground = false; ///< At least one wheel is in contact.
+    std::array<WheelState, 3> wheels{}; ///< Nose, left main, right main.
+    bool on_ground = false;             ///< At least one wheel is in contact.
 };
 
 /// Body rates with the signs a pilot expects: nose up, nose right, right wing down positive.

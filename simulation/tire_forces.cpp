@@ -23,11 +23,15 @@ TireResult resolve_tires(const std::array<StrutInput, 3>& gear, const std::array
     glm::dvec3 velocity(free_motion.right_m_s, free_motion.forward_m_s, free_motion.yaw_body_rad_s);
     std::array<Contact, 3> contacts{};
     for (std::size_t i = 0; i < gear.size(); ++i) {
-        const double steer = i == 0 ? controls.yaw * p.max_steer_rad : 0;
+        double steer = i == 0 ? controls.yaw * p.max_steer_rad : 0;
         const auto& arm = gear[i].arm_body_m;
         // Point velocity is v + omega x arm. Forward is body -Z.
         const glm::dvec3 right(1, 0, arm.z);
         const glm::dvec3 forward(0, 1, arm.x);
+        if (i == 0 && p.free_caster) {
+            // Ideal swivel follows local travel and has no commanded steer angle.
+            steer = std::atan2(glm::dot(velocity, right), glm::dot(velocity, forward));
+        }
         const double grip = p.grip[i] * support[i].normal_n;
         contacts[i] = {std::cos(steer) * forward + std::sin(steer) * right,
                        std::cos(steer) * right - std::sin(steer) * forward, grip,
@@ -56,7 +60,7 @@ TireResult resolve_tires(const std::array<StrutInput, 3>& gear, const std::array
             // Finite cornering stiffness allows differential braking to create yaw.
             // Linearize slip angle near zero and regularize below walking speed.
             const double stiffness = p.cornering_per_rad * support[i].normal_n;
-            if (stiffness > 0) {
+            if (stiffness > 0 && !(p.free_caster && i == 0)) {
                 const double speed = std::max(1.0, std::abs(glm::dot(contact.forward, velocity)));
                 project(contact.right, std::sqrt(remaining), force.lateral_n, speed / stiffness);
             }

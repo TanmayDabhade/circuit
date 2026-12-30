@@ -1,6 +1,8 @@
+#include "aircraft/aircraft_definition.h"
 #include "simulation/environment_state.h"
 #include "simulation/ground_reaction.h"
 #include "simulation/simulation_clock.h"
+#include <filesystem>
 
 #include <algorithm>
 #include <catch_amalgamated.hpp>
@@ -88,6 +90,48 @@ TEST_CASE("Coupled ground forces slow the aircraft in its own heading and releas
         s.gear_extension = 0;
         CHECK_FALSE(resolve_ground_reaction(rig, s, 1500, u, Plane{}, kStepSeconds).supported);
         CHECK(s.velocity_ecef_m_s == velocity);
+    }
+}
+} // namespace
+
+namespace {
+TEST_CASE("Four sourced wheel profiles balance the full reference weight for ten minutes",
+          "[simulation][rig]") {
+    for (const char* id : {"c172s", "da40ng", "f16c", "f18c"}) {
+        CAPTURE(id);
+        const auto loaded = circuit::aircraft::load_aircraft_configuration(
+            std::filesystem::path(CIRCUIT_SOURCE_DIR) / "assets/aircraft" / id / "aircraft.cfg");
+        REQUIRE(loaded);
+        const auto& c = loaded.value();
+        REQUIRE(c.ground_rig);
+        const auto& rig = *c.ground_rig;
+        const double mass = c.empty_mass_kg + c.payload_mass_kg + c.fuel_capacity_kg;
+        auto s = stationary(0.4);
+        s.position_ecef_m.x = kEarthEquatorialRadiusM + c.origin_height_m;
+        const auto start = s.position_ecef_m;
+        double peak = 0;
+        for (int tick = 0; tick < 36000; ++tick) {
+            s.velocity_ecef_m_s.x -= kStandardGravityM_s2 * kStepSeconds;
+            const auto contact = resolve_ground_reaction(rig, s, mass, {}, Plane{}, kStepSeconds);
+            REQUIRE(contact.supported);
+            if (tick == 0) {
+                const double total =
+                    contact.support[0].normal_n + contact.support[1].normal_n + contact.support[2].normal_n;
+                // Nanometre-scale ECEF subtraction at up to 730 kN/m can cost millinewtons.
+                CHECK_THAT(total, Catch::Matchers::WithinAbs(mass * kStandardGravityM_s2, 0.01));
+                for (const auto& wheel : contact.support)
+                    CHECK(wheel.normal_n > 0);
+            }
+            s.position_ecef_m += s.velocity_ecef_m_s * kStepSeconds;
+            const auto w = s.angular_velocity_body_rad_s;
+            const double rate = glm::length(w);
+            if (rate > 0)
+                s.ecef_from_body =
+                    glm::normalize(s.ecef_from_body * glm::angleAxis(rate * kStepSeconds, w / rate));
+            peak = std::max(peak, glm::distance(start, s.position_ecef_m));
+        }
+        CHECK(peak < 1e-5);
+        CHECK(glm::length(s.velocity_ecef_m_s) < 1e-5);
     }
 }
 } // namespace

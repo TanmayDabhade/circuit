@@ -20,6 +20,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions fol
 Version 0.0.1 is not tagged or released. It waits for validation on Windows.
 
 ### Changed
+- Simulation contract v3 adds wheel profiles and telemetry. Re-record v2 control logs before replaying.
 - Ground contact checks the path within each tick and resolves the first sampled crossing (N08).
 
 - Key presses act in the simulation step in which they happened, so handling no longer depends on the frame rate (N01).

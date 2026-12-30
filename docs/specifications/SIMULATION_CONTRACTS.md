@@ -1,4 +1,4 @@
-# Simulation contracts, version 2
+# Simulation contracts, version 3
 
 The headers in `simulation/` are the contract; this page explains how they fit together. `kContractVersion` in
 `contract_version.h` increases when a field, sign, unit, range or ordering changes meaning.
@@ -131,3 +131,13 @@ With wheel dynamics, `on_ground` means any wheel in contact. Emit `kLiftoff` onc
 leaves contact. The simulation reports closing speed at contact and supplies attitude and gear state for that tick.
 The game derives bank and pitch and decides whether contact constitutes a crash. Individual strut properties
 and wheel states belong to the later wheel model. The legacy profile supplies no spring or damping constants.
+
+## Version 3 wheel data
+
+Aircraft files require the `wheels.*` group shown in the four profiles. See
+[parameter origins and unit conversions](../reference/GROUND_PARAMETERS.md).
+An analytical test body may omit the optional rig when constructed directly in C++.
+The nose, left main and right main report positive compression in metres, normal load in newtons
+and lateral slip in m/s, positive toward wheel right. Display compression interpolates between ticks.
+Forces and slip use the most recent tick. Snapshot fields default to zero until the contact step runs.
+Recordings include the contract version and aircraft data hash. Version 2 recordings require re-recording.
