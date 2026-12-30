@@ -1,6 +1,9 @@
 #pragma once
 
+#include "simulation/flight_parameters.h"
+
 #include <string>
+#include <variant>
 
 namespace circuit::simulation {
 
@@ -23,6 +26,12 @@ struct AircraftConfiguration {
     double gear_travel_time_s = 0.0; ///< Full extension or retraction. Unused with fixed gear.
     /// Time for a control surface to go from neutral to full deflection.
     double surface_travel_time_s = 0.0;
+
+    AeroParameters aero;
+    FlapParameters flaps;
+    GearParameters gear;
+    ResponseParameters response;
+    std::variant<JetParameters, PistonParameters> engine;
 };
 
 } // namespace circuit::simulation

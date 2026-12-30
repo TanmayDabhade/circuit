@@ -42,7 +42,7 @@ void AircraftSimulation::step(const AircraftControls& controls, const Environmen
     AircraftState& state = snapshot_.current;
     move_actuators(state, sanitized(controls));
     if (state.on_ground) {
-        return; // Version 1 has no force that could move a parked aircraft.
+        return; // The current step has no force that could move a parked aircraft.
     }
 
     const LocalFrame below(geodetic_from_ecef(state.position_ecef_m));

@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <glm/common.hpp>
+#include <numbers>
 
 namespace circuit::simulation {
 
@@ -24,6 +25,15 @@ AircraftState interpolated(const SimulationSnapshot& snapshot, double fraction) 
     state.rudder = std::lerp(a.rudder, b.rudder, t);
     state.throttle = std::lerp(a.throttle, b.throttle, t);
     state.gear_extension = std::lerp(a.gear_extension, b.gear_extension, t);
+    state.trailing_edge_flap_rad = std::lerp(a.trailing_edge_flap_rad, b.trailing_edge_flap_rad, t);
+    state.leading_edge_flap_rad = std::lerp(a.leading_edge_flap_rad, b.leading_edge_flap_rad, t);
+    // Cross the branch cut along the shorter arc during inverted or reverse flight.
+    constexpr double kTurn = 2.0 * std::numbers::pi;
+    const double delta = std::remainder(b.angle_of_attack_rad - a.angle_of_attack_rad, kTurn);
+    state.angle_of_attack_rad =
+        t == 1.0 ? b.angle_of_attack_rad : std::remainder(a.angle_of_attack_rad + t * delta, kTurn);
+    state.sideslip_rad = std::lerp(a.sideslip_rad, b.sideslip_rad, t);
+    state.load_factor = std::lerp(a.load_factor, b.load_factor, t);
     return state;
 }
 
