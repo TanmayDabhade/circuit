@@ -26,7 +26,8 @@ entry point). `simulation` includes nothing above it, which a test checks.
 1. `Window::poll` drains operating-system events into `InputState`. Losing focus releases every key.
 2. `FixedStepScheduler::advance` turns the elapsed time into zero or more steps of exactly 1/60 s. After a stall it runs
    at most eight and reports the time it dropped, so slow frames cannot snowball.
-3. Each step calls `AircraftSimulation::step(controls, environment, surface)`.
+3. `FlightControls` keeps the throttle, flap and gear levers. Presses count once per frame, the throttle moves once per step.
+   Each step calls `AircraftSimulation::step(controls, environment, surface)` with standard air at the aircraft's height.
 4. `AirfieldScene::present` interpolates between the last two states and gives the renderer transforms.
 5. `Renderer::draw` records the frame. Filament's own thread submits it. If the GPU is behind, the frame is skipped.
 6. The loop waits so that it never runs much faster than the display. While the window is hidden nothing is drawn.

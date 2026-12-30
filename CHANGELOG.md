@@ -6,9 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions fol
 
 ### Added
 
-- Dry standard atmosphere for geopotential heights from sea level through 20 km. Game integration is pending.
+- Dry standard atmosphere for geopotential heights from sea level through 20 km. The game uses it at the aircraft's height.
 - Air-relative lift, drag, stall, flap scheduling and sideslip forces for configured wings.
 - Jet and piston thrust, fuel consumption and payload-dependent acceleration. Wet TSFC applies to incremental thrust (P03).
+- Keys for throttle, flaps, gear and wheel brakes, listed by `--help`. The throttle moves with simulated time, not with frames.
 - Body rate response, angle and load limiters, and a clean level flight trim solver.
 - F-16C, F/A-18C, C172S and DA40NG physics profiles, with 22 legacy replay tests. Only the F-16C has a visual model.
 

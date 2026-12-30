@@ -8,6 +8,7 @@
 #include <chrono>
 #include <memory>
 #include <thread>
+#include <utility>
 
 using namespace circuit;
 using namespace std::chrono_literals;
@@ -107,6 +108,18 @@ TEST_CASE("Window events become input", "[window]") {
     send_window_event(SDL_EVENT_WINDOW_FOCUS_LOST);
     window.poll(input);
     CHECK_FALSE(input.down(Key::kDown));
+
+    for (const auto& [code, key] :
+         {std::pair{SDL_SCANCODE_G, Key::kG}, std::pair{SDL_SCANCODE_B, Key::kB},
+          std::pair{SDL_SCANCODE_MINUS, Key::kMinus}, std::pair{SDL_SCANCODE_EQUALS, Key::kEquals},
+          std::pair{SDL_SCANCODE_LEFTBRACKET, Key::kLeftBracket},
+          std::pair{SDL_SCANCODE_RIGHTBRACKET, Key::kRightBracket},
+          std::pair{SDL_SCANCODE_COMMA, Key::kComma}, std::pair{SDL_SCANCODE_PERIOD, Key::kPeriod}}) {
+        press(code, true);
+        window.poll(input);
+        CHECK(input.pressed(key));
+        press(code, false);
+    }
 
     press(SDL_SCANCODE_F, true, SDL_KMOD_LGUI); // Cmd+F is not F.
     window.poll(input);

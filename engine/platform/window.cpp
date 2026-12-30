@@ -63,6 +63,22 @@ std::optional<input::Key> key_from_scancode(SDL_Scancode code) {
         return Key::k7;
     case SDL_SCANCODE_F:
         return Key::kF;
+    case SDL_SCANCODE_G:
+        return Key::kG;
+    case SDL_SCANCODE_B:
+        return Key::kB;
+    case SDL_SCANCODE_MINUS:
+        return Key::kMinus;
+    case SDL_SCANCODE_EQUALS:
+        return Key::kEquals;
+    case SDL_SCANCODE_LEFTBRACKET:
+        return Key::kLeftBracket;
+    case SDL_SCANCODE_RIGHTBRACKET:
+        return Key::kRightBracket;
+    case SDL_SCANCODE_COMMA:
+        return Key::kComma;
+    case SDL_SCANCODE_PERIOD:
+        return Key::kPeriod;
     case SDL_SCANCODE_F3:
         return Key::kF3;
     case SDL_SCANCODE_F12:

@@ -109,6 +109,7 @@ core::Result<void> run_windowed(const CommandLine& options, const Settings& sett
     core::FixedStepScheduler scheduler(simulation::kStepsPerSecond);
     FrameStatistics statistics;
     input::InputState input;
+    FlightControls flight_controls(scene.flap_settings());
     bool show_statistics = false;
     int frames_drawn = 0;
     const Clock::time_point started = Clock::now();
@@ -140,9 +141,9 @@ core::Result<void> run_windowed(const CommandLine& options, const Settings& sett
             core::log_debug("Simulation skipped {} ms to catch up",
                             std::chrono::duration_cast<std::chrono::milliseconds>(frame.dropped).count());
         }
-        const simulation::AircraftControls controls = options.held_controls.value_or(flight_controls(input));
+        flight_controls.handle_presses(input);
         for (int step = 0; step < frame.steps; ++step) {
-            scene.step(controls);
+            scene.step(options.held_controls.value_or(flight_controls.step(input)));
         }
 
         // A run with a frame limit is a test and must finish even if another window covers this one.

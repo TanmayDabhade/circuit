@@ -123,6 +123,17 @@ std::string_view command_line_help() {
   --controls PITCH,ROLL,YAW     Hold these control positions, each -1 to 1
   --check-resources             Verify the installed data files and exit
   --version, --help
+
+Flight keys, by position on a US keyboard
+
+  Down, Up                      Stick back, forward
+  Left, Right                   Roll
+  Z, X                          Left, right pedal
+  = and -                       Throttle up, down while held
+  ] and [                       Flaps down, up by one setting (automatic on the F-16C)
+  G                             Gear handle up or down
+  B                             Both wheel brakes while held
+  , and .                       Left, right wheel brake while held
 )";
 }
 

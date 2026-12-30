@@ -1,9 +1,12 @@
+#include "aircraft/aircraft_definition.h"
 #include "engine/input/input_state.h"
 #include "game/command_line.h"
 #include "game/flight_controls.h"
+#include "game/flight_step.h"
 #include "game/frame_statistics.h"
 #include "game/orbit_camera.h"
 #include "game/settings.h"
+#include "world/airfield.h"
 
 #include <catch_amalgamated.hpp>
 #include <chrono>
@@ -51,15 +54,117 @@ TEST_CASE("Command line mistakes are reported", "[game]") {
 
 TEST_CASE("Losing focus releases held keys", "[input]") {
     input::InputState input;
+    game::FlightControls controls(1);
     input.set_key(Key::kDown, true);
     CHECK(input.pressed(Key::kDown));
-    CHECK(game::flight_controls(input).pitch == 1.0);
+    CHECK(controls.step(input).pitch == 1.0);
     input.begin_frame();
     input.set_key(Key::kDown, true); // Key repeat is not a new press.
     CHECK_FALSE(input.pressed(Key::kDown));
     CHECK(input.down(Key::kDown));
     input.release_all();
-    CHECK(game::flight_controls(input).pitch == 0.0);
+    CHECK(controls.step(input).pitch == 0.0);
+}
+
+TEST_CASE("Throttle key moves a lever that stays where it is left", "[input]") {
+    input::InputState input;
+    game::FlightControls controls(1);
+    CHECK(controls.step(input).throttle == 0.0);
+    input.set_key(Key::kEquals, true);
+    for (int step = 0; step < 59; ++step) {
+        controls.step(input);
+    }
+    // 0.6 of the travel in one second. The tolerance covers rounding in 60 additions.
+    CHECK_THAT(controls.step(input).throttle, WithinAbs(0.6, 1e-12));
+    input.release_all(); // As when the window loses focus.
+    CHECK_THAT(controls.step(input).throttle, WithinAbs(0.6, 1e-12));
+    input.set_key(Key::kEquals, true);
+    for (int step = 0; step < 60; ++step) {
+        controls.step(input);
+    }
+    CHECK(controls.step(input).throttle == 1.0);
+    input.release_all();
+    input.set_key(Key::kMinus, true);
+    for (int step = 0; step < 120; ++step) {
+        controls.step(input);
+    }
+    CHECK(controls.step(input).throttle == 0.0);
+}
+
+TEST_CASE("Flap and gear keys act once per press, also in a frame without a step", "[input]") {
+    input::InputState input;
+    game::FlightControls controls(3);
+    const auto press = [&](Key key) {
+        input.begin_frame();
+        input.set_key(key, true);
+        controls.handle_presses(input);
+        input.begin_frame(); // The key is still held in the next frame.
+        controls.handle_presses(input);
+        input.set_key(key, false);
+    };
+    CHECK(controls.step(input).flap_setting == 0);
+    CHECK(controls.step(input).gear_down);
+    press(Key::kRightBracket);
+    CHECK(controls.step(input).flap_setting == 1);
+    press(Key::kRightBracket);
+    press(Key::kRightBracket); // Past the last setting; one press up must still raise the flaps.
+    CHECK(controls.step(input).flap_setting == 2);
+    press(Key::kLeftBracket);
+    CHECK(controls.step(input).flap_setting == 1);
+    press(Key::kLeftBracket);
+    press(Key::kLeftBracket);
+    CHECK(controls.step(input).flap_setting == 0);
+    press(Key::kG);
+    CHECK_FALSE(controls.step(input).gear_down);
+    press(Key::kG);
+    CHECK(controls.step(input).gear_down);
+}
+
+TEST_CASE("Brake keys work together and on each side", "[input]") {
+    const auto brakes = [](Key key) {
+        input::InputState input;
+        input.set_key(key, true);
+        const auto controls = game::FlightControls(1).step(input);
+        return glm::dvec2(controls.brake_left, controls.brake_right);
+    };
+    CHECK(brakes(Key::kB) == glm::dvec2(1.0, 1.0));
+    CHECK(brakes(Key::kComma) == glm::dvec2(1.0, 0.0));
+    CHECK(brakes(Key::kPeriod) == glm::dvec2(0.0, 1.0));
+    CHECK(brakes(Key::kG) == glm::dvec2(0.0, 0.0));
+}
+
+TEST_CASE("Help lists the keys of every flight control", "[game]") {
+    const std::string_view help = game::command_line_help();
+    for (const std::string_view control : {"Stick", "Roll", "pedal", "Throttle", "Flaps", "Gear", "brake"}) {
+        CAPTURE(control);
+        CHECK(help.find(control) != std::string_view::npos);
+    }
+}
+
+TEST_CASE("The aircraft flies in the air of its own height", "[game]") {
+    const auto configuration = aircraft::load_aircraft_configuration(
+        std::filesystem::path(CIRCUIT_SOURCE_DIR) / "assets/aircraft/f16c/aircraft.cfg");
+    REQUIRE(configuration);
+    const world::FlatAirfieldSurface ground({0.0, 0.0, 0.0}, world::RunwayDefinition{});
+    // Level with the nose along the flight path, so the load factor is lift alone and proportional to
+    // density.
+    const auto load_factor = [&](double height_m) {
+        const simulation::GeodeticPosition position{0.0, 0.0, height_m};
+        const simulation::LocalFrame frame(position);
+        simulation::AircraftState state;
+        state.position_ecef_m = simulation::ecef_from_geodetic(position);
+        state.ecef_from_body = frame.ecef_from_local() * simulation::local_from_body(0.0, 0.0, 0.0);
+        state.velocity_ecef_m_s = frame.vector_to_ecef({0.0, 0.0, -200.0});
+        state.fuel_kg = 1000.0;
+        simulation::AircraftSimulation aircraft(configuration.value(), state);
+        game::step_in_standard_air(aircraft, {}, ground);
+        return aircraft.state().load_factor;
+    };
+    // ISO 2533: 0.73643 kg/m3 at 5 km and 1.2250 at 1 m above sea level, where rounding of the table and the
+    // first metre (0.0001) both stay within the 0.1% of the atmosphere's own test.
+    const double sea_level = load_factor(1.0);
+    REQUIRE(sea_level > 0.1);
+    CHECK_THAT(load_factor(5000.0) / sea_level, WithinAbs(0.73643 / 1.2250, 0.0006));
 }
 
 TEST_CASE("Orbit camera looks at the subject and stays above ground", "[camera]") {
