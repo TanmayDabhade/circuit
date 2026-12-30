@@ -1,0 +1,23 @@
+// Pictures laid over the finished frame. Their colours are display values already and pass through unchanged.
+material {
+    name : overlay,
+    apiLevel : 2,
+    shadingModel : unlit,
+    blending : transparent,
+    culling : none,
+    depthWrite : false,
+    depthCulling : false,
+    flipUV : false,
+    requires : [ uv0 ],
+    parameters : [
+        { type : sampler2d, name : picture }
+    ]
+}
+
+fragment {
+    void material(inout MaterialInputs material) {
+        prepareMaterial(material);
+        vec4 color = texture(materialParams_picture, getUV0());
+        material.baseColor = vec4(color.rgb * color.a, color.a);
+    }
+}

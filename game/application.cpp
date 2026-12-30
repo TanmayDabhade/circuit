@@ -12,6 +12,7 @@
 #include "game/control_source.h"
 #include "game/flight_cameras.h"
 #include "game/frame_statistics.h"
+#include "game/hud_layer.h"
 #include "game/panel.h"
 #include "game/step_input.h"
 
@@ -171,12 +172,17 @@ core::Result<void> run_windowed(const CommandLine& options, const Settings& sett
             core::log_warning("There will be no sound. {}", opened.error().message);
         }
     }
+    auto created_hud = HudLayer::load(renderer, resources);
+    if (!created_hud) {
+        return created_hud.error();
+    }
+    HudLayer& hud = created_hud.value();
     bool show_statistics = false;
     std::string shown_outcome;
-    std::string announcement; ///< What the title bar says until announced_until.
+    std::string announcement; ///< Shown until announced_until.
     Clock::time_point announced_until = Clock::now();
-    std::string title = kTitle;
     Clock::time_point next_message = Clock::now();
+    Clock::time_point next_readout = Clock::now();
     bool show_panel = options.view == "cockpit";
     auto next_panel = Clock::now();
     int frames_drawn = 0;
@@ -211,7 +217,7 @@ core::Result<void> run_windowed(const CommandLine& options, const Settings& sett
         }
         if (input.pressed(input::Key::kF3)) {
             show_statistics = !show_statistics;
-            window.set_title(title);
+            hud.show_statistics(std::nullopt);
         }
 
         if (input.pressed(input::Key::kBackspace)) {
@@ -247,8 +253,7 @@ core::Result<void> run_windowed(const CommandLine& options, const Settings& sett
         const double volume = scene.flight().crash() ? 0.0 : settings.volume;
         sound.set(sound_state(scene.configuration(), scene.flight().simulation().state(), volume));
 
-        // There is no text on the screen yet, so the title bar speaks: twice a second is quick enough to
-        // read.
+        // Twice a second is quick enough to read.
         if (now >= next_message) {
             next_message = now + std::chrono::milliseconds(500);
             if (auto news = outcome(scene.flight()); news != shown_outcome) {
@@ -261,11 +266,10 @@ core::Result<void> run_windowed(const CommandLine& options, const Settings& sett
             }
             // A crash stays; a landing or the tower makes room for the next thing to do.
             const bool announced = scene.flight().crash() || now < announced_until;
-            auto message = std::format("{} | {}", kTitle, announced ? announcement : scene.advice());
-            if (message != title) {
-                title = std::move(message);
-                window.set_title(title);
-            }
+            const auto message = announced
+                                     ? AirfieldScene::Advice{announcement, scene.flight().crash().has_value()}
+                                     : scene.advice();
+            hud.show_message(message.text, message.urgent);
         }
 
         // A run with a frame limit is a test and must finish even if another window covers this one.
@@ -283,6 +287,11 @@ core::Result<void> run_windowed(const CommandLine& options, const Settings& sett
             show_panel = window.show_panel(instrument_panel(scene.displayed_state()));
             next_panel = now + std::chrono::milliseconds(50);
         }
+        if (now >= next_readout) {
+            next_readout = now + std::chrono::milliseconds(100);
+            hud.show_readout(instruments(scene.displayed_state()));
+        }
+        hud.update(window.pixel_size());
         camera.update(input, std::chrono::duration<double>(elapsed).count(), scene.aircraft_pose());
         renderer.set_camera(camera.view());
 
@@ -307,9 +316,7 @@ core::Result<void> run_windowed(const CommandLine& options, const Settings& sett
             core::log_debug("{:.1f} fps, mean {:.2f} ms, worst {:.2f} ms", summary->frames_per_second,
                             summary->mean_ms, summary->worst_ms);
             if (show_statistics) {
-                window.set_title(std::format("{} | {:.0f} fps, mean {:.1f} ms, worst {:.1f} ms", title,
-                                             summary->frames_per_second, summary->mean_ms,
-                                             summary->worst_ms));
+                hud.show_statistics(summary);
             }
         }
         if (last) {

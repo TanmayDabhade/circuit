@@ -25,6 +25,9 @@ struct ModelId {
 struct NodeId {
     std::size_t index;
 };
+struct OverlayId {
+    std::size_t index;
+};
 /// Valid until remove_ground_mesh().
 struct GroundMeshId {
     std::size_t number;
@@ -78,6 +81,13 @@ public:
     core::Result<NodeId> find_node(ModelId model, const std::string& name);
     /// Moves a node from its resting place by `motion`, given in the model's coordinates. Children follow.
     void set_node_motion(NodeId node, const glm::dmat4& motion);
+
+    /// Prepares a place for a picture over the frame, such as text. Later ones cover earlier ones. The
+    /// material is overlay.mat.
+    core::Result<OverlayId> add_overlay(MaterialId material);
+    /// Shows a picture, its colours unchanged, one pixel of it on each pixel of the window. Copies it.
+    void set_overlay(OverlayId overlay, const core::Image& picture, glm::ivec2 left_top_px);
+    void hide_overlay(OverlayId overlay);
 
     void set_camera(const CameraView& view);
     void resize(glm::uvec2 size_px);

@@ -61,6 +61,8 @@ exit code for automated runs. A damaged settings file is reported and defaults a
 - **Terrain** is drawn from the tiles `TerrainStreamer` delivers and the pavement of all airports, both owned by
   `game/landscape`. Vertex colours say what covers the ground; `shaders/terrain.mat` turns that into colour. Runways and
   wheels use the same heights: `world/field_frame` turns runway axes to the Earth, `TerrainSurface` answers the wheels.
+- **Text** is painted on the processor into small pictures (`game/text_canvas`, `game/hud`), only when it changes. The
+  renderer lays them over the finished frame in a second view, pixel for pixel and with their colours unchanged.
 - **Shadows** use four cascades (two on the low preset) up to 500 m.
 - **Presets** (`low`, `balanced`, `high`) set shadow size, multisampling, ambient occlusion, bloom and dynamic resolution
   in `renderer.cpp`.

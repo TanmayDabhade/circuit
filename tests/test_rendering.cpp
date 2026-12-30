@@ -180,6 +180,44 @@ TEST_CASE("Moving the render frame does not change the picture", "[rendering]") 
     }
 }
 
+TEST_CASE("Overlays cover the picture without changing their colours", "[rendering]") {
+    rendering::Renderer renderer = make_renderer();
+    const core::ResourceStore store = resources();
+    renderer.set_sun({0.0F, 1.0F, 0.0F});
+    const core::Image plain = renderer.draw_and_capture().value();
+    const auto material = renderer.load_material(store.path("shaders/overlay.filamat"));
+    REQUIRE(material);
+    CHECK_FALSE(renderer.add_overlay(renderer.load_material(store.path("shaders/paint.filamat")).value()));
+    const auto below = renderer.add_overlay(material.value());
+    const auto above = renderer.add_overlay(material.value());
+    REQUIRE((below && above));
+
+    // Four opaque colours, and beside them a clear and a half-clear white.
+    const core::Image colors{3, 2, {255, 0,  0,   255, 10,  200, 30,  255, 255, 255, 255, 0, //
+                                    0,   60, 120, 255, 128, 128, 128, 255, 255, 255, 255, 128}};
+    renderer.set_overlay(above.value(), colors, {100, 40});
+    renderer.set_overlay(below.value(), {1, 1, {1, 2, 3, 255}}, {100, 40}); // Hidden by the red one.
+    const core::Image covered = renderer.draw_and_capture().value();
+    for (unsigned y = 0; y < kSize.y; ++y) {
+        for (unsigned x = 0; x < kSize.x; ++x) {
+            const std::size_t at = 4 * (std::size_t{y} * kSize.x + x);
+            const bool inside = x >= 100 && x < 103 && y >= 40 && y < 42;
+            const std::size_t from = inside ? 4 * (std::size_t{y - 40} * 3 + (x - 100)) : 0;
+            const int alpha = inside ? colors.rgba[from + 3] : 0;
+            for (std::size_t channel = 0; channel < 3; ++channel) {
+                const int expected = (int{plain.rgba[at + channel]} * (255 - alpha) +
+                                      int{colors.rgba[from + channel]} * alpha) /
+                                     255;
+                CAPTURE(x, y, channel);
+                REQUIRE(std::abs(int{covered.rgba[at + channel]} - expected) <= 1); // Rounding.
+            }
+        }
+    }
+    renderer.hide_overlay(above.value());
+    renderer.hide_overlay(below.value());
+    CHECK(renderer.draw_and_capture().value().rgba == plain.rgba);
+}
+
 TEST_CASE("Resizing changes the size of the picture", "[rendering]") {
     rendering::Renderer renderer = make_renderer();
     renderer.set_sun({0.0F, 1.0F, 0.0F});

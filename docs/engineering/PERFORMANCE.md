@@ -28,7 +28,7 @@ loop therefore sleeps so that frames are never closer than 0.95 of a refresh int
 
 ## Measuring
 
-- F3 shows the frame rate in the title bar.
+- F3 shows the frame rate, mean and worst frame time on the screen.
 - Profile the `macos-relwithdebinfo` preset with Instruments (Time Profiler, Metal System Trace).
 - Report machine, GPU, window size, preset, duration and whether startup is included. Compare before and after on the same
   machine, plugged in.

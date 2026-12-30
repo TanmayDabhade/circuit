@@ -119,6 +119,13 @@ struct GroundMesh {
     bool visible = true;
 };
 
+struct Overlay {
+    FilamentPtr<Texture> texture;
+    FilamentPtr<filament::MaterialInstance> instance;
+    ScopedEntity entity; ///< Destroyed first.
+    glm::uvec2 size_px{0};
+};
+
 struct ModelNode {
     std::string name;
     std::size_t model;
@@ -153,7 +160,8 @@ glm::vec3 cube_direction(std::uint32_t face, std::uint32_t column, std::uint32_t
 // Members are destroyed bottom to top, so each one may use anything declared above it.
 struct Renderer::Impl {
     Impl(Engine* created, GraphicsQuality chosen_quality)
-        : engine(created), quality(chosen_quality), camera_entity(*created), sun_entity(*created) {}
+        : engine(created), quality(chosen_quality), camera_entity(*created), sun_entity(*created),
+          overlay_camera_entity(*created) {}
 
     std::unique_ptr<Engine, EngineDeleter> engine;
     GraphicsQuality quality;
@@ -184,6 +192,14 @@ struct Renderer::Impl {
     std::map<std::size_t, GroundMesh> ground_meshes;
     std::size_t next_ground_mesh = 0;
 
+    ScopedEntity overlay_camera_entity;
+    filament::Camera* overlay_camera = nullptr;           ///< In pixels from the top left.
+    FilamentPtr<filament::VertexBuffer> overlay_vertices; ///< A unit square.
+    FilamentPtr<filament::IndexBuffer> overlay_indices;
+    FilamentPtr<filament::Scene> overlay_scene;
+    FilamentPtr<filament::View> overlay_view;
+    std::vector<Overlay> overlays;
+
     std::unique_ptr<gltfio::MaterialProvider, MaterialProviderDeleter> model_materials;
     std::unique_ptr<utils::NameComponentManager> names;
     std::unique_ptr<gltfio::AssetLoader, AssetLoaderDeleter> asset_loader;
@@ -191,7 +207,9 @@ struct Renderer::Impl {
     std::vector<ModelNode> nodes;
 
     void configure_view(float refresh_rate_hz);
+    void create_overlay_view();
     void update_projection();
+    void render_views();
     bool begin_frame() { return renderer->beginFrame(swap_chain.get()); }
 };
 
@@ -235,6 +253,7 @@ core::Result<Renderer> Renderer::create(const Target& target, GraphicsQuality qu
     engine->getTransformManager().setAccurateTranslationsEnabled(true);
 
     impl->configure_view(target.refresh_rate_hz);
+    impl->create_overlay_view();
     impl->placeholder_texture = own(
         *engine, Texture::Builder().width(1).height(1).format(Texture::InternalFormat::RGBA8).build(*engine));
     impl->placeholder_texture->setImage(
@@ -305,11 +324,53 @@ void Renderer::Impl::configure_view(float refresh_rate_hz) {
     update_projection();
 }
 
+void Renderer::Impl::create_overlay_view() {
+    const std::vector<glm::vec2> corners{{0.0F, 0.0F}, {1.0F, 0.0F}, {0.0F, 1.0F}, {1.0F, 1.0F}};
+    overlay_vertices = own(
+        *engine,
+        filament::VertexBuffer::Builder()
+            .vertexCount(4)
+            .bufferCount(1)
+            .attribute(filament::VertexAttribute::POSITION, 0, filament::VertexBuffer::AttributeType::FLOAT2)
+            .attribute(filament::VertexAttribute::UV0, 0, filament::VertexBuffer::AttributeType::FLOAT2)
+            .build(*engine));
+    overlay_vertices->setBufferAt(*engine, 0, buffer_from<filament::VertexBuffer::BufferDescriptor>(corners));
+    overlay_indices = own(*engine, filament::IndexBuffer::Builder()
+                                       .indexCount(6)
+                                       .bufferType(filament::IndexBuffer::IndexType::USHORT)
+                                       .build(*engine));
+    overlay_indices->setBuffer(*engine, buffer_from<filament::IndexBuffer::BufferDescriptor>(
+                                            std::vector<std::uint16_t>{0, 1, 2, 2, 1, 3}));
+    overlay_scene = own(*engine, engine->createScene());
+    overlay_view = own(*engine, engine->createView());
+    overlay_camera = engine->createCamera(overlay_camera_entity.get());
+    overlay_view->setName("overlay");
+    overlay_view->setScene(overlay_scene.get());
+    overlay_view->setCamera(overlay_camera);
+    // Nothing may touch the colours, and the frame below must show through.
+    overlay_view->setPostProcessingEnabled(false);
+    overlay_view->setBlendMode(filament::BlendMode::TRANSLUCENT);
+    overlay_view->setShadowingEnabled(false);
+    overlay_view->setViewport({0, 0, size_px.x, size_px.y});
+    update_projection();
+}
+
+void Renderer::Impl::render_views() {
+    renderer->render(view.get());
+    if (overlay_scene->getRenderableCount() > 0) {
+        renderer->render(overlay_view.get());
+    }
+}
+
 void Renderer::Impl::update_projection() {
     constexpr double kNearM = 0.2;
     constexpr double kFarM = 1'000'000.0; // For culling only; the depth range itself is infinite.
     const double aspect = static_cast<double>(size_px.x) / static_cast<double>(size_px.y);
     camera->setProjection(glm::degrees(vertical_fov_rad), aspect, kNearM, kFarM);
+    if (overlay_camera != nullptr) {
+        overlay_camera->setProjection(filament::Camera::Projection::ORTHO, 0.0, size_px.x, size_px.y, 0.0,
+                                      0.0, 1.0);
+    }
 }
 
 void Renderer::set_sun(const glm::vec3& to_sun) {
@@ -685,6 +746,61 @@ void Renderer::set_node_motion(NodeId node, const glm::dmat4& motion) {
                             to_filament(target.parent_from_model * motion * target.model_from_rest));
 }
 
+core::Result<OverlayId> Renderer::add_overlay(MaterialId material) {
+    Impl& r = *impl_;
+    const filament::Material& overlay = *r.materials.at(material.index).material;
+    if (!overlay.hasParameter("picture")) {
+        return core::Error{std::format("The material '{}' cannot show overlays", overlay.getName())};
+    }
+    Overlay added{nullptr, own(*r.engine, overlay.createInstance()), ScopedEntity(*r.engine)};
+    filament::RenderableManager::Builder(1)
+        .boundingBox({{0.5F, 0.5F, 0.0F}, {0.5F, 0.5F, 0.5F}})
+        .geometry(0, filament::RenderableManager::PrimitiveType::TRIANGLES, r.overlay_vertices.get(),
+                  r.overlay_indices.get())
+        .material(0, added.instance.get())
+        .blendOrder(0, static_cast<std::uint16_t>(r.overlays.size()))
+        .globalBlendOrderEnabled(0, true)
+        .culling(false)
+        .castShadows(false)
+        .receiveShadows(false)
+        .build(*r.engine, added.entity.get());
+    r.engine->getTransformManager().create(added.entity.get());
+    r.overlays.push_back(std::move(added));
+    return OverlayId{r.overlays.size() - 1};
+}
+
+void Renderer::set_overlay(OverlayId overlay, const core::Image& picture, glm::ivec2 left_top_px) {
+    Impl& r = *impl_;
+    Engine& engine = *r.engine;
+    Overlay& target = r.overlays.at(overlay.index);
+    const glm::uvec2 size_px(picture.width, picture.height);
+    if (size_px != target.size_px) {
+        FilamentPtr<Texture> texture = own(engine, Texture::Builder()
+                                                       .width(size_px.x)
+                                                       .height(size_px.y)
+                                                       .format(Texture::InternalFormat::RGBA8)
+                                                       .build(engine));
+        const filament::TextureSampler nearest(filament::TextureSampler::MagFilter::NEAREST);
+        target.instance->setParameter("picture", texture.get(), nearest);
+        target.texture = std::move(texture); // Only now is the previous one unused.
+        target.size_px = size_px;
+    }
+    target.texture->setImage(engine, 0,
+                             buffer_from<Texture::PixelBufferDescriptor>(picture.rgba, Texture::Format::RGBA,
+                                                                         Texture::Type::UBYTE));
+    const glm::dmat4 placed =
+        glm::scale(glm::translate(glm::dmat4(1.0), glm::dvec3(left_top_px, 0.0)), glm::dvec3(size_px, 1.0));
+    filament::TransformManager& transforms = engine.getTransformManager();
+    transforms.setTransform(transforms.getInstance(target.entity.get()), to_filament(placed));
+    if (!r.overlay_scene->hasEntity(target.entity.get())) {
+        r.overlay_scene->addEntity(target.entity.get());
+    }
+}
+
+void Renderer::hide_overlay(OverlayId overlay) {
+    impl_->overlay_scene->remove(impl_->overlays.at(overlay.index).entity.get());
+}
+
 void Renderer::set_camera(const CameraView& view) {
     impl_->camera->setModelMatrix(to_filament(view.render_from_camera));
     if (view.vertical_fov_rad != impl_->vertical_fov_rad) {
@@ -696,6 +812,7 @@ void Renderer::set_camera(const CameraView& view) {
 void Renderer::resize(glm::uvec2 size_px) {
     impl_->size_px = glm::max(size_px, glm::uvec2(1));
     impl_->view->setViewport({0, 0, impl_->size_px.x, impl_->size_px.y});
+    impl_->overlay_view->setViewport({0, 0, impl_->size_px.x, impl_->size_px.y});
     impl_->update_projection();
 }
 
@@ -707,7 +824,7 @@ bool Renderer::draw() {
     if (!r.begin_frame()) {
         return false;
     }
-    r.renderer->render(r.view.get());
+    r.render_views();
     r.renderer->endFrame();
     return true;
 }
@@ -724,7 +841,7 @@ core::Result<core::Image> Renderer::draw_and_capture() {
         r.engine->flushAndWait();
         std::this_thread::sleep_for(std::chrono::milliseconds(1));
     }
-    r.renderer->render(r.view.get());
+    r.render_views();
 
     core::Image image{r.size_px.x, r.size_px.y, {}};
     image.rgba.resize(std::size_t{4} * image.width * image.height);
