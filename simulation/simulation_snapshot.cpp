@@ -34,6 +34,9 @@ AircraftState interpolated(const SimulationSnapshot& snapshot, double fraction) 
         t == 1.0 ? b.angle_of_attack_rad : std::remainder(a.angle_of_attack_rad + t * delta, kTurn);
     state.sideslip_rad = std::lerp(a.sideslip_rad, b.sideslip_rad, t);
     state.load_factor = std::lerp(a.load_factor, b.load_factor, t);
+    for (std::size_t i = 0; i < state.wheels.size(); ++i) {
+        state.wheels[i].compression_m = std::lerp(a.wheels[i].compression_m, b.wheels[i].compression_m, t);
+    }
     return state;
 }
 

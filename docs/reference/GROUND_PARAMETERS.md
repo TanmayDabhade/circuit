@@ -1,0 +1,51 @@
+# Ground model inputs
+
+These are provisional simulation inputs. They are unsuitable for operating or maintaining a real aircraft.
+Only numerical parameters were taken from the following public references. No external code or assets are required.
+
+## Sources and differences
+
+- **F-16C** uses the FlightGear F-16 Block 50 [mass data](https://github.com/NikolaiVChr/f16/blob/efde1c4108a963220cce5f6f76b1bfb7f15c02ac/Systems/jsb-mass-50.xml)
+  and [contacts](https://github.com/NikolaiVChr/f16/blob/efde1c4108a963220cce5f6f76b1bfb7f15c02ac/Systems/jsb-ground-reactions.xml).
+  Subtract the 8.5 inch centre station from wheel stations −3.02153 and 0.56097 m.
+  Use a symmetric 2.35070 m track and centre the nose tire. Circuit's main wheel nodes are 1.72 m
+  aft of the asset origin in the rest pose. Aligning that axle gives a centre offset of +1.37493 m
+  along body Z. This leaves about 4 cm longitudinal mismatch at the nose. Steering limit 32°.
+- **C172S** uses the [JSBSim C172R](https://github.com/JSBSim-Team/jsbsim/blob/498e1d0ce37b892dd0ee0d1836b1e15c6b8e963b/aircraft/c172r/c172r.xml)
+  as a related-variant proxy. Nose, centre and main stations are −6.8, 39 and 58.2 inches.
+  Track is 86 inches. The 10° steering limit describes direct steering. Ignore the tail skid.
+- **DA40 NG** uses the [FlightGear DA40 NG](https://github.com/sryu1/DA40/blob/0d50a457edb203b9ac6058b41cac1b33922acf28/da40ng-jsb.xml)
+  alpha model. Nose, centre and main stations are −3.03444, −1.642 and −1.25862 m.
+  Track is 2.89214 m. Centre the nose wheel. The 360° caster designation is modeled as a freely
+  aligning nose wheel with no pedal steering. Use differential braking. The source describes its
+  yaw inertia as tuned for taxi behaviour.
+- **F/A-18C** uses the [FlightGear Hornet](https://github.com/SammySkycrafts/F-18C/blob/a26d89f456a37ca96e45aa3b830ce0f07884f9e9/F-18-yasim.xml)
+  for a 5.10 m wheelbase and 3.14 m track. Assume that model's origin is at the mass centre,
+  3 m behind the nose wheel. Use the diagonal inertias from the [NASA F-18 HARV model mirror](https://github.com/jmoriarty221B/Thesis/blob/1f6508b8b30affc626eec2dfa72ac3f8247efa03/F-18%20HARV/References/NASA%20F-18%20Model/90471main_HARV_model.m)
+  as a research-variant proxy. The Hornet reference provides relative spring and damping factors.
+  For an initial SI estimate scale the F-16 coefficients by 16000/12000, the ratio of Circuit full
+  masses, to preserve the vertical natural frequency and damping ratio of the combined springs.
+  Borrow its grip limits. Match the old low-speed steering gain using atan(5.10 × 0.65 / 4).
+  The mass-centre position, strut response, grip and steering need validation against F/A-18C data.
+
+## Reproduction
+
+| Type | Roll, pitch, yaw (slug ft²) | Spring nose/main (lbf/ft) | Damping nose/main (lbf s/ft) | Grip nose/main |
+| --- | --- | --- | --- | --- |
+| F-16C | 9007.5, 49956, 56770 | 17250/37500 | 4250/7500 | 0.6/0.8 |
+| C172S | 948, 1346, 1967 | 1800/5400 | 600/1600 | 0.8/0.8 |
+| DA40 NG | 900, 1200, 5000 | 4600/3400 | 800/1200 | 0.8/0.6 |
+| F/A-18C | 22632.6, 174246.3, 189336.4 | scaled above | scaled above | 0.6/0.8 |
+
+Multiply inertia by 1.3558179483314 and map pitch, yaw, roll onto body X, Y, Z. Neglect cross products
+of inertia. Multiply spring and damping values by 4.4482216152605 / 0.3048. Grip uses peak static
+friction on a dry paved surface. Rolling resistance remains the profile's paved coefficient.
+The common axle cornering slope uses the small-angle derivative of the
+[JSBSim tire curve](https://github.com/JSBSim-Team/jsbsim/blob/498e1d0ce37b892dd0ee0d1836b1e15c6b8e963b/src/models/FGLGear.cpp),
+0.06 × 2.8 × main grip × 180/π per radian. The combined tire force is capped at each wheel's own grip.
+
+For physics-only profiles, place the origin at the horizontal mass centre. Use Circuit's loaded
+origin height as the reference. At configured empty + payload + full fuel weight W, the nose carries
+W × main aft distance / wheelbase and the mains split the rest. Add each static load divided by
+its spring rate to the reference height for the unloaded wheel reach. Hold those lengths fixed
+during fuel burn. Mass changes during flight, while mass centre and inertia remain fixed.

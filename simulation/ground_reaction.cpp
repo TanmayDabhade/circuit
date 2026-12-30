@@ -29,7 +29,8 @@ GroundReaction resolve_ground_reaction(const GroundRig& rig, AircraftState& stat
                      [](const WheelSupport& w) { return w.normal_n > 0; }))
         return {};
     const TireParameters tires{
-        mass_kg, inertia.y, rig.steer_limit_rad, rig.rolling_coefficient, rig.cornering_per_rad, rig.grip};
+        mass_kg,  inertia.y,      rig.steer_limit_rad, rig.rolling_coefficient, rig.cornering_per_rad,
+        rig.grip, rig.free_caster};
     const auto planar =
         resolve_tires(legs, vertical.wheels, tires,
                       {glm::dot(velocity, right), glm::dot(velocity, forward), omega.y}, controls, dt_s);

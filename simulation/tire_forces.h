@@ -29,6 +29,7 @@ struct TireParameters {
     double rolling_coefficient;
     double cornering_per_rad; ///< Lateral stiffness divided by normal load.
     std::array<double, 3> grip;
+    bool free_caster = false;
 };
 
 /// Begin with runway-frame velocities after external forces. Each main brake acts independently.
