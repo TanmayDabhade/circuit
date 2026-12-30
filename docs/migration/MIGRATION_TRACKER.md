@@ -88,3 +88,11 @@ The three additional profiles use `load_aircraft_configuration`. They have no vi
 as a renderable aircraft is an error. Payload is selected before constructing the simulation. Fuel mass
 then decreases during the flight. The calculations do not simulate weapon release, drag from stores or
 different fuel chemistry.
+
+### Swept contact (G1)
+
+The origin follows the ECEF segment between ticks. The sweep probes at most 0.75 m apart for paths up to
+96 m per tick, then bisects the first detected crossing to 0.01 mm. On a height discontinuity the hit
+uses the raised side. N08 tests cover a two-metre lip and 300 m/s descents on flat and inclined ground.
+A point query cannot exclude narrower intervening features or detect wingtip collisions. Exact arbitrary
+terrain sweeps would need access to terrain geometry or a conservative bound from the world.

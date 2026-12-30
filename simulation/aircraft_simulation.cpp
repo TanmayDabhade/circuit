@@ -4,6 +4,7 @@
 #include "simulation/geodesy.h"
 #include "simulation/propulsion.h"
 #include "simulation/rotation.h"
+#include "simulation/surface_sweep.h"
 
 #include <algorithm>
 #include <cmath>
@@ -107,12 +108,15 @@ void AircraftSimulation::move_actuators(AircraftState& state, const AircraftCont
 }
 
 void AircraftSimulation::resolve_ground_contact(AircraftState& state, const SurfaceQuery& surface) {
-    GeodeticPosition position = geodetic_from_ecef(state.position_ecef_m);
-    const SurfaceSample ground = surface.sample(position);
-    const double resting_height_m = ground.height_m + configuration_.origin_height_m;
-    if (position.height_m > resting_height_m) {
+    const auto hit = sweep_surface(surface, snapshot_.previous.position_ecef_m, state.position_ecef_m,
+                                   configuration_.origin_height_m);
+    if (!hit)
         return;
-    }
+    auto position = hit->position;
+    const auto& ground = hit->surface;
+    const double resting_height_m = ground.height_m + configuration_.origin_height_m;
+    state.ecef_from_body =
+        glm::normalize(glm::slerp(snapshot_.previous.ecef_from_body, state.ecef_from_body, hit->fraction));
     const double closing_speed_m_s = -glm::dot(state.velocity_ecef_m_s, ground.normal_ecef);
     events_.push(
         {SimulationEventKind::kSurfaceContact, snapshot_.clock.tick, std::max(closing_speed_m_s, 0.0)});

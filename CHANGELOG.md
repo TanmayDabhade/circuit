@@ -17,6 +17,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions fol
 Version 0.0.1 is not tagged or released. It waits for validation on Windows.
 
 ### Changed
+- Ground contact checks the path within each tick and resolves the first sampled crossing (N08).
 
 - Key presses act in the simulation step in which they happened, so handling no longer depends on the frame rate (N01).
 - Simulation contract v2 requires flight parameters in aircraft files and exposes flap angles, angle of attack, sideslip and load factor in snapshots.
