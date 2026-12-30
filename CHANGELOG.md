@@ -17,6 +17,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions fol
 - Keys for throttle, flaps, gear and wheel brakes, listed by `--help`. The throttle moves with simulated time, not with frames.
 - `--record` and `--replay` save and repeat the flight controls of every simulation step.
 - Chase, cockpit and fly-by cameras on 8, 9 and 0, and as `--view` names. The inspection camera follows the aircraft.
+- Gamepads and joysticks, with a dead zone and a softer response around the middle. No device has been tried by a person yet.
 - Body rate response, angle and load limiters, and a clean level flight trim solver.
 - F-16C, F/A-18C, C172S and DA40NG physics profiles, with 22 legacy replay tests. Only the F-16C has a visual model.
 

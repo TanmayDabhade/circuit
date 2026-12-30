@@ -14,6 +14,10 @@ target_link_libraries(circuit_window_tests PRIVATE circuit_engine catch2 SDL3::S
 catch_discover_tests(circuit_window_tests DISCOVERY_MODE PRE_TEST
     PROPERTIES LABELS "window" RESOURCE_LOCK gpu TIMEOUT 120)
 
+add_executable(circuit_controller_tests test_controllers.cpp)
+target_link_libraries(circuit_controller_tests PRIVATE circuit_engine catch2 SDL3::SDL3-static)
+catch_discover_tests(circuit_controller_tests DISCOVERY_MODE PRE_TEST PROPERTIES TIMEOUT 120)
+
 add_test(NAME "Installed data files verify" COMMAND circuit --check-resources)
 add_test(NAME "Unknown options are refused" COMMAND circuit --no-such-option)
 set_tests_properties("Unknown options are refused" PROPERTIES WILL_FAIL ON)

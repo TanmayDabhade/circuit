@@ -5,6 +5,8 @@ namespace circuit::input {
 void InputState::begin_frame() {
     pressed_.fill(false);
     key_changes_.clear();
+    axis_moved_.fill(false);
+    axis_changes_.clear();
     mouse_motion_ = glm::vec2(0.0F);
     wheel_ = 0.0F;
 }
@@ -24,7 +26,24 @@ void InputState::release_all(std::chrono::nanoseconds time) {
     for (std::size_t i = 0; i < down_.size(); ++i) {
         set_key(static_cast<Key>(i), false, time);
     }
+    center_axes(time);
     orbit_button_ = false;
+}
+
+void InputState::set_axis(Axis axis, float value, std::chrono::nanoseconds time) {
+    if (value == axes_[index(axis)]) {
+        return;
+    }
+    axes_[index(axis)] = value;
+    axis_moved_[index(axis)] = true;
+    axis_changes_.push_back({time, axis, value});
+}
+
+void InputState::center_axes(std::chrono::nanoseconds time) {
+    for (const Axis axis :
+         {Axis::kLeftX, Axis::kLeftY, Axis::kRightX, Axis::kLeftTrigger, Axis::kRightTrigger}) {
+        set_axis(axis, 0.0F, time);
+    }
 }
 
 } // namespace circuit::input

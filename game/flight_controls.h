@@ -5,8 +5,8 @@
 
 namespace circuit::game {
 
-/// The keyboard as a cockpit. Stick, pedals and brakes spring back when their keys are released; throttle,
-/// flap and gear levers stay where they were left, also when the window loses focus.
+/// Keyboard, gamepad and joystick as a cockpit. Stick, pedals and brakes spring back when their keys are
+/// released; throttle, flap and gear levers stay where they were left, also when the window loses focus.
 ///
 /// Stick keys give full deflection; the simulation moves the surfaces at their own rate.
 class FlightControls {
