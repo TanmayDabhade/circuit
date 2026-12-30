@@ -71,7 +71,8 @@ precision, Catch2 for tests. The simulation runs at a fixed 60 Hz and does not k
 - The aircraft cannot roll, take off or land: touching the ground stops it where it is. On the runway the throttle only burns fuel.
 - The ground ends 20 km from the runway.
 - No rolling wheels, sound, menu, gamepad support or terrain.
-- Landing gear and canopy do not move, and only the most detailed aircraft model is used.
+- With the gear up, a bar of each main leg still shows below the fuselage. The defect is in the model.
+- Canopy and speedbrakes do not move, and only the most detailed aircraft model is used.
 - Small stencils on the right side of the F-16C fuselage are upside down. The defect is in the model.
 - Time of day and weather are fixed.
 - Nobody has seen the application run on Windows, with Vulkan, or on Apple Silicon. CI only compiles it and runs tests

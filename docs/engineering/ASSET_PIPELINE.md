@@ -32,7 +32,8 @@ errors, and nothing has a silent default.
 `model.nose_azimuth_deg` says which way the nose points in the file: 0 for -Z, 90 for +X, -90 for -X.
 `model.origin_m` is the model point that coincides with the aircraft origin.
 A control surface has a hinge line from `hinge_a_m` to `hinge_b_m` in model coordinates and an angle for full deflection of
-each control, right-handed about that line. `tests/test_aircraft_and_world.cpp` checks that every edge moves the right way.
+each control, right-handed about that line. `trailing_flap` and `leading_flap` are its angle for each degree of flap.
+`model.gear_parts` names the joints of the landing gear, each with its `pivot_m` and its rotation when stowed. `tests/test_aircraft_and_world.cpp` checks that every edge moves the right way.
 
 ## The F-16C
 

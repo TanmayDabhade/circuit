@@ -8,6 +8,8 @@
 #include <cmath>
 #include <filesystem>
 #include <glm/geometric.hpp>
+#include <glm/gtc/quaternion.hpp>
+#include <map>
 #include <string>
 
 using namespace circuit;
@@ -70,7 +72,7 @@ TEST_CASE("The F-16C definition loads", "[aircraft]") {
     CHECK(definition.configuration.id == "f16c");
     CHECK(definition.configuration.empty_mass_kg == 8570.0);
     CHECK(definition.configuration.origin_height_m == 1.6);
-    CHECK(definition.model.surfaces.size() == 5);
+    CHECK(definition.model.surfaces.size() == 7);
 }
 
 TEST_CASE("Definition mistakes are errors, not defaults", "[aircraft]") {
@@ -86,6 +88,8 @@ TEST_CASE("Definition mistakes are errors, not defaults", "[aircraft]") {
     CHECK_THAT(message(good + "\nmass.empty = 1\n"), ContainsSubstring("unknown key 'mass.empty'"));
     CHECK_THAT(message(replaced(good, "5.79 2.47 0", "6.91 4.79 0")),
                ContainsSubstring("distinct hinge points"));
+    CHECK_THAT(message(replaced(good, "0 0 0.924274 0.381729", "0 0 0.92 0.92")),
+               ContainsSubstring("'gear.Gear_Nose.stowed_xyzw' is not a rotation"));
 }
 
 TEST_CASE("The model is turned to body axes with its origin at the wheels plus the gear height",
@@ -115,6 +119,55 @@ TEST_CASE("Control surfaces move the right way", "[aircraft]") {
     right_pedal.rudder = 1.0;
     CHECK(trailing_edge_motion("Rudder", right_pedal).x > 0.3);
     CHECK(glm::length(trailing_edge_motion("Rudder", {})) < 1e-12);
+}
+
+TEST_CASE("Flaps go down on both wings, at the trailing and the leading edge", "[aircraft]") {
+    simulation::AircraftState flaps;
+    flaps.trailing_edge_flap_rad = glm::radians(20.0);
+    // A point 1 m behind the hinge drops by sin 20 degrees; the hinge's slight sweep and dihedral take under
+    // 2%.
+    CHECK_THAT(trailing_edge_motion("Flaperon_L", flaps).y, WithinAbs(-0.342, 0.007));
+    CHECK_THAT(trailing_edge_motion("Flaperon_R", flaps).y, WithinAbs(-0.342, 0.007));
+    CHECK(glm::length(trailing_edge_motion("Leading_Flap_L", flaps)) == 0.0);
+
+    simulation::AircraftState nose_flaps;
+    nose_flaps.leading_edge_flap_rad = glm::radians(20.0);
+    // This point lies behind the leading-edge hinge, so it rises where the flap itself goes down.
+    const glm::dvec3 left = trailing_edge_motion("Leading_Flap_L", nose_flaps);
+    const glm::dvec3 right = trailing_edge_motion("Leading_Flap_R", nose_flaps);
+    CHECK(left.y > 0.25);
+    CHECK_THAT(right.y, WithinAbs(left.y, 1e-3));
+}
+
+TEST_CASE("Gear parts reach the poses of the reference at both ends", "[aircraft]") {
+    // docs/reference/F16C_MODEL.md, x y z w, transcribed from the Rust simulator. R1 allows 0.1 degrees.
+    const std::map<std::string, glm::dquat> reference = {
+        {"Gear_Nose", {0.38173, 0.0, 0.0, 0.92427}},
+        {"Gear_Main_L", {0.79182, -0.16966, 0.26936, 0.52123}},
+        {"Gear_Main_R", {0.79182, 0.16966, -0.26936, 0.52123}},
+        {"Wheel_Main_L", {0.67987, -0.43994, 0.17810, -0.55903}},
+        {"Wheel_Main_R", {0.67987, 0.43994, -0.17810, -0.55903}},
+        {"Door_Nose", glm::angleAxis(glm::radians(-90.0), glm::dvec3(1.0, 0.0, 0.0))},
+        {"Door_Main_L", glm::angleAxis(glm::radians(90.0), glm::dvec3(1.0, 0.0, 0.0))},
+        {"Door_Main_R", glm::angleAxis(glm::radians(-90.0), glm::dvec3(1.0, 0.0, 0.0))},
+    };
+    const auto definition = f16();
+    REQUIRE(definition.model.gear.size() == reference.size());
+    for (const aircraft::GearPart& part : definition.model.gear) {
+        CAPTURE(part.node);
+        simulation::AircraftState state;
+        state.gear_extension = 1.0;
+        const glm::dmat4 down = aircraft::gear_rotation(part, state);
+        CHECK(glm::length(down * glm::dvec4(1.0, 2.0, 3.0, 1.0) - glm::dvec4(1.0, 2.0, 3.0, 1.0)) < 1e-12);
+
+        state.gear_extension = 0.0;
+        const glm::dmat4 up = aircraft::gear_rotation(part, state);
+        const glm::dquat error =
+            glm::quat_cast(glm::dmat3(up)) * glm::conjugate(glm::normalize(reference.at(part.node)));
+        CHECK(2.0 * std::acos(std::min(std::abs(error.w), 1.0)) < glm::radians(0.1));
+        const glm::dvec4 pivot(part.pivot, 1.0);
+        CHECK(glm::length(up * pivot - pivot) < 1e-12);
+    }
 }
 
 TEST_CASE("Runway meshes have the stated dimensions and face up", "[world]") {

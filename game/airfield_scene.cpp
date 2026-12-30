@@ -94,6 +94,13 @@ core::Result<AirfieldScene> AirfieldScene::load(rendering::Renderer& renderer,
         }
         scene.surfaces_.push_back({surface, node.value()});
     }
+    for (const aircraft::GearPart& part : scene.definition_.model.gear) {
+        const auto node = renderer.find_node(scene.model_, part.node);
+        if (!node) {
+            return node.error();
+        }
+        scene.gear_.push_back({part, node.value()});
+    }
     scene.present(1.0);
     return scene;
 }
@@ -112,6 +119,9 @@ void AirfieldScene::present(double fraction) {
     renderer_->set_model_transform(model_, render_from_body * aircraft::body_from_model(definition_.model));
     for (const MovingSurface& surface : surfaces_) {
         renderer_->set_node_motion(surface.node, aircraft::surface_rotation(surface.definition, state));
+    }
+    for (const MovingGear& part : gear_) {
+        renderer_->set_node_motion(part.node, aircraft::gear_rotation(part.definition, state));
     }
 }
 

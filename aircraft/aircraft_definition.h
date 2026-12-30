@@ -4,6 +4,7 @@
 #include "simulation/aircraft_configuration.h"
 
 #include <filesystem>
+#include <glm/gtc/quaternion.hpp>
 #include <glm/vec3.hpp>
 #include <string>
 #include <string_view>
@@ -15,10 +16,19 @@ namespace circuit::aircraft {
 struct ControlSurface {
     std::string node; ///< Name of the joint in the model.
     glm::dvec3 hinge_a{0.0};
-    glm::dvec3 hinge_b{0.0};   ///< Positive angles turn right-handed about the direction from a to b.
-    double elevator_rad = 0.0; ///< Angle at full back stick.
-    double aileron_rad = 0.0;  ///< Angle at full right stick.
-    double rudder_rad = 0.0;   ///< Angle at full right pedal.
+    glm::dvec3 hinge_b{0.0};    ///< Positive angles turn right-handed about the direction from a to b.
+    double elevator_rad = 0.0;  ///< Angle at full back stick.
+    double aileron_rad = 0.0;   ///< Angle at full right stick.
+    double rudder_rad = 0.0;    ///< Angle at full right pedal.
+    double trailing_flap = 0.0; ///< Angle for each radian of trailing-edge flap.
+    double leading_flap = 0.0;  ///< Angle for each radian of leading-edge flap.
+};
+
+/// A leg, wheel or door of the landing gear. The model file shows the gear down.
+struct GearPart {
+    std::string node;
+    glm::dvec3 pivot{0.0};                 ///< The joint, in the model file's axes, with the gear down.
+    glm::dquat stowed{1.0, 0.0, 0.0, 0.0}; ///< Turn from gear down to gear up, before the turn of its parent.
 };
 
 struct ModelDefinition {
@@ -28,6 +38,7 @@ struct ModelDefinition {
     /// The point of the model that coincides with the aircraft origin.
     glm::dvec3 origin_m{0.0};
     std::vector<ControlSurface> surfaces;
+    std::vector<GearPart> gear;
 };
 
 /// One aircraft type: what the simulation needs and what the renderer needs, from one data file.

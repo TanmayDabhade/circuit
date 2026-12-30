@@ -42,6 +42,11 @@ private:
         rendering::NodeId node;
     };
 
+    struct MovingGear {
+        aircraft::GearPart definition;
+        rendering::NodeId node;
+    };
+
     AirfieldScene(rendering::Renderer& renderer, aircraft::AircraftDefinition definition,
                   const world::FlatAirfieldSurface& ground, const FlightStart& start);
 
@@ -54,6 +59,7 @@ private:
     AircraftPose pose_;
     rendering::ModelId model_{0};
     std::vector<MovingSurface> surfaces_;
+    std::vector<MovingGear> gear_;
 };
 
 } // namespace circuit::game
