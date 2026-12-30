@@ -250,7 +250,7 @@ glm::vec3 SkyModel::integrate(float altitude_m, const glm::vec3& direction, cons
 float exposure_gain(float ground_illuminance_lux) {
     constexpr float kDaylightLux = 50'000.0F;
     // Chosen by eye on pictures of this model alone: sunset comes out two stops darker than day.
-    constexpr float kAdaptation = 0.75F;
+    constexpr float kAdaptation = 0.82F;
     return std::pow(kDaylightLux / std::clamp(ground_illuminance_lux, 1e-5F, kDaylightLux), kAdaptation);
 }
 

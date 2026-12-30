@@ -121,7 +121,7 @@ TEST_CASE("Exposure leaves daylight alone and never makes a darker scene brighte
         CHECK(shown <= previous);
         previous = shown;
     }
-    // At 10,000 times less light, 10,000^0.25 = 10 times darker.
-    CHECK_THAT(5.0F * rendering::exposure_gain(5.0F), WithinRel(5'000.0F, 1e-3F));
+    // At 10,000 times less light, 10,000^0.18 = 5.248 times darker.
+    CHECK_THAT(5.0F * rendering::exposure_gain(5.0F), WithinRel(50'000.0F / 5.248F, 1e-3F));
     CHECK(std::isfinite(rendering::exposure_gain(0.0F)));
 }
