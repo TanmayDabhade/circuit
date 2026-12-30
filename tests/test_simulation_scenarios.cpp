@@ -254,6 +254,9 @@ void replay(const std::string& id) {
     controls.throttle = s.throttle;
     // Undo the rounded legacy conversion constant only for the comparison model.
     if (auto* prop = std::get_if<PistonParameters>(&config.engine)) {
+        // The historical fixture predates the advance-ratio curve and new static caps.
+        prop->reference_rpm = 0;
+        prop->static_thrust_n = config.id == "c172s" ? 1700 : 2100;
         prop->trim_m_s = std::round(prop->trim_m_s * 3600 / 1852) / kKnots;
         config.response.approach_m_s = std::round(config.response.approach_m_s * 3600 / 1852) / kKnots;
     }

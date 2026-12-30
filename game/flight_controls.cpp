@@ -8,22 +8,19 @@
 namespace circuit::game {
 namespace {
 
-using input::Axis;
-using input::Key;
-
 /// Same lever speed as the Rust simulator: 0.6 of full travel per second (docs/engineering/CODEX_HANDOFF.md).
 constexpr double kThrottlePerStep = 0.6 / simulation::kStepsPerSecond;
-
-/// Keys and stick together, at most full deflection.
-double deflection(const input::InputState& keys, Key negative, Key positive, Axis axis) {
-    return std::clamp(static_cast<double>(keys.axis(negative, positive)) +
-                          axis_response(static_cast<double>(keys.axis(axis))),
-                      -1.0, 1.0);
-}
 
 } // namespace
 
 simulation::AircraftControls FlightControls::step(const input::InputState& keys) {
+    using input::Axis;
+    using input::Key;
+    const auto deflection = [&](Key negative, Key positive, Axis axis) {
+        return std::clamp(static_cast<double>(keys.axis(negative, positive)) +
+                              axis_response(static_cast<double>(keys.axis(axis))),
+                          -1.0, 1.0);
+    };
     if (keys.pressed(Key::kLeftBracket)) {
         levers_.flap_setting = std::max(levers_.flap_setting - 1, 0);
     }
@@ -44,9 +41,9 @@ simulation::AircraftControls FlightControls::step(const input::InputState& keys)
     levers_.throttle = std::clamp(levers_.throttle + throttle_direction * kThrottlePerStep, 0.0, 1.0);
 
     simulation::AircraftControls controls = levers_;
-    controls.pitch = deflection(keys, Key::kUp, Key::kDown, Axis::kLeftY);
-    controls.roll = deflection(keys, Key::kLeft, Key::kRight, Axis::kLeftX);
-    controls.yaw = deflection(keys, Key::kZ, Key::kX, Axis::kRightX);
+    controls.pitch = deflection(Key::kUp, Key::kDown, Axis::kLeftY);
+    controls.roll = deflection(Key::kLeft, Key::kRight, Axis::kLeftX);
+    controls.yaw = deflection(Key::kZ, Key::kX, Axis::kRightX);
     const bool both_brakes = keys.down(Key::kB);
     controls.brake_left = both_brakes || keys.down(Key::kComma) ? 1.0 : 0.0;
     controls.brake_right = both_brakes || keys.down(Key::kPeriod) ? 1.0 : 0.0;

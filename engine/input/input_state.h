@@ -44,6 +44,7 @@ enum class Key {
     kRightBracket,
     kComma,
     kPeriod,
+    kH,
     kF3,
     kF12,
     kShift,

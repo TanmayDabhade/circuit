@@ -6,6 +6,7 @@
 #include "game/flight_step.h"
 #include "game/frame_statistics.h"
 #include "game/orbit_camera.h"
+#include "game/panel.h"
 #include "game/settings.h"
 #include "world/airfield.h"
 
@@ -331,4 +332,26 @@ TEST_CASE("Keyboard back stick lifts both jets off the runway under power", "[ga
         REQUIRE(liftoff > 0);
         REQUIRE(liftoff <= 1080);
     }
+}
+
+TEST_CASE("Flight panel reads true heading, attitude and local rates from the displayed state",
+          "[game][panel]") {
+    const simulation::GeodeticPosition p{0.8, -1.1, 304.8};
+    const simulation::LocalFrame frame(p);
+    simulation::AircraftState s;
+    s.position_ecef_m = simulation::ecef_from_geodetic(p);
+    s.ecef_from_body = frame.ecef_from_local() * simulation::local_from_body(glm::radians(90.), 0.1, -0.2);
+    s.velocity_ecef_m_s = frame.vector_to_ecef({0, 5.08, 0});
+    const auto d = game::instruments(s);
+    CHECK(d.heading_deg == 90);
+    CHECK_THAT(d.speed_kt, WithinAbs(0, 1e-9));
+    // Double precision round trip at Earth radius, with a microfoot altitude budget.
+    CHECK_THAT(d.altitude_ft, WithinAbs(1000, 1e-6));
+    CHECK_THAT(d.climb_fpm, WithinAbs(1000, 1e-9));
+    CHECK_THAT(d.pitch_rad, WithinAbs(0.1, 1e-12));
+    CHECK_THAT(d.bank_rad, WithinAbs(-0.2, 1e-12));
+    const auto image = game::instrument_panel(s);
+    CHECK(image.rgba.size() == 640 * 208 * 4);
+    s.throttle = 1;
+    CHECK(game::instrument_panel(s).rgba != image.rgba);
 }
