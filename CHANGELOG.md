@@ -6,6 +6,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions fol
 
 ### Added
 
+- Back stick raises the nose at takeoff speed while the main wheels still support the aircraft.
 - Deployed wheels support taxi, pedal steering, independent main brakes and rolling touchdown.
 - Three-wheel suspension solver with separate contact heights and normal loads for headless tests.
 - A tire-force solver limits steering and differential braking by wheel load and grip.

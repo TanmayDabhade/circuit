@@ -43,6 +43,7 @@ struct AircraftState {
 
     std::array<WheelState, 3> wheels{}; ///< Nose, left main, right main.
     bool on_ground = false;             ///< At least one wheel is in contact.
+    double since_liftoff_s = 3.0;       ///< Pitch response blends to airborne authority over three seconds.
 };
 
 /// Body rates with the signs a pilot expects: nose up, nose right, right wing down positive.

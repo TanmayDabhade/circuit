@@ -3,9 +3,9 @@
 A native flight simulator for macOS and Windows, written in C++20. The goal of the first full release is one complete
 circuit: start, taxi, take off, fly the pattern and land.
 
-**Version 0.0.1 is a foundation, not a game yet.** An F-16C stands on a runway under a computed sky, its control surfaces
-follow the keyboard, and you can look at it from any side. It cannot fly yet: the flight model
-runs, but the wheels do not roll, so the aircraft never leaves its place.
+The F-16C starts on the runway in chase view. Hold `=` to reach full throttle, then hold
+**Down Arrow** to pull back. The nose rises as airspeed builds. Ease off after liftoff.
+Press `8` to return to chase view.
 
 | Platform | Status |
 | --- | --- |
@@ -68,8 +68,7 @@ precision, Catch2 for tests. The simulation runs at a fixed 60 Hz and does not k
 
 ## Known limitations
 
-- The parked aircraft does not move. Throttle, flap, gear and brake keys reach the simulation, but only fuel burn responds and
-  nothing on screen shows it.
+- Takeoff distance and rotation speed still need comparison with published performance.
 - No rolling wheels, sound, menu, gamepad support or terrain.
 - Landing gear and canopy do not move, and only the most detailed aircraft model is used.
 - Small stencils on the right side of the F-16C fuselage are upside down. The defect is in the model.
