@@ -1,6 +1,6 @@
 # 0006 Generated terrain, not survey data
 
-**Status:** proposed, December 2026. The project owner has not decided yet; T2 and A1 wait for it.
+**Status:** accepted by the project owner, December 2026
 
 **Context.** Terrain can come from a height function, as in the old simulator, or from survey data of a real region. The
 choice fixes what a fresh clone contains, what the package weighs and whether the airport of v0.0.6 can be a real one.
@@ -19,7 +19,7 @@ choice fixes what a fresh clone contains, what the package weighs and whether th
 **Memory** does not depend on the choice. A tile of 65 x 65 vertices with a skirt has 4,485 vertices; at 32 bytes each that is
 144 KB, so the 900 tiles the old simulator kept take 130 MB on the GPU, and as much again if the surface query keeps its own copy.
 
-**Decision (proposed).** Port the height function. Keep the tile tree, drawing and surface query behind one interface that returns
+**Decision.** Port the height function. Keep the tile tree, drawing and surface query behind one interface that returns
 height and ground kind at a position, so a reader of survey data can replace the function later without touching them.
 
 **Reasons.** It needs no download, no licence work and no data repair, runs the same offline, and its port can be tested on
@@ -29,9 +29,6 @@ either way.
 **Consequences.**
 
 - The landscape is fictional. The first airport is then one of the 22 fictional fields, and "one real airport" in the roadmap
-  for v0.0.6 has to become "one complete airport". With survey data it could stay.
+  for v0.0.6 becomes "one complete airport".
 - The known defects of the old terrain are not copied: physics answers from the drawn triangles, not from the function.
 - Heights may differ by up to 1 cm between platforms, because `sin` and rounding do.
-
-**If the owner prefers a real place,** T2 becomes a data reader for one region of about one degree square, chosen together with its
-airport, and this record is rewritten with the source, its licence text and its checksum.

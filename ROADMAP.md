@@ -43,7 +43,7 @@ Tasks for each version are in `docs/engineering/BACKLOG.md`. Each version is don
 
 ## v0.0.6 Airport
 
-- One real airport: runways, taxiways, signs, lights, buildings, approach guidance
+- One complete airport, fictional like the terrain (decision 0006): runways, taxiways, signs, lights, buildings, approach guidance
 - Night, dawn and dusk lighting
 - Engine, wind and ground sounds
 
