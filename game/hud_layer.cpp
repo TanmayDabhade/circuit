@@ -18,8 +18,8 @@ core::Result<HudLayer> HudLayer::load(rendering::Renderer& renderer, const core:
         return material.error();
     }
     HudLayer layer(renderer);
-    for (rendering::OverlayId* const overlay :
-         {&layer.readout_overlay_, &layer.message_overlay_, &layer.statistics_overlay_}) {
+    for (rendering::OverlayId* const overlay : {&layer.readout_overlay_, &layer.message_overlay_,
+                                                &layer.statistics_overlay_, &layer.menu_overlay_}) {
         const auto added = renderer.add_overlay(material.value());
         if (!added) {
             return added.error();
@@ -45,7 +45,7 @@ void HudLayer::show_statistics(const std::optional<FrameStatistics::Summary>& no
     statistics_ = now;
 }
 
-void HudLayer::update(glm::uvec2 window_px) {
+void HudLayer::update(glm::uvec2 window_px, Menu& menu) {
     const bool resized = window_px != window_px_;
     window_px_ = window_px;
     const int edge = static_cast<int>(hud_capital_px(window_px));
@@ -71,6 +71,12 @@ void HudLayer::update(glm::uvec2 window_px) {
                                    {across - static_cast<int>(image.width) - edge, edge});
         }
     }
+    if (menu.is_open() && (menu.changed() || resized || !menu_shown_)) {
+        renderer_->set_overlay(menu_overlay_, menu.image(window_px), menu.left_top_px(window_px));
+    } else if (!menu.is_open() && menu_shown_) {
+        renderer_->hide_overlay(menu_overlay_);
+    }
+    menu_shown_ = menu.is_open();
     readout_changed_ = message_changed_ = statistics_changed_ = false;
 }
 

@@ -9,6 +9,7 @@ void InputState::begin_frame() {
     axis_changes_.clear();
     mouse_motion_ = glm::vec2(0.0F);
     wheel_ = 0.0F;
+    clicked_ = false;
 }
 
 void InputState::set_key(Key key, bool down, std::chrono::nanoseconds time) {

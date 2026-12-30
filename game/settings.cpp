@@ -2,30 +2,42 @@
 
 #include "engine/core/file.h"
 #include "engine/core/key_value_file.h"
+#include "engine/core/log.h"
 #include "game/command_line.h"
 
 #include <format>
 #include <fstream>
+#include <string>
 #include <string_view>
+#include <system_error>
 
 namespace circuit::game {
 namespace {
 
-constexpr std::string_view kDefaultFile = R"(# Circuit settings. Delete this file to return to the defaults.
-window.width = 1280
-window.height = 800
-window.fullscreen = false
+std::string file_text(const Settings& settings) {
+    const std::string_view quality = settings.quality == rendering::GraphicsQuality::kLow    ? "low"
+                                     : settings.quality == rendering::GraphicsQuality::kHigh ? "high"
+                                                                                             : "balanced";
+    return std::format(R"(# Circuit settings. Delete this file to return to the defaults.
+window.width = {}
+window.height = {}
+window.fullscreen = {}
 # low, balanced or high
-graphics.quality = balanced
+graphics.quality = {}
 # 0 is silent, 1 is loudest
-sound.volume = 0.7
-)";
+sound.volume = {}
+)",
+                       settings.window_size.x, settings.window_size.y, settings.fullscreen, quality,
+                       settings.volume);
+}
 
 } // namespace
 
 core::Result<Settings> load_settings(const std::filesystem::path& path) {
     if (!std::filesystem::exists(path)) {
-        std::ofstream(path) << kDefaultFile;
+        if (const auto saved = save_settings(Settings{}, path); !saved) {
+            core::log_warning("{}", saved.error().message); // The defaults work without a file.
+        }
         return Settings{};
     }
     const auto file = core::KeyValueFile::load(path);
@@ -72,6 +84,28 @@ core::Result<Settings> load_settings(const std::filesystem::path& path) {
         settings.volume = volume.value();
     }
     return settings;
+}
+
+core::Result<void> save_settings(const Settings& settings, const std::filesystem::path& path) {
+    std::filesystem::path unfinished = path;
+    unfinished += ".new";
+    const auto failed = [&](const std::string& reason) {
+        std::error_code ignored;
+        std::filesystem::remove(unfinished, ignored);
+        return core::Error{std::format("Could not save {}: {}", core::to_utf8(path), reason)};
+    };
+    std::ofstream file(unfinished, std::ios::trunc);
+    file << file_text(settings);
+    file.close();
+    if (file.fail()) {
+        return failed("writing failed");
+    }
+    std::error_code error;
+    std::filesystem::rename(unfinished, path, error); // Replaces what is there, on Windows too.
+    if (error) {
+        return failed(error.message());
+    }
+    return {};
 }
 
 } // namespace circuit::game

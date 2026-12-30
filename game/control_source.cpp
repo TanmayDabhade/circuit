@@ -48,6 +48,17 @@ core::Result<ControlSource> ControlSource::create(const CommandLine& options, co
     return source;
 }
 
+void ControlSource::restart(const simulation::AircraftControls& levers) {
+    keyboard_ = FlightControls(flap_settings_, levers);
+    if (held_) {
+        const simulation::AircraftControls stick = *held_;
+        held_ = levers;
+        held_->pitch = stick.pitch;
+        held_->roll = stick.roll;
+        held_->yaw = stick.yaw;
+    }
+}
+
 simulation::AircraftControls ControlSource::next(const input::InputState& step_keys) {
     simulation::AircraftControls controls;
     if (replay_) {

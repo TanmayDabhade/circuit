@@ -179,6 +179,7 @@ struct Renderer::Impl {
     FilamentPtr<Texture> sky_texture;
     FilamentPtr<Texture> reflections;
     FilamentPtr<Texture> irradiance;
+    std::optional<glm::vec3> to_sun; ///< What the sky was computed for.
     FilamentPtr<Texture> haze;
     FilamentPtr<filament::Skybox> skybox;
     FilamentPtr<filament::IndirectLight> indirect_light;
@@ -375,6 +376,10 @@ void Renderer::Impl::update_projection() {
 
 void Renderer::set_sun(const glm::vec3& to_sun) {
     Impl& r = *impl_;
+    if (r.to_sun == to_sun) {
+        return; // The sky takes a second or more to compute.
+    }
+    r.to_sun = to_sun;
     Engine& engine = *r.engine;
     const SkyModel sky(to_sun);
     const float gain = exposure_gain(sky.ground_illuminance().y);

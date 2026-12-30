@@ -284,6 +284,37 @@ TEST_CASE("Settings are created, read back and validated", "[game]") {
     std::filesystem::remove(path);
 }
 
+TEST_CASE("Saved settings come back, and a failure keeps the old file", "[game]") {
+    const auto folder = std::filesystem::temp_directory_path() / "circuit_test_saved_settings";
+    std::filesystem::remove_all(folder);
+    const auto path = folder / "settings.cfg";
+    game::Settings settings;
+    CHECK_FALSE(game::save_settings(settings, path)); // There is no such folder.
+    std::filesystem::create_directory(folder);
+    settings.window_size = {1920, 1080};
+    settings.fullscreen = true;
+    settings.quality = rendering::GraphicsQuality::kHigh;
+    settings.volume = 0.3;
+    REQUIRE(game::save_settings(settings, path));
+    CHECK(game::load_settings(path).value() == settings);
+
+    // Where the new file would be written there is a folder, so that writing fails.
+    std::filesystem::create_directories(folder / "settings.cfg.new" / "full");
+    CHECK_FALSE(game::save_settings(game::Settings{}, path));
+    CHECK(game::load_settings(path).value() == settings);
+    std::filesystem::remove_all(folder);
+}
+
+TEST_CASE("Options that choose a flight skip the menu", "[game]") {
+    const auto skips = [](std::vector<std::string_view> arguments) {
+        return game::parse_command_line(arguments).value().skip_menu;
+    };
+    CHECK_FALSE(skips({}));
+    CHECK_FALSE(skips({"--quality", "low", "--size", "800x600"}));
+    CHECK(skips({"--start", "air"}));
+    CHECK(skips({"--frames", "3"}));
+}
+
 TEST_CASE("Frame statistics report once per second", "[game]") {
     game::FrameStatistics statistics;
     std::optional<game::FrameStatistics::Summary> summary;

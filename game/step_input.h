@@ -15,6 +15,9 @@ public:
     /// Adds the changes of one frame.
     void queue(const input::InputState& frame);
 
+    /// After a pause: forgets what waits, lets go of all keys and takes the axes as they are now.
+    void resume(const input::InputState& now);
+
     /// Keys and axes as a step ending at `step_end` sees them: every change before that moment counts, and
     /// pressed() is true for keys that went down since the previous call. Valid until the next call.
     const input::InputState& advance_to(std::chrono::nanoseconds step_end);

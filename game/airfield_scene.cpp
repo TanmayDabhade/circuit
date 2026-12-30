@@ -145,6 +145,24 @@ AirfieldScene::Advice AirfieldScene::advice() const {
     return {guide_.prompt()};
 }
 
+core::Result<void> AirfieldScene::begin(StartPlace place, std::chrono::minutes local_time) {
+    const auto start = flight_start(place, definition_.configuration, field_, ground_);
+    if (!start) {
+        return start.error();
+    }
+    auto flight = Flight::create(definition_.configuration, start.value(), field_);
+    if (!flight) {
+        return flight.error();
+    }
+    flight_ = std::move(flight).value();
+    levers_ = start.value().levers;
+    renderer_->set_sun(direction_to_sun(
+        simulation::LocalFrame(world::geodetic_from_map(airfield_.centre_km, airfield_.elevation_m)),
+        local_time));
+    restart();
+    return update_landscape(Landscape::Wait::kForAllTiles);
+}
+
 void AirfieldScene::restart() {
     flight_.restart();
     guide_ = CircuitGuide(definition_.configuration, airfield_.length_m, airfield_.heading_rad);

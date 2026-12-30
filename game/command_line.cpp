@@ -101,6 +101,7 @@ core::Result<CommandLine> parse_command_line(std::span<const std::string_view> a
                 return core::Error{std::format("{} needs a value", option)};
             }
             const std::string_view value = arguments[++i];
+            line.skip_menu = line.skip_menu || (option != "--size" && option != "--quality");
             bool valid = true;
             if (option == "--frames") {
                 valid = (line.frames = parse_positive(value)).has_value();
@@ -149,6 +150,8 @@ core::Result<CommandLine> parse_command_line(std::span<const std::string_view> a
 std::string_view command_line_help() {
     return R"(Usage: Circuit [options]
 
+Without options, or with only --quality and --size, Circuit begins with its menu.
+
   --quality low|balanced|high   Graphics preset (default: settings file)
   --size WIDTHxHEIGHT           Window size in points, or image size with --headless
   --view NAME                   quarter, left, right, front, rear, top, runway,
@@ -177,6 +180,7 @@ Flight keys, by position on a US keyboard
   , and .                       Left, right wheel brake while held
   T                             Call the tower
   Backspace                     Start again
+  Esc                           Pause and open the menu
 )";
 }
 

@@ -36,6 +36,8 @@ public:
                                             std::chrono::minutes local_time = kDefaultLocalTime);
 
     void step(const simulation::AircraftControls& controls);
+    /// Begins a new flight at another place and time of day.
+    core::Result<void> begin(StartPlace place, std::chrono::minutes local_time);
     /// Puts the aircraft back to its start.
     void restart();
     /// Whether it crashed or landed.

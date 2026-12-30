@@ -5,6 +5,7 @@
 #include "engine/core/result.h"
 #include "engine/rendering/renderer.h"
 #include "game/hud.h"
+#include "game/menu.h"
 
 #include <glm/vec2.hpp>
 #include <optional>
@@ -13,7 +14,8 @@
 
 namespace circuit::game {
 
-/// The text over the picture: a message at the top, the readout on its left and frame times on its right.
+/// The text over the picture: a message at the top, the readout on its left and frame times on its right, and
+/// the menu in the middle.
 /// Each is drawn again only when its text or the window changes.
 class HudLayer {
 public:
@@ -26,8 +28,8 @@ public:
     /// Nothing hides them.
     void show_statistics(const std::optional<FrameStatistics::Summary>& now);
 
-    /// Once per frame, after the others.
-    void update(glm::uvec2 window_px);
+    /// Once per frame, after the others. Shows the menu while it is open.
+    void update(glm::uvec2 window_px, Menu& menu);
 
 private:
     explicit HudLayer(rendering::Renderer& renderer) : renderer_(&renderer) {}
@@ -41,6 +43,8 @@ private:
     rendering::OverlayId readout_overlay_{};
     rendering::OverlayId message_overlay_{};
     rendering::OverlayId statistics_overlay_{};
+    rendering::OverlayId menu_overlay_{};
+    bool menu_shown_ = false;
     bool readout_changed_ = false;
     bool message_changed_ = false;
     bool statistics_changed_ = false;

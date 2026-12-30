@@ -50,6 +50,7 @@ int run(std::span<const std::string_view> arguments) {
 
     std::filesystem::path user_directory;
     game::Settings settings;
+    std::optional<std::filesystem::path> settings_file;
     if (interactive) { // Automated runs neither read nor write the player's files.
         auto directory = platform::user_directory();
         if (!directory) {
@@ -59,8 +60,10 @@ int run(std::span<const std::string_view> arguments) {
         if (!core::open_log_file(user_directory / "circuit.log")) {
             core::log_warning("Could not open a log file in {}", core::to_utf8(user_directory));
         }
-        if (const auto loaded = game::load_settings(user_directory / "settings.cfg")) {
+        const std::filesystem::path file = user_directory / "settings.cfg";
+        if (const auto loaded = game::load_settings(file)) {
             settings = loaded.value();
+            settings_file = file; // A damaged one is left for the player to mend.
         } else {
             core::log_warning("Using default settings: {}", loaded.error().message);
         }
@@ -79,7 +82,8 @@ int run(std::span<const std::string_view> arguments) {
     if (options.check_resources) {
         return EXIT_SUCCESS;
     }
-    if (const auto finished = game::run_application(options, settings, resources.value(), user_directory);
+    if (const auto finished =
+            game::run_application(options, settings, resources.value(), user_directory, settings_file);
         !finished) {
         return fail(finished.error().message, interactive);
     }

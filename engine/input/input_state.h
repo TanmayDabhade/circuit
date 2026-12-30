@@ -48,6 +48,8 @@ enum class Key {
     kF3,
     kF12,
     kShift,
+    kEnter,
+    kSpace,
     kBackspace,
     kEscape,
     kCount
@@ -77,7 +79,11 @@ class InputState {
 public:
     void begin_frame();
     void set_key(Key key, bool down, std::chrono::nanoseconds time = {});
-    void set_orbit_button(bool down) { orbit_button_ = down; }
+    void set_orbit_button(bool down) {
+        clicked_ = clicked_ || (down && !orbit_button_);
+        orbit_button_ = down;
+    }
+    void set_pointer(glm::vec2 position_px) { pointer_px_ = position_px; }
     void add_mouse_motion(glm::vec2 points) { mouse_motion_ += points; }
     void add_wheel(float steps) { wheel_ += steps; }
     void set_axis(Axis axis, float value, std::chrono::nanoseconds time = {});
@@ -102,6 +108,10 @@ public:
     bool axis_moved(Axis axis) const { return axis_moved_[index(axis)]; }
     std::span<const AxisChange> axis_changes() const { return axis_changes_; }
     bool orbit_button() const { return orbit_button_; }
+    /// True only in the frame the left mouse button went down.
+    bool clicked() const { return clicked_; }
+    /// Where the mouse is, in pixels from the top left of the window. Negative before it has moved.
+    glm::vec2 pointer_px() const { return pointer_px_; }
     glm::vec2 mouse_motion() const { return mouse_motion_; }
     float wheel() const { return wheel_; }
 
@@ -116,6 +126,8 @@ private:
     std::array<bool, static_cast<std::size_t>(Axis::kCount)> axis_moved_{};
     std::vector<AxisChange> axis_changes_;
     bool orbit_button_ = false;
+    bool clicked_ = false;
+    glm::vec2 pointer_px_{-1.0F};
     glm::vec2 mouse_motion_{0.0F};
     float wheel_ = 0.0F;
 };
