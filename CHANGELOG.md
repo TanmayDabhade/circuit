@@ -27,6 +27,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions fol
 - `--time HH:MM` sets the time of day, with dawn, dusk and night. Away from airports nights are very dark.
 - Engine, wind and wheels can be heard, computed from the flight. `sound.volume` in the settings file sets the loudness.
 - A tower on T: taxi, takeoff, landing and the way back to a stand, turn by turn. `--start stand` begins on the apron.
+- Airports have taxi lines, holding positions, stand numbers and signs that are lit at night.
 - Airports have lights: runway edges, thresholds and centrelines, taxiways, and a PAPI that shows the glide path.
 - Text on the screen: speed, height and heading, and with F3 the frame times.
 - Warnings and the next step of a circuit, at the top of the screen.

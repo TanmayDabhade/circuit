@@ -157,12 +157,11 @@ PlacedMesh place_on_field(const core::MeshData& flat, const Airfield& airfield, 
                               airfield.elevation_m + raised_m + position.y));
     };
     PlacedMesh placed{place(glm::dvec3(0.0)), flat};
-    const glm::vec3 up(
-        FieldFrame(geodetic_from_map(airfield.centre_km, airfield.elevation_m), airfield.heading_rad)
-            .vector_to_ecef({0.0, 1.0, 0.0}));
+    const FieldFrame field(geodetic_from_map(airfield.centre_km, airfield.elevation_m), airfield.heading_rad);
     for (std::size_t i = 0; i < flat.positions.size(); ++i) {
         placed.mesh.positions[i] = place(glm::dvec3(flat.positions[i])) - placed.centre_ecef_m;
-        placed.mesh.normals[i] = up; // Over 2 km the vertical turns by 0.02 degrees.
+        // Over 2 km the vertical turns by 0.02 degrees, which normals may ignore.
+        placed.mesh.normals[i] = field.vector_to_ecef(glm::dvec3(flat.normals[i]));
     }
     return placed;
 }

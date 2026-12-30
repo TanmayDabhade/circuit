@@ -77,7 +77,7 @@ struct PlacedMesh {
 };
 
 /// Bends a level mesh in the runway's axes onto the ground of the airfield, `raised_m` above it. The terrain
-/// is level there for 2.5 km around.
+/// is level there for 2.5 km around. What is upright stays upright.
 PlacedMesh place_on_field(const core::MeshData& flat, const Airfield& airfield, double raised_m);
 
 } // namespace circuit::world
