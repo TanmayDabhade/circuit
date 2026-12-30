@@ -5,6 +5,7 @@
 #include "engine/core/result.h"
 #include "engine/rendering/renderer.h"
 #include "game/aircraft_pose.h"
+#include "game/circuit_guide.h"
 #include "game/flight.h"
 #include "game/flight_start.h"
 #include "game/local_time.h"
@@ -31,6 +32,8 @@ public:
     void restart();
     /// Whether it crashed or landed.
     const Flight& flight() const { return flight_; }
+    /// The most urgent warning, or else what to do next to fly a circuit.
+    std::string advice() const;
 
     /// Places the aircraft for drawing, `fraction` of the way between the last two simulation steps.
     void present(double fraction);
@@ -63,6 +66,7 @@ private:
     std::string aircraft_sha256_;
     world::FlatAirfieldSurface ground_;
     Flight flight_;
+    CircuitGuide guide_;
     simulation::AircraftControls levers_;
     AircraftPose pose_;
     rendering::ModelId model_{0};

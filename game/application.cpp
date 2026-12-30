@@ -144,6 +144,7 @@ core::Result<void> run_windowed(const CommandLine& options, const Settings& sett
     bool show_statistics = false;
     std::string shown_outcome;
     std::string title = kTitle;
+    Clock::time_point next_message = Clock::now();
     int frames_drawn = 0;
     const Clock::time_point started = Clock::now();
     std::chrono::nanoseconds previous_input_time = platform::input_time();
@@ -193,13 +194,21 @@ core::Result<void> run_windowed(const CommandLine& options, const Settings& sett
                 step_input.advance_to(input_time - scheduler.step_age(frame, step));
             scene.step(controls.value().next(keys));
         }
-        // There is no text on the screen yet, so the title bar says it.
-        if (auto news = outcome(scene.flight()); news != shown_outcome) {
-            shown_outcome = std::move(news);
-            title = shown_outcome.empty() ? kTitle : std::format("{} | {}", kTitle, shown_outcome);
-            window.set_title(title);
-            if (!shown_outcome.empty()) {
-                core::log_info("{}", shown_outcome);
+        // There is no text on the screen yet, so the title bar speaks: twice a second is quick enough to
+        // read.
+        if (now >= next_message) {
+            next_message = now + std::chrono::milliseconds(500);
+            if (auto news = outcome(scene.flight()); news != shown_outcome) {
+                shown_outcome = std::move(news);
+                if (!shown_outcome.empty()) {
+                    core::log_info("{}", shown_outcome);
+                }
+            }
+            auto message =
+                std::format("{} | {}", kTitle, shown_outcome.empty() ? scene.advice() : shown_outcome);
+            if (message != title) {
+                title = std::move(message);
+                window.set_title(title);
             }
         }
 

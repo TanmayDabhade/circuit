@@ -32,6 +32,8 @@ public:
 
     const simulation::AircraftSimulation& simulation() const { return simulation_; }
     const std::optional<CrashCause>& crash() const { return crash_; }
+    /// Whether it was in the air for some seconds since the start.
+    bool has_flown() const { return has_flown_; }
     /// The last landing of this flight.
     const std::optional<Landing>& landing() const { return landing_; }
 
@@ -47,6 +49,7 @@ private:
     TouchdownLimits limits_;
     simulation::AircraftSimulation simulation_;
     double airborne_s_ = 0.0;
+    bool has_flown_ = false;
     bool landing_open_ = false; ///< Bounces still count towards landing_.
     std::optional<CrashCause> crash_;
     std::optional<Landing> landing_;

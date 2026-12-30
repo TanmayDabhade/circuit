@@ -68,6 +68,7 @@ std::optional<CrashCause> Flight::judge_step(const simulation::SurfaceQuery& gro
     }
     airborne_s_ = now.on_ground ? 0.0 : airborne_s_ + simulation::kStepSeconds;
     if (airborne_s_ >= kFlownS) {
+        has_flown_ = true;
         landing_open_ = false;
     }
 
@@ -92,6 +93,7 @@ std::optional<CrashCause> Flight::judge_step(const simulation::SurfaceQuery& gro
 void Flight::restart() {
     simulation_.reset(start_.state);
     airborne_s_ = 0.0;
+    has_flown_ = false;
     landing_open_ = false;
     crash_.reset();
     landing_.reset();

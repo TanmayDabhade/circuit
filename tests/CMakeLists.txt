@@ -6,7 +6,7 @@ target_sources(circuit_tests PRIVATE test_terrain_function.cpp test_airport_layo
 target_link_libraries(circuit_tests PRIVATE circuit_game_logic circuit_aircraft circuit_world catch2)
 target_compile_definitions(circuit_tests PRIVATE CIRCUIT_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
 target_sources(circuit_tests PRIVATE test_flight_cameras.cpp)
-target_sources(circuit_tests PRIVATE test_flight_rules.cpp)
+target_sources(circuit_tests PRIVATE test_flight_rules.cpp test_guidance.cpp)
 target_sources(circuit_tests PRIVATE test_flight_start.cpp)
 target_sources(circuit_tests PRIVATE test_input_replay.cpp)
 target_sources(circuit_tests PRIVATE test_sky.cpp)

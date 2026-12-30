@@ -1,4 +1,5 @@
 #include "game/airfield_scene.h"
+#include "game/warnings.h"
 
 #include "aircraft/model_pose.h"
 #include "engine/core/file.h"
@@ -9,6 +10,7 @@
 #include <cmath>
 #include <filesystem>
 #include <glm/ext/matrix_transform.hpp>
+#include <glm/geometric.hpp>
 #include <glm/gtc/quaternion.hpp>
 #include <glm/trigonometric.hpp>
 #include <utility>
@@ -43,7 +45,7 @@ AirfieldScene::AirfieldScene(rendering::Renderer& renderer, aircraft::AircraftDe
                              const world::FlatAirfieldSurface& ground, const FlightStart& start,
                              Flight flight)
     : renderer_(&renderer), definition_(std::move(definition)), ground_(ground), flight_(std::move(flight)),
-      levers_(start.levers) {}
+      guide_(definition_.configuration, kRunway.length_m, 0.0), levers_(start.levers) {}
 
 core::Result<AirfieldScene> AirfieldScene::load(rendering::Renderer& renderer,
                                                 const core::ResourceStore& resources, StartPlace place,
@@ -122,10 +124,25 @@ core::Result<AirfieldScene> AirfieldScene::load(rendering::Renderer& renderer,
 
 void AirfieldScene::step(const simulation::AircraftControls& controls) {
     flight_.step(controls, ground_);
+    const simulation::AircraftState& state = flight_.simulation().state();
+    const glm::dvec3 local_m = ground_.frame().position_to_local(state.position_ecef_m);
+    guide_.update({{local_m.x, -local_m.z},
+                   local_m.y - definition_.configuration.origin_height_m,
+                   glm::length(state.velocity_ecef_m_s),
+                   state.gear_extension,
+                   state.on_ground});
+}
+
+std::string AirfieldScene::advice() const {
+    if (const auto urgent = warning(situation(flight_.simulation(), ground_, flight_.has_flown()))) {
+        return std::string(describe(*urgent));
+    }
+    return guide_.prompt();
 }
 
 void AirfieldScene::restart() {
     flight_.restart();
+    guide_ = CircuitGuide(definition_.configuration, kRunway.length_m, 0.0);
     present(1.0);
 }
 
