@@ -113,3 +113,14 @@ Pedals steer the nose wheel. The two brake levers act independently on the mains
 its friction circle between longitudinal and lateral forces. Cornering stiffness is normalized by load.
 The low-speed slip model uses a 1 m/s denominator floor. P05 tests include zero load, unequal braking,
 a near-stop and a 50 kt turn. Aircraft-specific grip and stiffness require calibration before integration.
+
+### Coupled ECEF ground response
+
+`resolve_ground_reaction` applies suspension and tire impulses after external forces and before pose
+integration. It converts origin velocity to mass-centre velocity and back, including the rate cross
+offset term. The reaction reports wheel loads, compression, tire forces and whether a wheel supports
+the aircraft. A retracted or unloaded rig leaves the incoming motion unchanged.
+
+The tests supply synthetic geometry at 1500 kg. No calibrated aircraft data is implied. The step still
+uses its parked hold until the shared configuration and wheel snapshot contract is accepted. This helper
+assumes small pitch and roll relative to the ground and a common surface normal at the mass centre.

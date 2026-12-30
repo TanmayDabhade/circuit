@@ -1,0 +1,93 @@
+#include "simulation/environment_state.h"
+#include "simulation/ground_reaction.h"
+#include "simulation/simulation_clock.h"
+
+#include <algorithm>
+#include <catch_amalgamated.hpp>
+#include <cmath>
+#include <glm/geometric.hpp>
+#include <glm/trigonometric.hpp>
+
+namespace {
+using namespace circuit::simulation;
+struct Plane final : SurfaceQuery {
+    // Plane tangent to WGS84 at the equator, longitude zero.
+    SurfaceSample sample(const GeodeticPosition& p) const override {
+        const auto zero = ecef_from_geodetic({p.latitude_rad, p.longitude_rad, 0});
+        const auto up = LocalFrame(p).vector_to_ecef({0, 1, 0});
+        return {(kEarthEquatorialRadiusM - zero.x) / up.x, {1, 0, 0}, SurfaceKind::kRunway};
+    }
+};
+
+GroundRig synthetic_rig() {
+    GroundRig rig{};
+    // Equal static loading. 0.1 m sag at the test mass of 1500 kg.
+    const double spring = 500 * kStandardGravityM_s2 / 0.1;
+    rig.struts = {{{{0, -1.1, -2}, 0, spring, 6000},
+                   {{-1, -1.1, 1}, 0, spring, 6000},
+                   {{1, -1.1, 1}, 0, spring, 6000}}};
+    rig.inertia_kg_m2 = {3000, 4000, 1500};
+    rig.steer_limit_rad = glm::radians(30.0);
+    rig.cornering_per_rad = 10;
+    rig.grip = {0.7, 0.7, 0.7};
+    return rig;
+}
+
+AircraftState stationary(double heading) {
+    const LocalFrame frame({0, 0, 0});
+    AircraftState s;
+    s.position_ecef_m = frame.position_to_ecef({0, 1, 0});
+    s.ecef_from_body = frame.ecef_from_local() * local_from_body(heading, 0, 0);
+    return s;
+}
+
+TEST_CASE("ECEF suspension supports an unpowered aircraft for ten minutes without a position lock",
+          "[simulation][wheels]") {
+    const auto rig = synthetic_rig();
+    auto s = stationary(0.8);
+    const auto start = s.position_ecef_m;
+    double peak_m = 0;
+    for (int i = 0; i < 36000; ++i) {
+        s.velocity_ecef_m_s.x -= kStandardGravityM_s2 * kStepSeconds;
+        const auto reaction = resolve_ground_reaction(rig, s, 1500, {}, Plane{}, kStepSeconds);
+        REQUIRE(reaction.supported);
+        s.position_ecef_m += s.velocity_ecef_m_s * kStepSeconds;
+        const auto w = s.angular_velocity_body_rad_s;
+        const double rate = glm::length(w);
+        if (rate > 0)
+            s.ecef_from_body =
+                glm::normalize(s.ecef_from_body * glm::angleAxis(rate * kStepSeconds, w / rate));
+        peak_m = std::max(peak_m, glm::distance(start, s.position_ecef_m));
+    }
+    // Limit numerical drift to 0.01 mm, well below the 1 mm geodesy budget.
+    CHECK(peak_m < 1e-5);
+    CHECK(glm::length(s.velocity_ecef_m_s) < 1e-5);
+}
+
+TEST_CASE("Coupled ground forces slow the aircraft in its own heading and release unloaded wheels",
+          "[simulation][wheels]") {
+    auto rig = synthetic_rig();
+    rig.centre_from_origin_body_m = {0, 0, -0.4};
+    AircraftControls u;
+    u.brake_left = u.brake_right = 1;
+    for (double heading : {0.0, 0.4, 1.57, 3.14, -1.57}) {
+        CAPTURE(heading);
+        auto s = stationary(heading);
+        const auto nose = s.ecef_from_body * glm::dvec3(0, 0, -1);
+        s.velocity_ecef_m_s = 10.0 * nose - glm::dvec3(kStandardGravityM_s2 * kStepSeconds, 0, 0);
+        const auto reaction = resolve_ground_reaction(rig, s, 1500, u, Plane{}, kStepSeconds);
+        REQUIRE(reaction.supported);
+        // Brakes act on two equally loaded mains, each carrying a third of the weight.
+        const double expected = 10 - 0.7 * 2 * kStandardGravityM_s2 * kStepSeconds / 3;
+        CHECK_THAT(glm::dot(s.velocity_ecef_m_s, nose), Catch::Matchers::WithinAbs(expected, 1e-6));
+        s.position_ecef_m.x += 2;
+        const auto velocity = s.velocity_ecef_m_s;
+        CHECK_FALSE(resolve_ground_reaction(rig, s, 1500, u, Plane{}, kStepSeconds).supported);
+        CHECK(s.velocity_ecef_m_s == velocity);
+        s.position_ecef_m.x -= 2;
+        s.gear_extension = 0;
+        CHECK_FALSE(resolve_ground_reaction(rig, s, 1500, u, Plane{}, kStepSeconds).supported);
+        CHECK(s.velocity_ecef_m_s == velocity);
+    }
+}
+} // namespace
