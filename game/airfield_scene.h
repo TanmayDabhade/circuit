@@ -4,10 +4,10 @@
 #include "engine/core/resource_store.h"
 #include "engine/core/result.h"
 #include "engine/rendering/renderer.h"
+#include "game/aircraft_pose.h"
 #include "simulation/aircraft_simulation.h"
 #include "world/airfield.h"
 
-#include <glm/vec3.hpp>
 #include <string>
 #include <vector>
 
@@ -29,8 +29,8 @@ public:
     /// Checksum of the aircraft's definition file.
     const std::string& aircraft_sha256() const { return aircraft_sha256_; }
 
-    /// The middle of the aircraft in the render frame.
-    glm::dvec3 aircraft_center() const;
+    /// Where the last present() placed the aircraft.
+    const AircraftPose& aircraft_pose() const { return pose_; }
 
 private:
     struct MovingSurface {
@@ -45,6 +45,7 @@ private:
     std::string aircraft_sha256_;
     world::FlatAirfieldSurface ground_;
     simulation::AircraftSimulation simulation_;
+    AircraftPose pose_;
     rendering::ModelId model_{0};
     std::vector<MovingSurface> surfaces_;
 };
