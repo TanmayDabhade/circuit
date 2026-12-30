@@ -1,4 +1,5 @@
 #include "aircraft/aircraft_definition.h"
+#include "simulation/aircraft_simulation.h"
 #include "simulation/environment_state.h"
 #include "simulation/ground_reaction.h"
 #include "simulation/simulation_clock.h"
@@ -133,5 +134,97 @@ TEST_CASE("Four sourced wheel profiles balance the full reference weight for ten
         CHECK(peak < 1e-5);
         CHECK(glm::length(s.velocity_ecef_m_s) < 1e-5);
     }
+}
+} // namespace
+
+namespace {
+TEST_CASE("Loaded aircraft taxi under power and respond to independent brakes and steering", "[taxi]") {
+    for (const char* id : {"c172s", "da40ng", "f16c", "f18c"}) {
+        CAPTURE(id);
+        const auto loaded = circuit::aircraft::load_aircraft_configuration(
+            std::filesystem::path(CIRCUIT_SOURCE_DIR) / "assets/aircraft" / id / "aircraft.cfg");
+        REQUIRE(loaded);
+        const auto& c = loaded.value();
+        const Plane runway;
+        auto initial = parked_state(c, {0, 0, 0}, 0, runway);
+        AircraftSimulation sim(c, initial);
+        for (int i = 0; i < 36000; ++i)
+            sim.step({}, {}, runway);
+        CHECK(glm::distance(sim.state().position_ecef_m, initial.position_ecef_m) < 0.001);
+        CHECK(std::abs(sim.state().load_factor - 1.0) < 1e-4);
+        for (const auto& wheel : sim.state().wheels)
+            CHECK(wheel.normal_n > 0);
+        AircraftControls power;
+        power.throttle = 1;
+        for (int i = 0; i < 60; ++i)
+            sim.step(power, {}, runway);
+        REQUIRE(sim.state().on_ground);
+        CHECK(glm::length(sim.state().velocity_ecef_m_s) > 0.5);
+        initial.velocity_ecef_m_s = initial.ecef_from_body * glm::dvec3(0, 0, -10);
+        sim.reset(initial);
+        AircraftControls brake;
+        brake.brake_right = 1;
+        sim.step(brake, {}, runway);
+        CHECK(sim.state().angular_velocity_body_rad_s.y < 0);
+        brake.brake_left = 1;
+        sim.reset(initial);
+        for (int i = 0; i < 60; ++i)
+            sim.step(brake, {}, runway);
+        CHECK(glm::length(sim.state().velocity_ecef_m_s) < 9);
+        sim.reset(initial);
+        AircraftControls steer;
+        steer.yaw = 1;
+        sim.step(steer, {}, runway);
+        if (!c.ground_rig->free_caster)
+            CHECK(sim.state().angular_velocity_body_rad_s.y < 0);
+        else
+            CHECK(std::abs(sim.state().angular_velocity_body_rad_s.y) < 1e-6);
+    }
+}
+TEST_CASE("Touchdown preserves runway speed and emits a single contact event", "[taxi]") {
+    const auto loaded = circuit::aircraft::load_aircraft_configuration(
+        std::filesystem::path(CIRCUIT_SOURCE_DIR) / "assets/aircraft/c172s/aircraft.cfg");
+    REQUIRE(loaded);
+    const Plane runway;
+    auto start = parked_state(loaded.value(), {0, 0, 0}, 0, runway);
+    start.on_ground = false;
+    start.position_ecef_m.x += 0.3;
+    start.velocity_ecef_m_s = start.ecef_from_body * glm::dvec3(0, -1, -15);
+    AircraftSimulation sim(loaded.value(), start);
+    int contacts = 0;
+    for (int i = 0; i < 60; ++i) {
+        sim.step({}, {}, runway);
+        for (const auto& event : sim.events().events()) {
+            if (event.kind == SimulationEventKind::kSurfaceContact) {
+                ++contacts;
+                CHECK(event.value > 0);
+                CHECK(glm::length(sim.state().velocity_ecef_m_s) > 14);
+            }
+        }
+    }
+    CHECK(contacts == 1);
+    CHECK(sim.state().on_ground);
+}
+} // namespace
+
+namespace {
+TEST_CASE("Unloading the last wheel clears telemetry and emits liftoff once", "[taxi]") {
+    const auto loaded = circuit::aircraft::load_aircraft_configuration(
+        std::filesystem::path(CIRCUIT_SOURCE_DIR) / "assets/aircraft/c172s/aircraft.cfg");
+    REQUIRE(loaded);
+    const Plane runway;
+    auto start = parked_state(loaded.value(), {0, 0, 0}, 0, runway);
+    start.velocity_ecef_m_s = start.ecef_from_body * glm::dvec3(0, 12, -20);
+    start.wheels[0].normal_n = 500;
+    AircraftSimulation sim(loaded.value(), start);
+    sim.step({}, {}, runway);
+    REQUIRE_FALSE(sim.state().on_ground);
+    REQUIRE(sim.events().events().size() == 1);
+    CHECK(sim.events().events()[0].kind == SimulationEventKind::kLiftoff);
+    for (const auto& wheel : sim.state().wheels)
+        CHECK(wheel.normal_n == 0);
+    sim.step({}, {}, runway);
+    CHECK(sim.events().events().empty());
+    CHECK(glm::length(sim.state().velocity_ecef_m_s) > 20);
 }
 } // namespace
