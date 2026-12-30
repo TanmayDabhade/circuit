@@ -73,9 +73,16 @@ same bits on the same build. Across compilers or processors expect agreement to 
 
 ## Current step behaviour
 
-Actuators, gear travel, gravity along the ellipsoid normal, and ground contact that stops the aircraft. **No aerodynamics,
-thrust, fuel burn, wheels or crash rules.** `EnvironmentState` is accepted and unused. `kLiftoff` is reserved. This is
-stated in `aircraft_simulation.h` so that nobody mistakes it for a flight model.
+Configured wings use air-relative lift, drag and side force, thrust with fuel burn, and commanded body rates.
+The atmosphere is supplied by the caller. Gravity acts along the ellipsoid normal. A zero-area test body
+retains analytical free fall. Ground contact stops motion and holds the aircraft until wheel dynamics arrive.
+Engines can burn fuel while parked. Liftoff and crash rules remain pending.
+
+The jet response includes bank compensation and a wings-level normal acceleration correction for a curved Earth.
+The pitch limiter uses the smaller of the configured positive angle limit and the current stall angle.
+The piston response uses a flap-dependent trim speed. These are rate models without inertia tensors.
+The clean level trim helper balances vertical and axial forces at the requested speed and local radius.
+The caller sets the initial attitude, velocity, gear and throttle. No altitude target is stored.
 
 ## Presentation
 
@@ -83,7 +90,7 @@ stated in `aircraft_simulation.h` so that nobody mistakes it for a flight model.
 
 ## Version 2 flight data
 
-Version 2 extends the configuration and snapshot schema. The force model and wheel dynamics remain pending.
+Version 2 extends the configuration and snapshot schema. Wheel dynamics remain pending.
 A version 1 aircraft file must be migrated before loading. See `assets/aircraft/f16c/aircraft.cfg` for a complete
 example and `docs/migration/FLIGHT_MODEL_REFERENCE.md` for the parameter definitions.
 
@@ -114,8 +121,8 @@ The simulation owns the actuator angles. Presentation reads them from snapshots.
 
 The simulation owns leading and trailing edge flap angles (positive deployed), angle of attack (positive nose above
 air-relative velocity), sideslip (positive velocity toward the right wing) and load factor (non-gravitational
-acceleration along body up divided by standard gravity). Angles are radians. The new fields initialize to zero
-and retain their supplied values until the corresponding dynamics are implemented. Display interpolation follows
+acceleration along body up divided by standard gravity). Angles are radians. Angles and load are sampled during force evaluation.
+Actuators move before forces are evaluated. Display interpolation follows
 the shorter arc for angle of attack and is linear for the other four fields.
 
 With wheel dynamics, `on_ground` means any wheel in contact. Emit `kLiftoff` once on the tick the last wheel
