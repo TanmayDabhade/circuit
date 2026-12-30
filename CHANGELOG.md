@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions fol
 
 - Three-wheel suspension solver with separate contact heights and normal loads for headless tests.
 - A tire-force solver limits steering and differential braking by wheel load and grip.
+- Headless ground response combines suspension and tire forces in ECEF using a caller-supplied rig.
 - Dry standard atmosphere for geopotential heights from sea level through 20 km. The game uses it at the aircraft's height.
 - Air-relative lift, drag, stall, flap scheduling and sideslip forces for configured wings.
 - Jet and piston thrust, fuel consumption and payload-dependent acceleration. Wet TSFC applies to incremental thrust (P03).
