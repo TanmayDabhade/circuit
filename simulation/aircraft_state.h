@@ -28,7 +28,13 @@ struct AircraftState {
     double throttle = 0.0;       ///< [0, 1]
     double gear_extension = 1.0; ///< 0 is up and locked, 1 is down and locked.
 
-    bool on_ground = false;
+    double trailing_edge_flap_rad = 0.0;
+    double leading_edge_flap_rad = 0.0;
+    double angle_of_attack_rad = 0.0;
+    double sideslip_rad = 0.0;
+    double load_factor = 0.0;
+
+    bool on_ground = false; ///< At least one wheel is in contact.
 };
 
 /// Body rates with the signs a pilot expects: nose up, nose right, right wing down positive.

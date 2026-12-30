@@ -1,4 +1,4 @@
-# Simulation contracts, version 1
+# Simulation contracts, version 2
 
 The headers in `simulation/` are the contract; this page explains how they fit together. `kContractVersion` in
 `contract_version.h` increases when a field, sign, unit, range or ordering changes meaning.
@@ -71,7 +71,7 @@ same bits on the same build. Across compilers or processors expect agreement to 
 
 **Threads.** One thread owns an `AircraftSimulation`. Others receive snapshots by value.
 
-## What version 1 simulates
+## Current step behaviour
 
 Actuators, gear travel, gravity along the ellipsoid normal, and ground contact that stops the aircraft. **No aerodynamics,
 thrust, fuel burn, wheels or crash rules.** `EnvironmentState` is accepted and unused. `kLiftoff` is reserved. This is
@@ -80,3 +80,45 @@ stated in `aircraft_simulation.h` so that nobody mistakes it for a flight model.
 ## Presentation
 
 `interpolated(snapshot, fraction)` gives the state to draw. It is for display only and must not be fed back.
+
+## Version 2 flight data
+
+Version 2 extends the configuration and snapshot schema. The force model and wheel dynamics remain pending.
+A version 1 aircraft file must be migrated before loading. See `assets/aircraft/f16c/aircraft.cfg` for a complete
+example and `docs/migration/FLIGHT_MODEL_REFERENCE.md` for the parameter definitions.
+
+All keys for the selected profile are required. The loader rejects missing, unknown, non-finite and out-of-range
+values with the key and file name. Only the loader converts degrees to radians, per-degree slopes to per-radian
+slopes, and hourly consumption coefficients to SI. Speeds in files are m/s.
+
+| Group | Meaning |
+| --- | --- |
+| `aero.*` | Wing geometry, lift curve, stall and post-stall slopes, drag polar, gear, hook, wave and side coefficients |
+| `response.*` | Positive pitch, roll and yaw rate magnitudes, reference speed, signed load limits in g, angle limit (zero disables it), never-exceed and approach speeds |
+| `gear.*` | Extension speed limit (zero for fixed gear), rolling friction on paved and rough surfaces, scrub, brake deceleration, steering rate and pitch limit |
+| `flaps.*` | Automatic scheduling, angle with gear extended, changes in lift, peak lift and drag per degree, indexed settings and takeoff index |
+
+`flaps.count` is an integer from 1 to 32. Indices start at zero. Each `flaps.<index>` has an `angle_deg` and
+`limit_m_s`. Both are zero at index zero. Subsequent angles strictly increase and have positive speed limits.
+The simulation owns the actuator angles. Presentation reads them from snapshots.
+
+`engine.kind` selects exactly one parameter group.
+
+- `jet` requires `jet.dry_thrust_n`, `jet.wet_thrust_n`, `jet.dry_tsfc_kg_per_n_h` and `jet.wet_tsfc_kg_per_n_h`.
+  Both wet values are zero without afterburner. Otherwise wet thrust is total thrust above the dry rating.
+  The application of wet TSFC to total or incremental thrust remains open under P03.
+- `piston` requires `piston.power_w`, `piston.static_thrust_n`, `piston.efficiency`, `piston.bsfc_kg_per_kwh`,
+  `piston.stability_per_s` and `piston.trim_m_s`. The last two describe the legacy piston aircraft pitch response.
+
+### State and event ownership
+
+The simulation owns leading and trailing edge flap angles (positive deployed), angle of attack (positive nose above
+air-relative velocity), sideslip (positive velocity toward the right wing) and load factor (non-gravitational
+acceleration along body up divided by standard gravity). Angles are radians. The new fields initialize to zero
+and retain their supplied values until the corresponding dynamics are implemented. Display interpolation follows
+the shorter arc for angle of attack and is linear for the other four fields.
+
+With wheel dynamics, `on_ground` means any wheel in contact. Emit `kLiftoff` once on the tick the last wheel
+leaves contact. The simulation reports closing speed at contact and supplies attitude and gear state for that tick.
+The game derives bank and pitch and decides whether contact constitutes a crash. Individual strut properties
+and wheel states belong to the later wheel model. The legacy profile supplies no spring or damping constants.

@@ -30,6 +30,18 @@ public:
         return value;
     }
 
+    int index(const std::string& key, int low, int high) {
+        const double value = number(key, low, high);
+        if (value < low || value > high) {
+            return low;
+        }
+        const int result = static_cast<int>(value);
+        if (value != result) {
+            fail(key + " must be an integer");
+        }
+        return result;
+    }
+
     glm::dvec3 vector(const std::string& key) {
         const auto values = take(key, file_.numbers(key, 3), std::vector<double>{0.0, 0.0, 0.0});
         return {values[0], values[1], values[2]};
@@ -66,6 +78,81 @@ private:
     std::optional<core::Error> error_;
 };
 
+void read_physics(FieldReader& read, simulation::AircraftConfiguration& configuration) {
+    configuration.aero.area_m2 = read.number("aero.area_m2", 0.001, 10000);
+    configuration.aero.aspect_ratio = read.number("aero.aspect_ratio", 0.01, 100);
+    configuration.aero.oswald = read.number("aero.oswald", 0.01, 1);
+    configuration.aero.cl_zero = read.number("aero.cl_zero", -5, 5);
+    configuration.aero.cl_alpha_per_rad = read.number("aero.cl_alpha_per_rad", 0.01, 20);
+    configuration.aero.cl_max = read.number("aero.cl_max", 0.01, 10);
+    configuration.aero.post_stall_per_rad = read.number("aero.post_stall_per_rad", 0, 20);
+    configuration.aero.cd_zero = read.number("aero.cd_zero", 0, 5);
+    configuration.aero.cd_gear = read.number("aero.cd_gear", 0, 5);
+    configuration.aero.cd_hook = read.number("aero.cd_hook", 0, 5);
+    configuration.aero.wave_peak = read.number("aero.wave_peak", 0, 5);
+    configuration.aero.wave_tail = read.number("aero.wave_tail", 0, 5);
+    configuration.aero.side_force = read.number("aero.side_force", 0, 10);
+    configuration.flaps.automatic = read.boolean("flaps.automatic");
+    configuration.flaps.gear_angle_rad = glm::radians(read.number("flaps.gear_angle_deg", 0, 90));
+    configuration.flaps.cl_per_rad = read.number("flaps.cl_per_deg", 0, 1) / glm::radians(1.0);
+    configuration.flaps.cl_max_per_rad = read.number("flaps.cl_max_per_deg", 0, 1) / glm::radians(1.0);
+    configuration.flaps.cd_per_rad = read.number("flaps.cd_per_deg", 0, 1) / glm::radians(1.0);
+    auto& flaps = configuration.flaps;
+    const int count = read.index("flaps.count", 1, 32);
+    flaps.takeoff_setting = read.index("flaps.takeoff_setting", 0, count - 1);
+    for (int i = 0; i < count; ++i) {
+        const auto prefix = std::format("flaps.{}.", i);
+        const double angle = glm::radians(read.number(prefix + "angle_deg", 0, i == 0 ? 0 : 90));
+        const double limit = read.number(prefix + "limit_m_s", i == 0 ? 0 : 0.01, i == 0 ? 0 : 2000);
+        if (i > 0 && angle <= flaps.settings.back().angle_rad) {
+            read.fail(prefix + "angle_deg must increase with setting");
+        }
+        flaps.settings.push_back({angle, limit});
+    }
+    configuration.gear.limit_m_s = read.number("gear.limit_m_s", 0, 2000);
+    configuration.gear.mu_paved = read.number("gear.mu_paved", 0, 2);
+    configuration.gear.mu_rough = read.number("gear.mu_rough", 0, 2);
+    configuration.gear.scrub_per_s = read.number("gear.scrub_per_s", 0, 10);
+    configuration.gear.braking_m_s2 = read.number("gear.braking_m_s2", 0, 100);
+    configuration.gear.steering_rad_s = read.number("gear.steering_rad_s", 0, 10);
+    configuration.gear.max_pitch_rad = glm::radians(read.number("gear.max_pitch_deg", 0, 90));
+    configuration.response.pitch_rad_s = read.number("response.pitch_rad_s", 0.001, 20);
+    configuration.response.roll_rad_s = read.number("response.roll_rad_s", 0.001, 20);
+    configuration.response.yaw_rad_s = read.number("response.yaw_rad_s", 0.001, 20);
+    configuration.response.reference_m_s = read.number("response.reference_m_s", 0.01, 2000);
+    configuration.response.min_g = read.number("response.min_g", -100, 0);
+    configuration.response.max_g = read.number("response.max_g", 1, 100);
+    configuration.response.alpha_limit_rad = glm::radians(read.number("response.alpha_limit_deg", 0, 90));
+    configuration.response.vne_m_s = read.number("response.vne_m_s", 0.01, 2000);
+    configuration.response.approach_m_s = read.number("response.approach_m_s", 0.01, 2000);
+    const auto kind = read.text("engine.kind");
+    if (kind == "jet") {
+        simulation::JetParameters engine;
+        engine.dry_thrust_n = read.number("jet.dry_thrust_n", 1, 1e7);
+        engine.wet_thrust_n = read.number("jet.wet_thrust_n", 0, 1e7);
+        engine.dry_tsfc_kg_per_n_s = read.number("jet.dry_tsfc_kg_per_n_h", 0.0001, 10) / 3600.0;
+        engine.wet_tsfc_kg_per_n_s = read.number("jet.wet_tsfc_kg_per_n_h", 0, 10) / 3600.0;
+        if (engine.wet_thrust_n != 0.0 && engine.wet_thrust_n <= engine.dry_thrust_n) {
+            read.fail("jet.wet_thrust_n must exceed jet.dry_thrust_n or be zero");
+        }
+        if ((engine.wet_thrust_n == 0.0) != (engine.wet_tsfc_kg_per_n_s == 0.0)) {
+            read.fail("jet.wet_thrust_n and jet.wet_tsfc_kg_per_n_h must both be zero for a dry jet");
+        }
+        configuration.engine = engine;
+    } else if (kind == "piston") {
+        simulation::PistonParameters engine;
+        engine.power_w = read.number("piston.power_w", 1, 1e8);
+        engine.static_thrust_n = read.number("piston.static_thrust_n", 1, 1e7);
+        engine.efficiency = read.number("piston.efficiency", 0.001, 1);
+        engine.bsfc_kg_per_j = read.number("piston.bsfc_kg_per_kwh", 0.001, 10) / 3600000.0;
+        engine.stability_per_s = read.number("piston.stability_per_s", 0, 100);
+        engine.trim_m_s = read.number("piston.trim_m_s", 0.01, 2000);
+        configuration.engine = engine;
+    } else {
+        read.fail("engine.kind must be jet or piston");
+    }
+}
+
 core::Result<AircraftDefinition> read_definition(const core::KeyValueFile& file, const std::string& name) {
     FieldReader read(file);
     AircraftDefinition definition;
@@ -80,6 +167,8 @@ core::Result<AircraftDefinition> read_definition(const core::KeyValueFile& file,
     configuration.retractable_gear = read.boolean("gear.retractable");
     configuration.gear_travel_time_s = read.number("gear.travel_time_s", 0.0, 60.0);
     configuration.surface_travel_time_s = read.number("controls.surface_travel_time_s", 0.0, 10.0);
+
+    read_physics(read, configuration);
 
     ModelDefinition& model = definition.model;
     model.file = read.text("model.file");
