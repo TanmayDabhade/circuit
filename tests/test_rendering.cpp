@@ -2,6 +2,7 @@
 #include "engine/core/resource_store.h"
 #include "engine/rendering/renderer.h"
 #include "game/airfield_scene.h"
+#include "game/detail_level.h"
 #include "game/landscape.h"
 #include "game/orbit_camera.h"
 #include "game/render_anchor.h"
@@ -11,6 +12,7 @@
 #include <algorithm>
 #include <catch_amalgamated.hpp>
 #include <cmath>
+#include <cstdint>
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
@@ -18,6 +20,8 @@
 #include <glm/geometric.hpp>
 #include <glm/gtc/quaternion.hpp>
 #include <glm/trigonometric.hpp>
+#include <utility>
+#include <vector>
 
 using namespace circuit;
 using Catch::Matchers::ContainsSubstring;
@@ -179,6 +183,52 @@ TEST_CASE("Moving the render frame does not change the picture", "[rendering]") 
         INFO("largest difference " << most << ", values off by more than 1: " << changed);
         CHECK(most <= 3);
         CHECK(changed <= static_cast<int>(before.rgba.size() / 1000));
+    }
+}
+
+TEST_CASE("Changing the level of detail changes less than half a pixel of movement", "[rendering]") {
+    rendering::Renderer renderer = make_renderer(rendering::GraphicsQuality::kHigh);
+    const core::ResourceStore store = resources();
+    renderer.set_sun(glm::normalize(glm::vec3(-0.4F, 0.8F, 0.6F)));
+    std::vector<rendering::ModelId> models;
+    for (const auto& file : game::detail_files(store.path("assets/aircraft/f16c/f16c_lod0.glb"))) {
+        models.push_back(renderer.load_model(file).value());
+    }
+    const auto draw = [&](std::size_t shown, const glm::dvec3& moved_m) {
+        for (std::size_t i = 0; i < models.size(); ++i) {
+            renderer.set_model_visible(models[i], i == shown);
+        }
+        renderer.set_model_transform(models[shown], glm::translate(glm::dmat4(1.0), moved_m));
+        return renderer.draw_and_capture().value();
+    };
+    const auto total_difference = [](const core::Image& a, const core::Image& b) {
+        std::int64_t sum = 0;
+        for (std::size_t i = 0; i < a.rgba.size(); ++i) {
+            sum += std::abs(int{a.rgba[i]} - int{b.rgba[i]});
+        }
+        return sum;
+    };
+
+    constexpr double kLengthM = 15.06; // docs/engineering/ASSET_PIPELINE.md
+    constexpr double kFovRad = 0.2;
+    for (const auto& [size_px, coarser] : {std::pair{300.0, std::size_t{1}}, {150.0, std::size_t{2}}}) {
+        const double distance_m = kLengthM / size_px * kSize.y / 2.0 / std::tan(kFovRad / 2.0);
+        for (const double azimuth : {0.0, 90.0, 215.0}) {
+            CAPTURE(size_px, azimuth);
+            const glm::dmat4 turn =
+                glm::rotate(glm::dmat4(1.0), glm::radians(azimuth), glm::dvec3(0.0, 1.0, 0.0)) *
+                glm::rotate(glm::dmat4(1.0), glm::radians(-10.0), glm::dvec3(1.0, 0.0, 0.0));
+            renderer.set_camera({glm::translate(glm::dmat4(1.0), glm::dvec3(0.4, 1.8, 0.0)) * turn *
+                                     glm::translate(glm::dmat4(1.0), glm::dvec3(0.0, 0.0, distance_m)),
+                                 kFovRad});
+            const core::Image finer = draw(coarser - 1, glm::dvec3(0.0));
+            CHECK_THAT(renderer.model_size_px(models[coarser - 1]),
+                       Catch::Matchers::WithinRel(size_px, 0.02)); // The box is not centred on the camera.
+            const std::int64_t half_a_pixel =
+                total_difference(finer, draw(coarser - 1, glm::dvec3(turn[0]) * (0.5 * kLengthM / size_px)));
+            REQUIRE(half_a_pixel > 0);
+            CHECK(total_difference(finer, draw(coarser, glm::dvec3(0.0))) < half_a_pixel);
+        }
     }
 }
 

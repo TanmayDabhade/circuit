@@ -36,6 +36,7 @@
 #include <glm/common.hpp>
 #include <glm/geometric.hpp>
 #include <glm/trigonometric.hpp>
+#include <glm/vector_relational.hpp>
 #include <gltfio/Animator.h>
 #include <gltfio/AssetLoader.h>
 #include <gltfio/FilamentAsset.h>
@@ -44,10 +45,12 @@
 #include <gltfio/ResourceLoader.h>
 #include <gltfio/TextureProvider.h>
 #include <gltfio/materials/uberarchive.h>
+#include <limits>
 #include <map>
 #include <math/half.h>
 #include <math/mat4.h>
 #include <numbers>
+#include <optional>
 #include <thread>
 #include <utility>
 #include <utils/NameComponentManager.h>
@@ -210,6 +213,10 @@ struct Renderer::Impl {
     void configure_view(float refresh_rate_hz);
     void create_overlay_view();
     void update_projection();
+    /// Whether the model is in the scene.
+    bool shows(const gltfio::FilamentAsset& model) const;
+    /// Brings the skins of the models that are shown to where their joints are.
+    void update_bones();
     void render_views();
     bool begin_frame() { return renderer->beginFrame(swap_chain.get()); }
 };
@@ -354,6 +361,18 @@ void Renderer::Impl::create_overlay_view() {
     overlay_view->setShadowingEnabled(false);
     overlay_view->setViewport({0, 0, size_px.x, size_px.y});
     update_projection();
+}
+
+bool Renderer::Impl::shows(const gltfio::FilamentAsset& model) const {
+    return scene->hasEntity(model.getRenderableEntities()[0]); // load_model() refuses a model without any.
+}
+
+void Renderer::Impl::update_bones() {
+    for (const auto& model : models) {
+        if (shows(*model)) {
+            model->getInstance()->getAnimator()->updateBoneMatrices();
+        }
+    }
 }
 
 void Renderer::Impl::render_views() {
@@ -719,6 +738,35 @@ void Renderer::set_model_transform(ModelId model, const glm::dmat4& render_from_
                             to_filament(render_from_model));
 }
 
+void Renderer::set_model_visible(ModelId model, bool visible) {
+    Impl& r = *impl_;
+    const gltfio::FilamentAsset& asset = *r.models.at(model.index);
+    if (visible && !r.shows(asset)) {
+        r.scene->addEntities(asset.getEntities(), asset.getEntityCount());
+    } else if (!visible) {
+        r.scene->removeEntities(asset.getEntities(), asset.getEntityCount());
+    }
+}
+
+double Renderer::model_size_px(ModelId model) const {
+    const Impl& r = *impl_;
+    const gltfio::FilamentAsset& asset = *r.models.at(model.index);
+    const filament::Aabb box = asset.getBoundingBox();
+    const glm::dvec3 centre(box.center().x, box.center().y, box.center().z);
+    const glm::dvec3 half_sides(box.extent().x, box.extent().y, box.extent().z);
+    filament::TransformManager& transforms = r.engine->getTransformManager();
+    const glm::dmat4 render_from_model =
+        to_glm(transforms.getWorldTransformAccurate(transforms.getInstance(asset.getRoot())));
+    const glm::dvec4 camera_in_model =
+        glm::inverse(render_from_model) * to_glm(r.camera->getModelMatrix())[3];
+    const glm::dvec3 offset = glm::dvec3(camera_in_model) - centre;
+    if (glm::all(glm::lessThanEqual(glm::abs(offset), half_sides))) {
+        return std::numeric_limits<double>::infinity();
+    }
+    const double length = 2.0 * std::max({half_sides.x, half_sides.y, half_sides.z});
+    return length / glm::length(offset) * r.size_px.y / 2.0 / std::tan(r.vertical_fov_rad / 2.0);
+}
+
 core::Result<NodeId> Renderer::find_node(ModelId model, const std::string& name) {
     Impl& r = *impl_;
     for (std::size_t i = 0; i < r.nodes.size(); ++i) {
@@ -823,9 +871,7 @@ void Renderer::resize(glm::uvec2 size_px) {
 
 bool Renderer::draw() {
     Impl& r = *impl_;
-    for (const auto& model : r.models) {
-        model->getInstance()->getAnimator()->updateBoneMatrices();
-    }
+    r.update_bones();
     if (!r.begin_frame()) {
         return false;
     }
@@ -836,9 +882,7 @@ bool Renderer::draw() {
 
 core::Result<core::Image> Renderer::draw_and_capture() {
     Impl& r = *impl_;
-    for (const auto& model : r.models) {
-        model->getInstance()->getAnimator()->updateBoneMatrices();
-    }
+    r.update_bones();
     for (int attempt = 0; !r.begin_frame(); ++attempt) {
         if (attempt == 1000) {
             return core::Error{"The graphics device stopped accepting frames."};

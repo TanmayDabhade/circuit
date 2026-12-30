@@ -80,24 +80,8 @@ core::Result<AirfieldScene> AirfieldScene::load(rendering::Renderer& renderer,
     AirfieldScene scene(renderer, std::move(definition).value(), std::move(terrain),
                         std::move(landscape).value(), start.value(), std::move(flight).value());
     scene.aircraft_sha256_ = core::sha256_hex(aircraft_bytes.value());
-    const auto model = renderer.load_model(aircraft_file.parent_path() / scene.definition_.model.file);
-    if (!model) {
-        return model.error();
-    }
-    scene.model_ = model.value();
-    for (const aircraft::ControlSurface& surface : scene.definition_.model.surfaces) {
-        const auto node = renderer.find_node(scene.model_, surface.node);
-        if (!node) {
-            return node.error();
-        }
-        scene.surfaces_.push_back({surface, node.value()});
-    }
-    for (const aircraft::GearPart& part : scene.definition_.model.gear) {
-        const auto node = renderer.find_node(scene.model_, part.node);
-        if (!node) {
-            return node.error();
-        }
-        scene.gear_.push_back({part, node.value()});
+    if (const auto loaded = scene.load_models(aircraft_file.parent_path()); !loaded) {
+        return loaded.error();
     }
     scene.landscape_.place(scene.anchor_.frame());
     scene.present(1.0);
@@ -105,6 +89,34 @@ core::Result<AirfieldScene> AirfieldScene::load(rendering::Renderer& renderer,
         return updated.error();
     }
     return scene;
+}
+
+core::Result<void> AirfieldScene::load_models(const std::filesystem::path& folder) {
+    for (const std::filesystem::path& file : detail_files(folder / definition_.model.file)) {
+        const auto id = renderer_->load_model(file);
+        if (!id) {
+            return id.error();
+        }
+        Model model{id.value(), {}, {}};
+        for (const aircraft::ControlSurface& surface : definition_.model.surfaces) {
+            const auto node = renderer_->find_node(model.id, surface.node);
+            if (!node) {
+                return node.error();
+            }
+            model.surfaces.push_back(node.value());
+        }
+        for (const aircraft::GearPart& part : definition_.model.gear) {
+            const auto node = renderer_->find_node(model.id, part.node);
+            if (!node) {
+                return node.error();
+            }
+            model.gear.push_back(node.value());
+        }
+        renderer_->set_model_visible(model.id, models_.empty());
+        models_.push_back(std::move(model));
+    }
+    detail_ = DetailLevel(models_.size());
+    return {};
 }
 
 void AirfieldScene::step(const simulation::AircraftControls& controls) {
@@ -192,16 +204,34 @@ std::optional<glm::dmat4> AirfieldScene::present(double fraction) {
     const simulation::LocalFrame& frame = anchor_.frame();
     pose_ = {frame.position_to_local(state.position_ecef_m), frame.local_from_ecef() * state.ecef_from_body,
              frame.vector_to_local(state.velocity_ecef_m_s)};
+    pose_model();
+    return moved;
+}
+
+void AirfieldScene::pose_model() {
+    const Model& model = models_.at(shown_model_);
     const glm::dmat4 render_from_body =
         glm::translate(glm::dmat4(1.0), pose_.position_m) * glm::mat4_cast(pose_.render_from_body);
-    renderer_->set_model_transform(model_, render_from_body * aircraft::body_from_model(definition_.model));
-    for (const MovingSurface& surface : surfaces_) {
-        renderer_->set_node_motion(surface.node, aircraft::surface_rotation(surface.definition, state));
+    renderer_->set_model_transform(model.id, render_from_body * aircraft::body_from_model(definition_.model));
+    for (std::size_t i = 0; i < model.surfaces.size(); ++i) {
+        renderer_->set_node_motion(model.surfaces[i],
+                                   aircraft::surface_rotation(definition_.model.surfaces[i], displayed_));
     }
-    for (const MovingGear& part : gear_) {
-        renderer_->set_node_motion(part.node, aircraft::gear_rotation(part.definition, state));
+    for (std::size_t i = 0; i < model.gear.size(); ++i) {
+        renderer_->set_node_motion(model.gear[i],
+                                   aircraft::gear_rotation(definition_.model.gear[i], displayed_));
     }
-    return moved;
+}
+
+void AirfieldScene::choose_detail() {
+    const std::size_t level = detail_.update(renderer_->model_size_px(models_.at(shown_model_).id));
+    if (level == shown_model_) {
+        return;
+    }
+    renderer_->set_model_visible(models_.at(shown_model_).id, false);
+    shown_model_ = level;
+    pose_model();
+    renderer_->set_model_visible(models_.at(shown_model_).id, true);
 }
 
 } // namespace circuit::game

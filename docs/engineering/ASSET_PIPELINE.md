@@ -2,7 +2,7 @@
 
 Runtime files live in `assets/`, are copied by the build and verified by checksum at startup. Origins and licences are
 listed in `assets/CREDITS.md`, which ships with the game. Everything needed to build, run and
-test is in this repository. The editable Blender file and the unused detail levels are not; fetch them, checked by SHA-256, with
+test is in this repository. The editable Blender file and the original models are not; fetch them, checked by SHA-256, with
 
 ```sh
 cmake -P tools/fetch_aircraft_sources.cmake      # into .deps/aircraft-sources
@@ -46,7 +46,7 @@ each control, right-handed about that line. `trailing_flap` and `leading_flap` a
 | Contents | 93,636 triangles, 32 meshes, 20 materials, 1 skin, 13 embedded PNGs, 4 animation clips |
 | Axes | nose -X, +Y up, left wing +Z, wheels touch y = 0 |
 
-Joints, gear poses and materials: `docs/reference/F16C_MODEL.md`. Not used yet: LOD1 (42,145 triangles), LOD2 (15,933), the collision proxies and the animation clips.
+Joints, gear poses and materials: `docs/reference/F16C_MODEL.md`. Not used yet: the collision proxies and the animation clips.
 
 ### Lettering
 
@@ -64,10 +64,33 @@ python3 tools/fix_f16c_lettering.py .deps/aircraft-sources/F16C_Refined_LOD0.glb
 ```
 
 Another version of Python's zlib may pack the pictures differently and so change the checksum, but not the pictures. A test
-compares the checksum above with the file. LOD1 and LOD2 have the same pictures, and the tool accepts them too.
+compares the checksums in this document with the files. The other levels have the same pictures and go through the same tool.
 
 The words on the underside of tanks and missiles read from the left of the aircraft on both sides. They share one small picture,
 and seen from below neither way is up.
+
+### Levels of detail
+
+`game/detail_level` replaces `f16c_lod0.glb` by `f16c_lod1.glb` below 400 pixels of length on the screen and by `f16c_lod2.glb` below 150,
+and goes back at 1.2 times that size. A drawing test checks that a switch changes the picture less than moving the aircraft
+by half a pixel. Any model whose file name ends in `_lod0` needs both others beside it, with the same joints.
+
+| File | Triangles | Widest picture | SHA-256 |
+| --- | --- | --- | --- |
+| `f16c_lod1.glb` | 44,985 | 1024 | `8f5289b2300cb9cbeb65043f9f63d54bf15bb8db0a0b79718f97e4abdaa207b8` |
+| `f16c_lod2.glb` | 20,343 | 512 | `fc5f816649d7fbd6b40bdcdea533b8e65aef0cd4c01daeaf6ad35e8b1fca2bea` |
+
+`tools/make_f16c_level.py` derives them from the originals, which had 42,145 and 15,933 triangles. In those, wings, tail and
+pylons were shaded as if bent, visibly when the level changed, and the tailplane of LOD2 had the wrong paint. These parts
+now come from LOD0. The pictures are smaller than the originals because at these sizes nothing finer can be seen.
+
+```sh
+for level in 1 2; do
+  python3 tools/fix_f16c_lettering.py .deps/aircraft-sources/F16C_Refined_LOD$level.glb build/lod$level.glb
+done
+python3 tools/make_f16c_level.py build/lod1.glb assets/aircraft/f16c/f16c_lod0.glb 1024 assets/aircraft/f16c/f16c_lod1.glb
+python3 tools/make_f16c_level.py build/lod2.glb assets/aircraft/f16c/f16c_lod0.glb 512 assets/aircraft/f16c/f16c_lod2.glb
+```
 
 ## Materials
 
