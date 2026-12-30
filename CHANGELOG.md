@@ -5,6 +5,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions fol
 ## [Unreleased]
 
 Version 0.0.1 is not tagged or released. It waits for validation on Windows.
+### Added
+
+- Dry standard atmosphere for geopotential heights from sea level through 20 km. Game integration is pending.
 
 ## 0.0.1 (in validation)
 
