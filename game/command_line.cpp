@@ -76,7 +76,8 @@ core::Result<CommandLine> parse_command_line(std::span<const std::string_view> a
         } else if (option == "--headless") {
             line.headless = true;
         } else if (option == "--frames" || option == "--size" || option == "--quality" ||
-                   option == "--view" || option == "--screenshot" || option == "--controls") {
+                   option == "--view" || option == "--screenshot" || option == "--controls" ||
+                   option == "--record" || option == "--replay") {
             if (i + 1 == arguments.size()) {
                 return core::Error{std::format("{} needs a value", option)};
             }
@@ -93,6 +94,10 @@ core::Result<CommandLine> parse_command_line(std::span<const std::string_view> a
                 line.view = value;
             } else if (option == "--controls") {
                 valid = (line.held_controls = parse_controls(value)).has_value();
+            } else if (option == "--record") {
+                line.record = core::path_from_utf8(value);
+            } else if (option == "--replay") {
+                line.replay = core::path_from_utf8(value);
             } else {
                 line.screenshot = core::path_from_utf8(value);
             }
@@ -104,6 +109,9 @@ core::Result<CommandLine> parse_command_line(std::span<const std::string_view> a
         } else {
             return core::Error{std::format("Unknown option '{}'", option)};
         }
+    }
+    if (line.replay && (line.record || line.held_controls)) {
+        return core::Error{"--replay cannot be combined with --record or --controls"};
     }
     if (line.headless && !line.frames) {
         line.frames = 10; // Without a window there is no other way to stop.
@@ -121,6 +129,8 @@ std::string_view command_line_help() {
   --frames N                    Exit after N frames
   --headless                    Render without opening a window
   --controls PITCH,ROLL,YAW     Hold these control positions, each -1 to 1
+  --record FILE                 Save the flight controls of every simulation step
+  --replay FILE                 Repeat a recorded flight; the keyboard then only moves the camera
   --check-resources             Verify the installed data files and exit
   --version, --help
 

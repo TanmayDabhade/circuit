@@ -12,7 +12,7 @@ Source: [`game/src`](https://github.com/TanmayDabhade/flightsim/tree/42b3ad228dd
 | Offsets, distance, bearing | `geo.rs` `add_en`, `distance_m`, `bearing_deg` | Planned v0.0.6 | Needs a version without the pole failure (N04) |
 | Fixed 60 Hz step, interpolation | `sim.rs`, `main.rs` | Done | `FixedStepScheduler`, `interpolated` |
 | Control limits | `input.rs`, `sim.rs` | Done | `sanitized`; fixes N02 |
-| Input independent of frame rate | `input.rs` | Partial | Ramps run in the step; sampling is still per frame (N01) |
+| Input independent of frame rate | `input.rs` | Done | `game/step_input.*`; key changes are queued by step (N01) |
 | Surface and gear travel | `flight.rs` `step_systems` | Done | Flaps, hook and spool-up are not included |
 | Atmosphere | `flight.rs` | Planned v0.0.3 | Codex |
 | Lift, drag, stall, flaps | `flight.rs` | Planned v0.0.3 | Codex |

@@ -1,0 +1,64 @@
+#include "game/control_source.h"
+
+#include "engine/core/file.h"
+#include "engine/core/log.h"
+
+#include <format>
+#include <utility>
+
+namespace circuit::game {
+
+core::Result<ControlSource> ControlSource::create(const CommandLine& options, const std::string& aircraft_id,
+                                                  const std::string& aircraft_sha256, int flap_settings) {
+    ControlSource source(flap_settings);
+    source.held_ = options.held_controls;
+    if (options.replay) {
+        auto replay = load_recording(*options.replay);
+        if (!replay) {
+            return replay.error();
+        }
+        if (replay.value().aircraft_id() != aircraft_id ||
+            replay.value().aircraft_sha256() != aircraft_sha256) {
+            return core::Error{
+                std::format("{} was recorded with '{}' and other aircraft data than this '{}', so it "
+                            "would not repeat the flight",
+                            core::to_utf8(*options.replay), replay.value().aircraft_id(), aircraft_id)};
+        }
+        source.replay_ = std::move(replay).value();
+    }
+    if (options.record) {
+        source.recording_ = ControlRecording(aircraft_id, aircraft_sha256);
+        source.recording_path_ = *options.record;
+        // Learn now, not after the flight, that the file cannot be written.
+        if (const auto saved = source.finish(); !saved) {
+            return saved.error();
+        }
+    }
+    return source;
+}
+
+simulation::AircraftControls ControlSource::next(const input::InputState& step_keys) {
+    simulation::AircraftControls controls;
+    if (replay_) {
+        if (step_ == replay_->steps()) {
+            core::log_info("The recording ended after {} steps; its last commands stay", step_);
+        }
+        controls = replay_->at(step_);
+    } else {
+        controls = held_ ? *held_ : keyboard_.step(step_keys);
+    }
+    ++step_;
+    if (recording_) {
+        recording_->add(controls);
+    }
+    return controls;
+}
+
+core::Result<void> ControlSource::finish() const {
+    if (!recording_) {
+        return {};
+    }
+    return save_recording(*recording_, recording_path_);
+}
+
+} // namespace circuit::game

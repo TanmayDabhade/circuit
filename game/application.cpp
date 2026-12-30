@@ -7,9 +7,10 @@
 #include "engine/platform/window.h"
 #include "engine/rendering/renderer.h"
 #include "game/airfield_scene.h"
-#include "game/flight_controls.h"
+#include "game/control_source.h"
 #include "game/frame_statistics.h"
 #include "game/orbit_camera.h"
+#include "game/step_input.h"
 
 #include <chrono>
 #include <format>
@@ -43,6 +44,12 @@ std::filesystem::path screenshot_path(const std::filesystem::path& folder) {
     return folder / std::format("circuit-{}.png", milliseconds);
 }
 
+core::Result<ControlSource> create_controls(const CommandLine& options, const AirfieldScene& scene) {
+    const simulation::AircraftConfiguration& aircraft = scene.configuration();
+    return ControlSource::create(options, aircraft.id, scene.aircraft_sha256(),
+                                 static_cast<int>(aircraft.flaps.settings.size()));
+}
+
 /// Draws a fixed number of frames as fast as possible, with the simulation advancing one step per frame, so
 /// the result does not depend on the speed of the machine.
 core::Result<void> run_headless(const CommandLine& options, rendering::GraphicsQuality quality,
@@ -59,11 +66,14 @@ core::Result<void> run_headless(const CommandLine& options, rendering::GraphicsQ
     camera.select_view(options.view);
     renderer.value().set_camera(camera.view());
 
-    const simulation::AircraftControls controls =
-        options.held_controls.value_or(simulation::AircraftControls{});
+    auto controls = create_controls(options, scene.value());
+    if (!controls) {
+        return controls.error();
+    }
+    const input::InputState no_keys;
     const int frames = options.frames.value_or(1);
     for (int frame = 1; frame <= frames; ++frame) {
-        scene.value().step(controls);
+        scene.value().step(controls.value().next(no_keys));
         scene.value().present(1.0);
         const bool last = frame == frames;
         if (last && options.screenshot) {
@@ -75,7 +85,7 @@ core::Result<void> run_headless(const CommandLine& options, rendering::GraphicsQ
         }
     }
     core::log_info("Drew {} frames off screen", frames);
-    return {};
+    return controls.value().finish();
 }
 
 core::Result<void> run_windowed(const CommandLine& options, const Settings& settings,
@@ -109,13 +119,23 @@ core::Result<void> run_windowed(const CommandLine& options, const Settings& sett
     core::FixedStepScheduler scheduler(simulation::kStepsPerSecond);
     FrameStatistics statistics;
     input::InputState input;
-    FlightControls flight_controls(scene.flap_settings());
+    StepInput step_input;
+    auto controls = create_controls(options, scene);
+    if (!controls) {
+        return controls.error();
+    }
     bool show_statistics = false;
     int frames_drawn = 0;
     const Clock::time_point started = Clock::now();
-    Clock::time_point previous = started;
+    std::chrono::nanoseconds previous_input_time = platform::input_time();
 
     while (true) {
+        // Read before polling: every key change up to this moment is then in this frame or an earlier one.
+        const std::chrono::nanoseconds input_time = platform::input_time();
+        const std::chrono::nanoseconds elapsed = input_time - previous_input_time;
+        previous_input_time = input_time;
+        const Clock::time_point now = Clock::now();
+
         const platform::WindowEvents events = window.poll(input);
         if (events.close_requested || input.pressed(input::Key::kEscape)) {
             break;
@@ -132,18 +152,16 @@ core::Result<void> run_windowed(const CommandLine& options, const Settings& sett
             window.set_title(kTitle);
         }
 
-        const Clock::time_point now = Clock::now();
-        const Clock::duration elapsed = now - previous;
-        previous = now;
-
         const auto frame = scheduler.advance(elapsed);
         if (frame.dropped.count() > 0) {
             core::log_debug("Simulation skipped {} ms to catch up",
                             std::chrono::duration_cast<std::chrono::milliseconds>(frame.dropped).count());
         }
-        flight_controls.handle_presses(input);
+        step_input.queue(input);
         for (int step = 0; step < frame.steps; ++step) {
-            scene.step(options.held_controls.value_or(flight_controls.step(input)));
+            const input::InputState& keys =
+                step_input.advance_to(input_time - scheduler.step_age(frame, step));
+            scene.step(controls.value().next(keys));
         }
 
         // A run with a frame limit is a test and must finish even if another window covers this one.
@@ -194,7 +212,7 @@ core::Result<void> run_windowed(const CommandLine& options, const Settings& sett
     const double seconds = std::chrono::duration<double>(Clock::now() - started).count();
     core::log_info("Closing after {} frames in {:.1f} s ({:.1f} fps)", frames_drawn, seconds,
                    frames_drawn / seconds);
-    return {};
+    return controls.value().finish();
 }
 
 } // namespace

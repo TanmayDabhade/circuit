@@ -6,7 +6,7 @@ it with a comment and a test that names it.
 
 | Id | Severity | Subject | In Circuit |
 | --- | --- | --- | --- |
-| N01 | high | `read_controls`: several fixed steps can use prior sample | Partly fixed: ramps run in the simulation step, but `game/application.cpp` samples input once per frame. Open, v0.0.3 |
+| N01 | high | `read_controls`: several fixed steps can use prior sample | Resolved in D9: `game/step_input.*` gives key changes to the step in which they happened |
 | N02 | high | `read_controls`: 2.0, F16 target can reach 9.4 rad/s before cross terms | Prevented by `sanitized()` |
 | N03 | high | `step_ground`: 77.950 m/s then 80 on transition | Open, v0.0.4 |
 | N04 | medium | `add_en`: longitude delta enormous | `geodesy` handles the poles; offsets are not ported |

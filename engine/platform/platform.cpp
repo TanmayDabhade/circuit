@@ -22,6 +22,10 @@ VideoSession::~VideoSession() {
     }
 }
 
+std::chrono::nanoseconds input_time() {
+    return std::chrono::nanoseconds(SDL_GetTicksNS());
+}
+
 core::Result<std::filesystem::path> resource_directory() {
     const char* base = SDL_GetBasePath(); // Owned by SDL.
     if (base == nullptr) {

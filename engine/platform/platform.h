@@ -3,6 +3,7 @@
 #include "engine/core/image.h"
 #include "engine/core/result.h"
 
+#include <chrono>
 #include <filesystem>
 #include <string>
 #include <utility>
@@ -25,6 +26,9 @@ private:
     VideoSession() = default;
     bool active_ = true;
 };
+
+/// Now, on the clock that stamps key changes. It never runs backwards.
+std::chrono::nanoseconds input_time();
 
 /// Where the application's read-only files are: Contents/Resources in a macOS bundle, otherwise the folder of
 /// the executable. Never the working directory.
