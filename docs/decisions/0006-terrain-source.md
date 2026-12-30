@@ -8,7 +8,7 @@ choice fixes what a fresh clone contains, what the package weighs and whether th
 | | Generated | Survey data |
 | --- | --- | --- |
 | Source | Function in `docs/reference/WORLD_GENERATION.md` | An elevation grid, for example Copernicus DEM or a US survey |
-| In the repository | 11 KB of maps and airfields | 26 MB for each square degree at 1 arc second, 16 bits, uncompressed |
+| In the repository | 13 KB of maps and airfields | 26 MB for each square degree at 1 arc second, 16 bits, uncompressed |
 | Licence | Our own | Depends on the source: public domain, or a notice in the program and package. Check again at download |
 | Fresh clone | Has everything | Needs large files in Git, or a pinned download with a checksum as for libraries |
 | Detail | Any, invented | About 30 m between points; runways need flattening by hand |
