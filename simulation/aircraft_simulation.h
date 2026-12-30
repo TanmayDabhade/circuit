@@ -10,6 +10,9 @@
 
 namespace circuit::simulation {
 
+/// Contract v2 uses air-relative forces, thrust, fuel and body-rate response for configured wings.
+/// Ground contact holds the aircraft stationary until wheel dynamics are available.
+///
 /// Advances one aircraft in fixed steps of kStepSeconds.
 ///
 /// SCOPE OF CONTRACT VERSION 1: there is no aerodynamics, thrust or fuel burn. Actuators follow the controls;

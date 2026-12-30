@@ -19,7 +19,7 @@ ctest --preset macos-release -LE "graphics|window"  # leave out what needs a GPU
 | Real windows: resize, fullscreen, focus, close | `test_window.cpp` | desktop session (label `window`) |
 | Missing and corrupted data files | `CheckDamagedInstall.cmake` | built application |
 
-`tests/fixtures/flight_reference_scenarios.json` holds the 22 flight scenarios, **derived** values that no test uses yet. Tolerances and their
+`tests/fixtures/flight_reference_scenarios.json` holds the 22 flight scenarios, **derived** values exercised through the unrounded table described in `tests/fixtures/README.md`. Tolerances and their
 meaning: `docs/specifications/VALIDATION.md`. `tools/check_package.sh` checks a finished package.
 
 ## Writing tests

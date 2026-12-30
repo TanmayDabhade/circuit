@@ -14,7 +14,8 @@ for scenario, (_, name, aircraft, initial, duration, controls, options) in zip(s
         if not tick:
             print(name, aircraft, int(state.ground), state.sel, state.thr, state.gear,
                   state.tef, state.lef, state.alpha, state.speed, *state.v,
-                  options.get("hold_pitch_deg", 0), len(controls))
+                  options.get("hold_pitch_deg", 0), int(options.get("stop", False)),
+                  int(options.get("land", False)), len(controls))
             for start, end, pitch, roll, yaw, throttle, brake in controls:
                 print(round(start*60), round(end*60), pitch, roll, yaw, throttle, int(brake))
         rows.append((tick, x, state.alt, z, state.speed, *state.q, state.fuel))

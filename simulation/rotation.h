@@ -17,6 +17,6 @@ std::optional<LevelTrim> level_trim(const AircraftConfiguration& c, const Enviro
 /// The flat reference uses zero curvature and its original gravity.
 void advance_rates(const AircraftConfiguration& c, AircraftState& s, const EnvironmentState& air,
                    const AirLoads& loads, const glm::dvec3& acceleration, const glm::dvec3& up,
-                   double gravity_m_s2, double curvature_per_m, double dt_s);
+                   double gravity_m_s2, double curvature_per_m, double dt_s, double since_liftoff_s = 3.0);
 
 } // namespace circuit::simulation
