@@ -10,6 +10,7 @@
 #include "game/control_source.h"
 #include "game/flight_cameras.h"
 #include "game/frame_statistics.h"
+#include "game/panel.h"
 #include "game/step_input.h"
 
 #include <chrono>
@@ -126,6 +127,8 @@ core::Result<void> run_windowed(const CommandLine& options, const Settings& sett
         return controls.error();
     }
     bool show_statistics = false;
+    bool show_panel = options.view == "cockpit";
+    auto next_panel = Clock::now();
     int frames_drawn = 0;
     const Clock::time_point started = Clock::now();
     std::chrono::nanoseconds previous_input_time = platform::input_time();
@@ -138,6 +141,14 @@ core::Result<void> run_windowed(const CommandLine& options, const Settings& sett
         const Clock::time_point now = Clock::now();
 
         const platform::WindowEvents events = window.poll(input);
+        if (input.pressed(input::Key::k9))
+            show_panel = true;
+        if (input.pressed(input::Key::kH))
+            show_panel = !show_panel;
+        if (events.panel_closed)
+            show_panel = false;
+        if (!show_panel)
+            window.hide_panel();
         if (events.close_requested || input.pressed(input::Key::kEscape)) {
             break;
         }
@@ -171,6 +182,10 @@ core::Result<void> run_windowed(const CommandLine& options, const Settings& sett
             continue;
         }
         scene.present(frame.interpolation);
+        if (show_panel && now >= next_panel) {
+            show_panel = window.show_panel(instrument_panel(scene.displayed_state()));
+            next_panel = now + std::chrono::milliseconds(50);
+        }
         camera.update(input, std::chrono::duration<double>(elapsed).count(), scene.aircraft_pose());
         renderer.set_camera(camera.view());
 
