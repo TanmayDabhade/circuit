@@ -7,6 +7,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions fol
 ### Added
 
 - Dry standard atmosphere for geopotential heights from sea level through 20 km. Game integration is pending.
+- Air-relative lift, drag, stall, flap scheduling and sideslip forces for configured wings.
 
 Version 0.0.1 is not tagged or released. It waits for validation on Windows.
 

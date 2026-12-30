@@ -1,5 +1,6 @@
 #include "simulation/aircraft_simulation.h"
 
+#include "simulation/aerodynamics.h"
 #include "simulation/geodesy.h"
 
 #include <algorithm>
@@ -33,14 +34,17 @@ void AircraftSimulation::reset(const AircraftState& state) {
     events_.clear();
 }
 
-void AircraftSimulation::step(const AircraftControls& controls, const EnvironmentState& /*environment*/,
+void AircraftSimulation::step(const AircraftControls& controls, const EnvironmentState& environment,
                               const SurfaceQuery& surface) {
     snapshot_.previous = snapshot_.current;
     ++snapshot_.clock.tick;
     events_.clear();
 
     AircraftState& state = snapshot_.current;
-    move_actuators(state, sanitized(controls));
+    const auto command = sanitized(controls);
+    move_actuators(state, command);
+    const double speed_m_s = glm::length(state.velocity_ecef_m_s - environment.wind_ecef_m_s);
+    move_flaps(configuration_, state, command.flap_setting, speed_m_s, kStepSeconds);
     if (state.on_ground) {
         return; // The current step has no force that could move a parked aircraft.
     }
@@ -48,8 +52,18 @@ void AircraftSimulation::step(const AircraftControls& controls, const Environmen
     const LocalFrame below(geodetic_from_ecef(state.position_ecef_m));
     const glm::dvec3 gravity_ecef = below.vector_to_ecef({0.0, -kStandardGravityM_s2, 0.0});
 
+    glm::dvec3 acceleration = gravity_ecef;
+    // A zero-area test body retains the analytical free-fall solution.
+    if (configuration_.aero.area_m2 > 0) {
+        const double mass_kg = configuration_.empty_mass_kg + configuration_.payload_mass_kg + state.fuel_kg;
+        const auto loads = air_loads(configuration_, state, environment, mass_kg, kStandardGravityM_s2);
+        acceleration += loads.acceleration_m_s2;
+        state.load_factor = glm::dot(loads.acceleration_m_s2, state.ecef_from_body * glm::dvec3(0, 1, 0)) /
+                            kStandardGravityM_s2;
+    }
+
     // Semi-implicit Euler: velocity first, then position with the new velocity.
-    state.velocity_ecef_m_s += gravity_ecef * kStepSeconds;
+    state.velocity_ecef_m_s += acceleration * kStepSeconds;
     state.position_ecef_m += state.velocity_ecef_m_s * kStepSeconds;
 
     const double rate = glm::length(state.angular_velocity_body_rad_s);
