@@ -26,8 +26,15 @@ EngineOutput engine_output(const AircraftConfiguration& c, double throttle, doub
     }
     const auto& piston = std::get<PistonParameters>(c.engine);
     const double power_fraction = throttle * std::max((sigma - 0.12) / 0.88, 0.0);
+    // Reference shaft speed approximates the governor. See docs/reference/PROPELLER.md.
+    double efficiency = piston.efficiency;
+    if (piston.reference_rpm > 0 && piston.propeller_diameter_m > 0) {
+        const double advance = speed_m_s * 60 / (piston.reference_rpm * piston.propeller_diameter_m);
+        efficiency = std::lerp(piston.climb_efficiency, piston.efficiency,
+                               std::clamp((advance - 0.55) / 0.4, 0.0, 1.0));
+    }
     const double thrust_n =
-        std::min(piston.static_thrust_n, piston.efficiency * piston.power_w / std::max(1.0, speed_m_s));
+        std::min(piston.static_thrust_n, efficiency * piston.power_w / std::max(1.0, speed_m_s));
     return {power_fraction * thrust_n, power_fraction * piston.power_w * piston.bsfc_kg_per_j};
 }
 

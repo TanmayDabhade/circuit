@@ -71,6 +71,9 @@ struct PistonParameters {
     double bsfc_kg_per_j = 0.0;
     double stability_per_s = 0.0;
     double trim_m_s = 0.0;
+    double propeller_diameter_m = 0;
+    double reference_rpm = 0;
+    double climb_efficiency = 0;
 };
 
 } // namespace circuit::simulation

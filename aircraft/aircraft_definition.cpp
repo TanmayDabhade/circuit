@@ -20,6 +20,7 @@ namespace {
 class FieldReader {
 public:
     explicit FieldReader(const core::KeyValueFile& file) : file_(file) {}
+    bool contains(std::string_view key) const { return file_.contains(key); }
 
     std::string text(const std::string& key) { return take(key, file_.text(key), std::string()); }
     bool boolean(const std::string& key) { return take(key, file_.boolean(key), false); }
@@ -191,6 +192,12 @@ void read_physics(FieldReader& read, simulation::AircraftConfiguration& configur
         engine.bsfc_kg_per_j = read.number("piston.bsfc_kg_per_kwh", 0.001, 10) / 3600000.0;
         engine.stability_per_s = read.number("piston.stability_per_s", 0, 100);
         engine.trim_m_s = read.number("piston.trim_m_s", 0.01, 2000);
+        if (read.contains("piston.propeller_diameter_m") || read.contains("piston.reference_rpm") ||
+            read.contains("piston.climb_efficiency")) {
+            engine.propeller_diameter_m = read.number("piston.propeller_diameter_m", 0.1, 10);
+            engine.reference_rpm = read.number("piston.reference_rpm", 100, 10000);
+            engine.climb_efficiency = read.number("piston.climb_efficiency", 0.001, 1);
+        }
         configuration.engine = engine;
     } else {
         read.fail("engine.kind must be jet or piston");
