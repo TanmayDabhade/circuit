@@ -84,6 +84,12 @@ screen loads no world. `game/launch_screen` describes it as panels, lists of lin
 (`game/airfield_photo`) are painted on the processor, a few milliseconds per frame. `game/hangar_scene` loads the 3D model
 when its page is first opened. `game/logbook` keeps the pilot's record.
 
+`engine/platform/head_tracker` reads the motion sensors of headphones through Apple's CoreMotion and is a stub elsewhere. There
+is no thread of ours: samples arrive on the main queue while the window handles events. Apple's headphone axes are x right, y
+ahead, z up, which Apple shows only in a picture; the MIT-licensed [HeadOrbit](https://github.com/Cogria-AI/HeadOrbit)
+measured them, and no code was taken from it. `game/head_tracking` turns the attitude into angles from the direction that was
+ahead, so it is tested without headphones, and `PilotHead` adds them to those of the mouse.
+
 ## Deliberately absent
 
 An entity-component system, a scene graph beyond Filament's, a job system, an event bus, plug-ins, scripting and hot reload.

@@ -54,6 +54,9 @@ public:
     /// They can change during a flight too.
     void set_settings(const Settings& settings) { settings_ = settings; }
 
+    /// Offers to follow the player's head on the setup page. `status` says how the headphones are doing.
+    void offer_head_tracking(std::string_view status) { head_status_ = status; }
+
     Page page() const { return page_; }
     void show(Page page);
     /// The place of the 3D model's camera.
@@ -77,6 +80,7 @@ private:
         kQuality,
         kVolume,
         kFullscreen,
+        kHeadTracking,
         kQuit,
         kFly,
     };
@@ -149,6 +153,7 @@ private:
     double chart_width_km_ = 420.0;
 
     Orbit orbit_;
+    std::string head_status_; ///< Empty if this computer cannot follow a head.
     glm::vec2 pointer_px_{-1.0F};
     enum class Drag { kNone, kMap, kModel } drag_ = Drag::kNone;
     float dragged_px_ = 0.0F;

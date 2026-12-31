@@ -66,6 +66,10 @@ public:
 
     /// Call once per drawn frame, with the pose that is drawn.
     void update(const input::InputState& input, double elapsed_s, const AircraftPose& aircraft);
+    /// The player's head, in every view, so that it is known when the cockpit is chosen. Once per frame.
+    void track_head(const std::optional<glm::dquat>& attitude, double gain, double elapsed_s) {
+        head_.track(attitude, gain, elapsed_s);
+    }
     rendering::CameraView view() const;
     /// The pilot's head, if the view is from there.
     const PilotHead* pilot() const { return mode_ == Mode::kCockpit ? &head_ : nullptr; }
