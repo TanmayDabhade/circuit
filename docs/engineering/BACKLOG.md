@@ -15,7 +15,7 @@ Always required as well: the definition of done in `AGENTS.md`.
 | F1 | CI passes on GitHub | Claude Code | push authorized | S | yes |
 | F2 | Windows works on a real PC | Claude Code + owner | F1 | M | no |
 | F3 | Apple Silicon works on a real Mac | Claude Code + owner | F1 | S | no |
-| F4 | Licence for code and F-16C model chosen | Owner | | S | |
+| F4 | Licence for code and F-16C model chosen: all rights reserved | Owner | | S | done |
 
 - **F1:** Linux, macOS and Windows jobs are green on `main`, and packages can be downloaded from the run.
 - **F2:** all tests pass including drawing and windows; the package runs from another folder on a PC without developer tools; pictures of all seven

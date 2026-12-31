@@ -105,5 +105,6 @@ precision, Catch2 for tests. The simulation runs at a fixed 60 Hz and does not k
 
 ## Licence
 
-No licence has been chosen for Circuit or its F-16C model, so neither may be redistributed yet. Third-party licences ship in
-the package; asset origins are in [assets/CREDITS.md](assets/CREDITS.md).
+Copyright (c) 2026 Tanmay Dabhade. All rights reserved. Circuit is private intellectual property and not open source: its code,
+models, maps and documents may not be used, copied, changed, passed on or presented as one's own without written permission. The
+terms are in [LICENSE](LICENSE). Third-party parts keep their own licences, which ship in the package; asset origins are in [assets/CREDITS.md](assets/CREDITS.md).

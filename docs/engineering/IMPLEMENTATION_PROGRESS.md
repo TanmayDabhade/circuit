@@ -33,7 +33,7 @@ Status: Pending, In progress, Completed, Blocked, Requires manual verification.
 | 11 Cloud development | Cloud guide, ownership, backlog, pull request template | Completed | docs/engineering, .github |
 | 11 Cloud development | Package check script | Completed | tools/check_package.sh, run on macOS |
 | 11 Cloud development | CI: Linux jobs, package check, reference data check | Pending | The workflow covers macOS and Windows only |
-| 11 Cloud development | Publication | Requires manual verification | Repository is public; licence and model markings need the owner's decision |
+| 11 Cloud development | Publication | Requires manual verification | Repository is public; `LICENSE` reserves all rights; model markings need the owner's decision |
 
 ## Verification on 2026-12-29
 

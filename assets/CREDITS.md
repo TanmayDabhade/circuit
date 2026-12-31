@@ -2,7 +2,7 @@
 
 | Asset | Origin | Licence |
 | --- | --- | --- |
-| `aircraft/f16c/f16c_lod0.glb`, `f16c_lod1.glb`, `f16c_lod2.glb` | Original geometry and textures made for the owner's earlier project with Blender 4.0.2 scripts (https://github.com/TanmayDabhade/flightsim, folder `F16C/source`). Derived from `F16C_Refined_LOD0.glb`, `LOD1` and `LOD2` by turning mirrored and upside-down markings round, and for the last two also by reducing pictures and repairing thin parts. | Owned by the project owner. The source package states no licence; the owner must choose one before public distribution. US Air Force markings are representative and do not imply endorsement. |
+| `aircraft/f16c/f16c_lod0.glb`, `f16c_lod1.glb`, `f16c_lod2.glb` | Original geometry and textures made for the owner's earlier project with Blender 4.0.2 scripts (https://github.com/TanmayDabhade/flightsim, folder `F16C/source`). Derived from `F16C_Refined_LOD0.glb`, `LOD1` and `LOD2` by turning mirrored and upside-down markings round, and for the last two also by reducing pictures and repairing thin parts. | Owned by the project owner. All rights reserved: see `LICENSE`. US Air Force markings are representative and do not imply endorsement. |
 | `textures/ground_color.jpg`, `textures/ground_normal.jpg` | ambientCG, "Ground037" | CC0 1.0 |
 | `world/*.txt` | Maps and airfields of the owner's earlier project (https://github.com/TanmayDabhade/flightsim, commit `42b3ad2`). All places are fictional. | Owned by the project owner, as above |
 

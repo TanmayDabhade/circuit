@@ -1,0 +1,49 @@
+Circuit - Proprietary Licence
+Copyright (c) 2026 Tanmay Dabhade. All rights reserved.
+
+1. Ownership
+   Circuit, meaning the source code, shaders, 3D models, textures, maps, data,
+   documentation, designs and all other contents of this repository, and every
+   program built from them, is the private intellectual property of Tanmay
+   Dabhade ("the Owner"), except for the third-party material in section 5. It
+   is not open source. That it can be read in public does not change this.
+
+2. No permission
+   No licence or right is granted, expressly or by implication, except in
+   section 3. Without prior written permission from the Owner you may not, in
+   whole or in part:
+   a) copy, download, build, run or otherwise use Circuit;
+   b) change it, translate it or make works derived from it;
+   c) publish, distribute, sublicense, rent, sell or host it, or offer it as
+      part of another product or service;
+   d) present it, or anything derived from it, as your own work, or remove or
+      change this notice or any other notice of authorship;
+   e) use it to train, test or improve machine learning models, or include it
+      in a data set for that purpose.
+
+3. What remains allowed
+   You may view this repository on GitHub, and do there what the GitHub Terms
+   of Service let every user do with a public repository. Those terms give no
+   right to use the contents outside GitHub. Rights that the law gives you and
+   that cannot be excluded by a notice such as this one are not affected.
+
+4. Permission and contributions
+   Permission is valid only in writing from the Owner, only for the purpose it
+   names, and can be withdrawn unless it says otherwise. Ask through the
+   Owner's GitHub account, https://github.com/TanmayDabhade. Whoever offers a
+   contribution to this repository confirms having the right to do so, and
+   allows the Owner to use, change, license and distribute it without limit
+   and without payment.
+
+5. Third-party material
+   Parts made by others remain under their own licences, and nothing here
+   limits the rights those give you. They include the ground textures from
+   ambientCG (CC0 1.0) and the libraries that the build downloads, among them
+   SDL, Filament, glm and Catch2. assets/CREDITS.md and the "licenses" folder
+   of a finished package name them.
+
+6. No warranty
+   Circuit is provided "as is", without warranty of any kind, express or
+   implied, including fitness for a particular purpose. As far as the law
+   allows, the Owner is not liable for any damage arising from Circuit or its
+   use. Circuit is a game and must not be used for real flight or training.
