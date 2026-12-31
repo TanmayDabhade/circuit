@@ -9,13 +9,17 @@
 namespace circuit::game {
 namespace {
 
+const aircraft::Loadout& usual_loadout(const CommandLine& options) {
+    return aircraft::loadout_presets(options.loadout.carriage()).front().loadout;
+}
+
 /// "air" at the default airport, "air@BSTR" elsewhere; "air+clean" with another loadout.
 std::string start_name(const CommandLine& options) {
     std::string name(name_of(options.start));
     if (options.airport != CommandLine{}.airport) {
         name += "@" + options.airport;
     }
-    if (options.loadout != CommandLine{}.loadout) {
+    if (options.loadout != usual_loadout(options)) {
         name += "+" + aircraft::text_of(options.loadout);
     }
     return name;
@@ -54,7 +58,7 @@ core::Result<ControlSource> ControlSource::create(const CommandLine& options, co
                 "{} starts elsewhere or with other stores; add --start {} --airport {} --loadout {}",
                 core::to_utf8(*options.replay), place.substr(0, at),
                 at == std::string::npos ? CommandLine{}.airport : place.substr(at + 1),
-                plus == std::string::npos ? aircraft::text_of(CommandLine{}.loadout)
+                plus == std::string::npos ? aircraft::text_of(usual_loadout(options))
                                           : start.substr(plus + 1))};
         }
         source.replay_ = std::move(replay).value();

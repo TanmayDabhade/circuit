@@ -12,6 +12,7 @@ ctest --preset macos-release -LE "graphics|window"  # leave out what needs a GPU
 | --- | --- | --- |
 | Core: scheduler, config files, checksums, resources | `test_core.cpp` | nothing |
 | Simulation: geodesy, frames, signs, integration, contact, determinism | `test_simulation.cpp` | nothing |
+| Speeds, parts, cockpit and stores of each aircraft that was built for Circuit | `test_fleet.cpp` | nothing |
 | Aircraft data, control-surface directions, runway geometry | `test_aircraft_and_world.cpp` | nothing |
 | Command line, camera, settings, input | `test_game.cpp` | nothing |
 | Flight cameras: clear of ground and airframe, steadiness | `test_flight_cameras.cpp` | nothing |

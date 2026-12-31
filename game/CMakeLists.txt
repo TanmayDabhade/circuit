@@ -1,7 +1,9 @@
 # The parts of the game that need neither a window nor a GPU, so tests can use them.
 add_library(circuit_game_logic STATIC
     circuit_guide.cpp
+    cockpit_design.cpp
     cockpit_displays.cpp
+    cockpit_f22a.cpp
     cockpit_layout.cpp
     cockpit_panels.cpp
     cockpit_parts.cpp
@@ -18,6 +20,7 @@ add_library(circuit_game_logic STATIC
     flight_sound.cpp
     flight_start.cpp
     flight_step.cpp
+    glass_displays.cpp
     hud.cpp
     detail_level.cpp
     menu.cpp

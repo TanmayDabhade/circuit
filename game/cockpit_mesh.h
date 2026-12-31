@@ -12,18 +12,22 @@
 
 namespace circuit::game {
 
-// The solid cockpit, without graphics. All meshes are in body axes, in metres, for shaders/cockpit.mat.
+struct CockpitDesign;
+
+// The solid cockpit, without graphics. All meshes are in body axes, in metres, for shaders/cockpit.mat. The
+// functions without a design are for the F-16C.
 
 /// Everything that never moves: tub, seat, consoles, panels and their lettering.
 core::MeshData cockpit_structure();
 
-/// Where the switches, knobs and buttons are: how often each was clicked, in the order of cockpit_items(),
+/// Where the switches, knobs and buttons are: how often each was clicked, in the order of the design's items,
 /// and which one is held down.
 struct SwitchPositions {
-    std::vector<int> clicks = std::vector<int>(cockpit_items().size());
+    std::vector<int> clicks;
     std::optional<std::size_t> held;
 };
-core::MeshData cockpit_switches(const SwitchPositions& positions);
+SwitchPositions untouched(const CockpitDesign& design);
+core::MeshData cockpit_switches(const CockpitDesign& design, const SwitchPositions& positions);
 /// 1 up, 0 centre, -1 down. Each click goes to the other end.
 int toggle_position(const CockpitItem& toggle, int clicks);
 
@@ -77,10 +81,10 @@ double needle_angle_deg(CockpitPart needle, double value);
 /// What a click meets.
 struct CockpitTarget {
     bool gear_handle = false;
-    std::size_t item = 0; ///< In cockpit_items(), unless it is the gear handle.
+    std::size_t item = 0; ///< In the items of the design, unless it is the gear handle.
 };
 /// The first control along a ray in body axes. `direction` has unit length.
-std::optional<CockpitTarget> cockpit_target(const glm::dvec3& eye_m, const glm::dvec3& direction,
-                                            double gear_handle);
+std::optional<CockpitTarget> cockpit_target(const CockpitDesign& design, const glm::dvec3& eye_m,
+                                            const glm::dvec3& direction, double gear_handle);
 
 } // namespace circuit::game

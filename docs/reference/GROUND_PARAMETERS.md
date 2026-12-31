@@ -35,6 +35,7 @@ Only numerical parameters were taken from the following public references. No ex
 | F-16C | 9007.5, 49956, 56770 | 17250/37500 | 4250/7500 | 0.6/0.8 |
 | C172S | 948, 1346, 1967 | 1800/5400 | 600/1600 | 0.8/0.8 |
 | DA40 NG | 900, 1200, 5000 | 4600/3400 | 800/1200 | 0.8/0.6 |
+| F-22A | in `F22A.md` | those of the F-16C times 2.346 | the same | 0.6/0.8 |
 | F/A-18C | 22632.6, 174246.3, 189336.4 | scaled above | scaled above | 0.6/0.8 |
 
 Multiply inertia by 1.3558179483314 and map pitch, yaw, roll onto body X, Y, Z. Neglect cross products

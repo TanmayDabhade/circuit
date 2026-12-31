@@ -74,7 +74,7 @@ TEST_CASE("An airborne aircraft answers the stick", "[game][start]") {
 }
 
 TEST_CASE("Every aircraft can start in the air, and fixed gear stays down", "[game][start]") {
-    for (const std::string id : {"f16c", "f18c", "c172s", "da40ng"}) {
+    for (const std::string id : {"f16c", "f22a", "f18c", "c172s", "da40ng"}) {
         CAPTURE(id);
         const auto aircraft = configuration(id);
         const auto start =

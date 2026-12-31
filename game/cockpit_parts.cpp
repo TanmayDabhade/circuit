@@ -1,3 +1,4 @@
+#include "game/cockpit_design.h"
 #include "game/cockpit_mesh.h"
 #include "game/cockpit_paint.h"
 #include "game/cockpit_panels.h"
@@ -479,25 +480,30 @@ PartPose cockpit_part_pose(CockpitPart part, const CockpitReadings& r, double lo
     }
 }
 
-std::optional<CockpitTarget> cockpit_target(const glm::dvec3& eye_m, const glm::dvec3& direction,
-                                            double gear_handle) {
+glm::dmat4 f16c_gear_hinge() {
+    return gear_hinge();
+}
+
+std::optional<CockpitTarget> cockpit_target(const CockpitDesign& design, const glm::dvec3& eye_m,
+                                            const glm::dvec3& direction, double gear_handle) {
     std::optional<CockpitTarget> best;
     double nearest = 1e9;
     // The handle first: it stands out from its panel.
     const glm::dmat4 hinge =
-        glm::rotate(gear_hinge(), (2.0 * gear_handle - 1.0) * kGearHandleSwingRad, glm::dvec3(1.0, 0.0, 0.0));
+        glm::rotate(design.body_from_gear_hinge, (2.0 * gear_handle - 1.0) * kGearHandleSwingRad,
+                    glm::dvec3(1.0, 0.0, 0.0));
     const glm::dvec3 handle(hinge * glm::dvec4(0.0, 0.0, kGearHandleReachM, 1.0));
     const double along = glm::dot(handle - eye_m, direction);
     if (along > 0.0 && glm::distance(eye_m + direction * along, handle) < 0.024) {
         return CockpitTarget{true, 0};
     }
-    const auto items = cockpit_items();
+    const auto items = design.items;
     for (std::size_t i = 0; i < items.size(); ++i) {
         const CockpitItem& item = items[i];
         if (!is_movable(item.kind)) {
             continue;
         }
-        const glm::dmat4 surface = body_from_surface(item.surface);
+        const glm::dmat4 surface = design.body_from_surface(item.surface);
         const glm::dvec3 center(surface * glm::dvec4(item.x_mm * kMetersPerMillimeter,
                                                      item.y_mm * kMetersPerMillimeter, 0.006, 1.0));
         const double towards = glm::dot(direction, glm::dvec3(surface[2]));

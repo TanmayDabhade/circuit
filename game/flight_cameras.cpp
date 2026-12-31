@@ -173,9 +173,10 @@ rendering::CameraView cockpit_view(const AircraftPose& aircraft, const PilotHead
     return view;
 }
 
-FlightCameras::FlightCameras(const AircraftPose& aircraft, GroundHeight ground)
+FlightCameras::FlightCameras(const AircraftPose& aircraft, GroundHeight ground,
+                             const glm::dvec3& pilot_eye_body_m)
     : ground_(std::move(ground)), aircraft_(aircraft),
-      inspection_(aircraft.position_m, heading_rad(aircraft)) {}
+      inspection_(aircraft.position_m, heading_rad(aircraft)), head_(pilot_eye_body_m) {}
 
 bool FlightCameras::has_view(std::string_view name) {
     return name == "chase" || name == "cockpit" || name == "flyby" || OrbitCamera::has_view(name);

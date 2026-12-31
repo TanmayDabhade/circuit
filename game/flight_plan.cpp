@@ -16,8 +16,9 @@ struct KnownAircraft {
     bool has_model;
 };
 /// A list, not a search of the folder: a damaged file must be an error, not a missing aircraft or model.
-constexpr std::array<KnownAircraft, 4> kAircraft{{
+constexpr std::array<KnownAircraft, 5> kAircraft{{
     {"f16c", true},
+    {"f22a", true},
     {"f18c", false},
     {"c172s", false},
     {"da40ng", false},
@@ -34,7 +35,17 @@ core::Result<FlightPlan> flight_plan(const CommandLine& options, std::span<const
         }
         return core::Error{std::format("There is no airport '{}'. These exist:{}", options.airport, known)};
     }
+    const auto aircraft = std::ranges::find(kAircraft, options.aircraft, &KnownAircraft::id);
+    if (aircraft == kAircraft.end() || !aircraft->has_model) {
+        std::string known;
+        for (const KnownAircraft& each : kAircraft) {
+            known += each.has_model ? std::format(" {}", each.id) : "";
+        }
+        return core::Error{
+            std::format("The aircraft '{}' cannot be flown. These can:{}", options.aircraft, known)};
+    }
     FlightPlan plan;
+    plan.aircraft_id = options.aircraft;
     plan.airport = *airport;
     plan.start = options.start;
     plan.loadout = options.loadout;

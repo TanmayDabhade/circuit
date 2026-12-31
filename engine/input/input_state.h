@@ -46,6 +46,7 @@ enum class Key {
     kPeriod,
     kH,
     kM,
+    kO,
     kV,
     kF3,
     kF12,

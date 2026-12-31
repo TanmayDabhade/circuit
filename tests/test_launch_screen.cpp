@@ -176,7 +176,7 @@ TEST_CASE("A preset hangs its stores and each station can be changed", "[launch]
     player.press(Key::k2);
     REQUIRE(player.screen.page() == Page::kAircraft);
     const auto presets = aircraft::loadout_presets();
-    for (int i = 0; i < 6; ++i) { // Four aircraft, then the second load.
+    for (int i = 0; i < 7; ++i) { // Five aircraft, then the second load.
         player.press(Key::kDown);
     }
     player.press(Key::kEnter);
@@ -207,13 +207,29 @@ TEST_CASE("An overloaded aircraft stays on the ground", "[launch]") {
 TEST_CASE("An aircraft without a 3D model is shown but cannot be flown", "[launch]") {
     Player player;
     player.press(Key::k2);
-    for (const std::string id : {"f16c", "f18c", "c172s", "da40ng"}) {
+    for (const std::string id : {"f16c", "f22a", "f18c", "c172s", "da40ng"}) {
         CAPTURE(id);
         player.press(Key::kDown);
         player.press(Key::kEnter);
         CHECK(player.screen.plan().aircraft_id == id);
-        CHECK(player.screen.ready() == (id == "f16c"));
+        CHECK(player.screen.ready() == (id == "f16c" || id == "f22a"));
     }
+}
+
+TEST_CASE("Another aircraft comes with its own stores", "[launch]") {
+    Player player;
+    player.press(Key::k2);
+    player.press(Key::kDown);
+    player.press(Key::kDown);
+    player.press(Key::kEnter);
+    REQUIRE(player.screen.plan().aircraft_id == "f22a");
+    CHECK(player.screen.plan().loadout.carriage().aircraft_id == "f22a");
+    CHECK(player.screen.plan().loadout.count("AIM-120C") == 6);
+    CHECK_FALSE(player.shows("STORES CONFIG")); // That switch is the F-16C's.
+    player.press(Key::kUp);
+    player.press(Key::kEnter);
+    CHECK(player.screen.plan().loadout.carriage().aircraft_id == "f16c");
+    CHECK(player.shows("STORES CONFIG"));
 }
 
 TEST_CASE("The mouse reaches every page and action", "[launch]") {
