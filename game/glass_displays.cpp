@@ -304,12 +304,19 @@ void draw_engines(Pen& pen, const CockpitReadings& r, int engines) {
     for (std::size_t i = 0; i < rows.size(); ++i) {
         const Row& row = rows.at(i);
         const float y = -33.0F + 15.5F * static_cast<float>(i);
-        pen.text({0.0F, y}, 3.4F, row.name, kInk);
+        if (engines == 1) { // The name and its value are side by side over the bar.
+            pen.left({-half_bar, y + 3.6F}, 3.4F, row.name, kInk);
+            pen.right({half_bar, y + 3.2F}, 4.6F, row.value, row.high ? kAmber : kGreen);
+        } else {
+            pen.text({0.0F, y}, 3.4F, row.name, kInk);
+        }
         for (int engine = 0; engine < engines; ++engine) {
             const float middle = engines == 1 ? 0.0F : (engine == 0 ? -0.55F : 0.55F) * pen.half_width();
             const TextColor& color = row.high ? kAmber : kGreen;
             const float value_y = engines == 1 ? y + 4.8F : y;
-            pen.text({middle, value_y}, 4.6F, row.value, color);
+            if (engines > 1) {
+                pen.text({middle, value_y}, 4.6F, row.value, color);
+            }
             pen.fill({middle - half_bar, value_y + 4.0F}, {middle + half_bar, value_y + 6.4F}, kBox);
             pen.fill(
                 {middle - half_bar, value_y + 4.0F},
@@ -410,7 +417,7 @@ void draw_engine_fuel(Pen& pen, const CockpitReadings& r, int engines, double lo
     for (std::size_t i = 0; i < rows.size(); ++i) {
         const float y = -36.0F + 18.0F * static_cast<float>(i);
         const std::string value = std::format("{:.0f}", rows.at(i).second);
-        pen.text({names, y}, 5.5F, rows.at(i).first, kInk);
+        pen.text({names, y}, 4.4F, rows.at(i).first, kInk);
         pen.right({names - 14.0F, y}, 9.0F, value, kGreen);
         if (engines > 1) {
             pen.left({names + 14.0F, y}, 9.0F, value, kGreen);

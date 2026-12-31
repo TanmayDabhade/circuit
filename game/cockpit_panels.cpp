@@ -355,6 +355,12 @@ void add_switch(SolidBuilder& solid, const glm::dmat4& surface, const CockpitIte
         solid.cylinder({0.0, 0.0}, 0.0, 0.006 - pressed, x, x * 0.93, kDarkGray);
         add_legend(solid, item.text, w * 0.8, w * 0.8, 0.006 - pressed + kLetterM, kLettering);
         break;
+    case Kind::kTouchKey:
+        solid.box({-x, -y, 0.0030}, {x, y, 0.0033}, kKnobGray);
+        solid.box({-x + 0.0004, -y + 0.0004, 0.0033}, {x - 0.0004, y - 0.0004, 0.0034},
+                  held ? kKnobGray : kBlack);
+        add_legend(solid, item.text, w - 0.002, h - 0.006, 0.0034 + kLetterM, kLettering);
+        break;
     case Kind::kLegendKey:
         solid.box({-x, -y, 0.0}, {x, y, 0.0045 - pressed}, kKnobGray);
         solid.box({-x + 0.001, -y + 0.001, 0.0045 - pressed}, {x - 0.001, y - 0.001, 0.0055 - pressed},
@@ -499,6 +505,7 @@ void add_static_item(SolidBuilder& solid, const glm::dmat4& surface, const Cockp
     case Kind::kButton:
     case Kind::kLegendButton:
     case Kind::kLegendKey:
+    case Kind::kTouchKey:
     case Kind::kThumbwheel:
         break; // In cockpit_switches().
     }

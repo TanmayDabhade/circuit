@@ -22,10 +22,11 @@ public:
 
     /// The aircraft is too small on the screen for anybody to see its cockpit, or it is large enough again.
     void set_visible(bool visible);
-    /// Once per drawn frame. `eye_body_m` is the pilot's eye, or nothing if the view is from outside, where
-    /// the head-up display cannot be read. `elapsed_s` moves the switches and paces the displays.
+    /// Once per drawn frame. `body_from_eye` is the pilot's eye, looking to -z, or nothing if the view is
+    /// from outside, where the head-up display cannot be read. `elapsed_s` moves the switches and paces the
+    /// displays.
     void update(const glm::dmat4& render_from_body, const CockpitReadings& readings, double local_time_h,
-                const std::optional<glm::dvec3>& eye_body_m, double elapsed_s);
+                const std::optional<glm::dmat4>& body_from_eye, double elapsed_s);
 
     /// Presses or turns a switch. It stays down until release().
     core::Result<void> press(std::size_t item);

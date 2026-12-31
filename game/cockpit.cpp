@@ -97,7 +97,7 @@ void Cockpit::set_visible(bool visible) {
 }
 
 void Cockpit::update(const glm::dmat4& render_from_body, const CockpitReadings& readings, double local_time_h,
-                     const std::optional<glm::dvec3>& eye_body_m, double elapsed_s) {
+                     const std::optional<glm::dmat4>& body_from_eye, double elapsed_s) {
     for (std::size_t i = 0; i < parts_.size(); ++i) {
         const PartPose pose = design_->part_pose(design_->parts[i], readings, local_time_h);
         renderer_->set_ground_visible(parts_.at(i), visible_ && pose.visible);
@@ -105,17 +105,23 @@ void Cockpit::update(const glm::dmat4& render_from_body, const CockpitReadings& 
             renderer_->set_ground_transform(parts_.at(i), render_from_body * pose.motion);
         }
     }
-    renderer_->set_ground_visible(hud_face_, visible_ && eye_body_m.has_value());
+    renderer_->set_ground_visible(hud_face_,
+                                  visible_ && body_from_eye &&
+                                      (!design_->has_helmet_display || helmet_shows(*body_from_eye)));
     if (!visible_) {
         return;
     }
-    for (const rendering::GroundMeshId mesh : {structure_, *switches_, screen_faces_, hud_face_}) {
+    for (const rendering::GroundMeshId mesh : {structure_, *switches_, screen_faces_}) {
         renderer_->set_ground_transform(mesh, render_from_body);
     }
-    if (!eye_body_m) {
+    if (!body_from_eye) {
         return; // Nobody reads them from outside.
     }
-    renderer_->set_picture(glass_, head_up_display(readings, *eye_body_m, design_->hud));
+    const glm::dmat4 moved_by =
+        design_->has_helmet_display ? helmet_motion(*body_from_eye, design_->eye_body_m) : glm::dmat4(1.0);
+    renderer_->set_ground_transform(hud_face_, render_from_body * moved_by);
+    renderer_->set_picture(glass_, head_up_display(readings, glm::dvec3((*body_from_eye)[3]),
+                                                   moved(design_->hud, moved_by), glm::dmat3(moved_by)));
     until_displays_s_ -= elapsed_s;
     if (until_displays_s_ <= 0.0) {
         until_displays_s_ = kDisplayPeriodS;

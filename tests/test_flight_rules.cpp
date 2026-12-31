@@ -120,7 +120,7 @@ TEST_CASE("Every limit of a touchdown decides on its own", "[game][rules]") {
 }
 
 TEST_CASE("All four aircraft have touchdown limits and unknown ones are refused", "[game][rules]") {
-    for (const char* id : {"f16c", "f22a", "f18c", "c172s", "da40ng"}) {
+    for (const char* id : {"f16c", "f22a", "f18c", "f35a", "c172s", "da40ng"}) {
         CAPTURE(id);
         CHECK(game::touchdown_limits(configuration(id)));
     }
@@ -241,7 +241,7 @@ TEST_CASE("A flight after a restart repeats the first one exactly", "[game][rule
 }
 
 TEST_CASE("Rolling down the runway and lifting off is no crash", "[game][rules]") {
-    for (const char* id : {"f16c", "f22a", "f18c", "c172s", "da40ng"}) {
+    for (const char* id : {"f16c", "f22a", "f18c", "f35a", "c172s", "da40ng"}) {
         CAPTURE(id);
         const auto aircraft = configuration(id);
         const auto start =

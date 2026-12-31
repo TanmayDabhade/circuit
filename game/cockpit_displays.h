@@ -24,7 +24,17 @@ void add_picture(core::MeshData& mesh, const std::array<glm::dvec3, 4>& corners,
 /// What the head-up display shows to an eye at `eye_body_m`. Its symbols are as far away as the horizon: they
 /// lie on the world behind the glass from wherever they are seen.
 core::Image head_up_display(const CockpitReadings& readings, const glm::dvec3& eye_body_m,
-                            const HudGlass& glass = hud_glass());
+                            const HudGlass& glass = hud_glass(),
+                            const glm::dmat3& body_from_view = glm::dmat3(1.0));
+/// The display in the visor of a helmet, for an eye at rest there.
+HudGlass helmet_glass(const glm::dvec3& eye_body_m);
+/// Where the head has taken it, from its place at rest. It follows the eye. While the pilot looks ahead it
+/// stays level with the nose, like a head-up display; farther aside it turns with the head.
+glm::dmat4 helmet_motion(const glm::dmat4& body_from_eye, const glm::dvec3& rest_eye_body_m);
+/// The symbols go out when the pilot looks down at the instruments.
+bool helmet_shows(const glm::dmat4& body_from_eye);
+HudGlass moved(const HudGlass& glass, const glm::dmat4& by);
+
 core::MeshData head_up_display_face(const HudGlass& glass = hud_glass());
 /// Pixels of that picture, from its top left, where a direction in body axes crosses the glass.
 glm::dvec2 on_head_up_display(const glm::dvec3& eye_body_m, const glm::dvec3& direction,

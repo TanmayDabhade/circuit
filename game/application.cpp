@@ -152,7 +152,7 @@ void update_cockpit(Cockpit& cockpit, const AirfieldScene& scene, const HandPosi
     readings.bay_opening = scene.bay_opening();
     cockpit.update(glm::translate(glm::dmat4(1.0), pose.position_m) * glm::mat4_cast(pose.render_from_body),
                    readings, local_time_h,
-                   camera.pilot() != nullptr ? std::optional(camera.pilot()->eye_body_m()) : std::nullopt,
+                   camera.pilot() != nullptr ? std::optional(camera.pilot()->body_from_eye()) : std::nullopt,
                    elapsed_s);
 }
 

@@ -205,7 +205,7 @@ TEST_CASE("Changing the level of detail changes less than half a pixel of moveme
     // docs/engineering/ASSET_PIPELINE.md and docs/reference/ have the lengths.
     const auto [id, length_m] =
         GENERATE(std::pair{std::string("f16c"), 15.06}, std::pair{std::string("f22a"), 18.92},
-                 std::pair{std::string("f18c"), 17.07});
+                 std::pair{std::string("f18c"), 17.07}, std::pair{std::string("f35a"), 15.67});
     CAPTURE(id);
     std::vector<rendering::ModelId> models;
     for (const auto& file :
@@ -344,9 +344,10 @@ TEST_CASE("Nothing of the landing gear shows when it is up", "[rendering]") {
     // Just after sunset: light from the sky and no shadows. Those are fitted to what casts them, so without
     // the gear the shadow of something else moves by a pixel.
     renderer.set_sun(glm::normalize(glm::vec3(-0.4F, -0.03F, 0.6F)));
-    for (const std::string file : {"f16c/f16c_lod0.glb", "f16c/f16c_lod1.glb", "f16c/f16c_lod2.glb",
-                                   "f22a/f22a_lod0.glb", "f22a/f22a_lod1.glb", "f22a/f22a_lod2.glb",
-                                   "f18c/f18c_lod0.glb", "f18c/f18c_lod1.glb", "f18c/f18c_lod2.glb"}) {
+    for (const std::string file :
+         {"f16c/f16c_lod0.glb", "f16c/f16c_lod1.glb", "f16c/f16c_lod2.glb", "f22a/f22a_lod0.glb",
+          "f22a/f22a_lod1.glb", "f22a/f22a_lod2.glb", "f18c/f18c_lod0.glb", "f18c/f18c_lod1.glb",
+          "f18c/f18c_lod2.glb", "f35a/f35a_lod0.glb", "f35a/f35a_lod1.glb", "f35a/f35a_lod2.glb"}) {
         CAPTURE(file);
         const auto definition =
             aircraft::load_aircraft_definition(
@@ -392,14 +393,21 @@ TEST_CASE("The doors of the weapon bays hide what is inside until they open", "[
     rendering::Renderer renderer = make_renderer();
     const core::ResourceStore store = resources();
     renderer.set_sun(glm::normalize(glm::vec3(-0.4F, 0.5F, 0.6F)));
-    const auto model =
-        aircraft::load_aircraft_definition(store.path("assets/aircraft/f22a/aircraft.cfg")).value().model;
-    const auto drawn = renderer.load_model(store.path("assets/aircraft/f22a/f22a_lod0.glb")).value();
+    // Those with nothing outside.
+    const auto [id, load] = GENERATE(table<std::string, std::string>({{"f22a", "air"},
+                                                                      {"f22a", "jdam"},
+                                                                      {"f22a", "sdb"},
+                                                                      {"f35a", "air"},
+                                                                      {"f35a", "jdam"},
+                                                                      {"f35a", "lgb"},
+                                                                      {"f35a", "sdb"}}));
+    CAPTURE(id, load);
+    const std::string folder = "assets/aircraft/" + id;
+    const auto model = aircraft::load_aircraft_definition(store.path(folder + "/aircraft.cfg")).value().model;
+    const auto drawn = renderer.load_model(store.path(folder + "/" + id + "_lod0.glb")).value();
     renderer.set_model_transform(drawn, aircraft::body_from_model(model));
-    const std::string load = GENERATE("air", "jdam", "sdb"); // Those with nothing outside.
-    CAPTURE(load);
     const auto stores = renderer.add_ground_mesh(
-        game::store_mesh(aircraft::loadout_from_text(load, aircraft::carriage_of("f22a")).value()),
+        game::store_mesh(aircraft::loadout_from_text(load, aircraft::carriage_of(id)).value()),
         renderer.load_material(store.path("shaders/cockpit.filamat")).value());
     REQUIRE(stores);
     const auto draw = [&](double opened, bool with_stores) {

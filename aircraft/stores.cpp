@@ -59,6 +59,23 @@ constexpr std::array<StationPlace, 9> kF18Stations{{
     {"9", -5.80, {5.72, 0.30, 1.10}, Mounting::kWingTip},
 }};
 
+/// The F-35A: an outer and an inner place in each half of the weapon bay, and three pylons under each wing.
+/// Stations as on the aircraft; 6, the gun pod, is for those without a gun inside. Places are estimates:
+/// docs/reference/F35A.md.
+enum class LightningStation : std::uint8_t { k1, k2, k3, k4, k5, k7, k8, k9, k10, k11 };
+constexpr std::array<StationPlace, 10> kF35Stations{{
+    {"1", 4.35, {-4.35, -0.22, 1.20}, Mounting::kPylon, 0.26, -0.80},
+    {"2", 3.45, {-3.45, -0.36, 0.90}, Mounting::kPylon, 0.42, -1.05},
+    {"3", 2.55, {-2.55, -0.36, 0.60}, Mounting::kPylon, 0.42, -1.30},
+    {"4", 0.77, {-0.77, -0.33, -0.86}, Mounting::kBay},
+    {"5", 0.34, {-0.34, -0.55, -0.86}, Mounting::kBay},
+    {"7", -0.34, {0.34, -0.55, -0.86}, Mounting::kBay},
+    {"8", -0.77, {0.77, -0.33, -0.86}, Mounting::kBay},
+    {"9", -2.55, {2.55, -0.36, 0.60}, Mounting::kPylon, 0.42, -1.30},
+    {"10", -3.45, {3.45, -0.36, 0.90}, Mounting::kPylon, 0.42, -1.05},
+    {"11", -4.35, {4.35, -0.22, 1.20}, Mounting::kPylon, 0.26, -0.80},
+}};
+
 /// Frontal area times a drag coefficient for body and fins.
 constexpr double drag_area(double diameter_m, double coefficient) {
     return std::numbers::pi / 4.0 * diameter_m * diameter_m * coefficient;
@@ -180,6 +197,12 @@ constexpr std::array<StoreFit, 9> kF22Fits{{
     {"TANK600", type("TANK 600"), 1, "", 100.0, 0.020, kRaptorPylons},
 }};
 
+// Pylons of the F-35A come off with their stores. Estimated.
+constexpr double kLightPylonKg = 60.0;
+constexpr double kLightPylonDragM2 = 0.008;
+constexpr double kHeavyPylonKg = 120.0;
+constexpr double kHeavyPylonDragM2 = 0.012;
+
 constexpr unsigned kHornetTips = on({k1, k9});
 constexpr unsigned kHornetOuter = on({k2, k8});
 constexpr unsigned kHornetPylons = on({k2, k3, k7, k8});
@@ -210,6 +233,25 @@ constexpr std::array<StoreFit, 21> kF18Fits{{
     {"LITENING", type("AN/AAQ-28"), 1, "", 0.0, 0.0, on({k4})},
 }};
 
+using Lightning = LightningStation;
+constexpr unsigned kLightningBombBays = on({Lightning::k4, Lightning::k8});
+constexpr unsigned kLightningMissileBays = on({Lightning::k5, Lightning::k7});
+constexpr unsigned kLightningTips = on({Lightning::k1, Lightning::k11});
+constexpr unsigned kLightningPylons = on({Lightning::k2, Lightning::k3, Lightning::k9, Lightning::k10});
+constexpr std::array<StoreFit, 9> kF35Fits{{
+    {"-", nullptr, 0, "", 0.0, 0.0,
+     kLightningBombBays | kLightningMissileBays | kLightningTips | kLightningPylons},
+    {"AIM-120C", type("AIM-120C"), 1, "", 0.0, 0.0, kLightningBombBays | kLightningMissileBays},
+    {"GBU-31", type("GBU-31"), 1, "", 0.0, 0.0, kLightningBombBays},
+    {"GBU-12", type("GBU-12"), 1, "", 0.0, 0.0, kLightningBombBays},
+    {"4xGBU-39", type("GBU-39"), 4, "BRU-61", 320 * kKgPerLb, 0.0, kLightningBombBays},
+    {"AIM-9X", type("AIM-9X"), 1, "LAU-151", kLightPylonKg, kLightPylonDragM2, kLightningTips},
+    {"P-GBU-31", type("GBU-31"), 1, "", kHeavyPylonKg, kHeavyPylonDragM2, kLightningPylons},
+    {"P-GBU-12", type("GBU-12"), 1, "", kHeavyPylonKg, kHeavyPylonDragM2, kLightningPylons},
+    {"P-2xGBU-12", type("GBU-12"), 2, "BRU-57", kHeavyPylonKg + kTwinRackKg, kHeavyPylonDragM2 + 0.020,
+     on({Lightning::k3, Lightning::k9})},
+}};
+
 template <typename Name>
 Loadout made(const Carriage& carriage, std::initializer_list<std::pair<Name, std::string_view>> choices) {
     Loadout loadout(carriage);
@@ -222,14 +264,17 @@ Loadout made(const Carriage& carriage, std::initializer_list<std::pair<Name, std
 std::span<const LoadoutPreset> f16_presets();
 std::span<const LoadoutPreset> f22_presets();
 std::span<const LoadoutPreset> f18_presets();
+std::span<const LoadoutPreset> f35_presets();
 
-constexpr std::array<Carriage, 3> kCarriages{{
+constexpr std::array<Carriage, 4> kCarriages{{
     // Block 50, 42,300 lb.
     {"f16c", kF16Stations, kF16Fits, 19'187.0, k5R, on({k3, k4, k6, k7}), f16_presets, "3=2xGBU-12"},
     // 83,500 lb.
     {"f22a", kF22Stations, kF22Fits, 37'875.0, std::nullopt, 0, f22_presets, "L2=GBU-32"},
     // 51,900 lb.
     {"f18c", kF18Stations, kF18Fits, 23'541.0, k4, 0, f18_presets, "2=2xGBU-12"},
+    // 70,000 lb. Its own sensor under the nose guides the bombs.
+    {"f35a", kF35Stations, kF35Fits, 31'751.0, std::nullopt, 0, f35_presets, "4=GBU-31"},
 }};
 
 std::span<const LoadoutPreset> f16_presets() {
@@ -346,6 +391,35 @@ std::span<const LoadoutPreset> f22_presets() {
                             {Raptor::kP3, "TANK600"},
                             {Raptor::kP4, "P-2xAIM-120C"}})},
         {"clean", "CLEAN", "Nothing but fuel inside", Loadout(f22)},
+    }};
+    return presets;
+}
+
+std::span<const LoadoutPreset> f35_presets() {
+    const Carriage& f35 = kCarriages[3];
+    const auto inside = [&](std::string_view bomb) {
+        return made<Lightning>(f35, {{Lightning::k4, bomb},
+                                     {Lightning::k5, "AIM-120C"},
+                                     {Lightning::k7, "AIM-120C"},
+                                     {Lightning::k8, bomb}});
+    };
+    static const std::array<LoadoutPreset, 6> presets{{
+        {"air", "AIR TO AIR", "Everything inside: four AMRAAM", inside("AIM-120C")},
+        {"jdam", "JDAM STRIKE", "Two 2,000 lb satellite-guided bombs and two missiles", inside("GBU-31")},
+        {"lgb", "LGB STRIKE", "Two laser-guided bombs and two missiles", inside("GBU-12")},
+        {"sdb", "SMALL BOMBS", "Eight small diameter bombs and two missiles", inside("4xGBU-39")},
+        {"beast", "BEAST MODE", "Six 2,000 lb bombs, four of them outside, seen by every radar",
+         made<Lightning>(f35, {{Lightning::k1, "AIM-9X"},
+                               {Lightning::k2, "P-GBU-31"},
+                               {Lightning::k3, "P-GBU-31"},
+                               {Lightning::k4, "GBU-31"},
+                               {Lightning::k5, "AIM-120C"},
+                               {Lightning::k7, "AIM-120C"},
+                               {Lightning::k8, "GBU-31"},
+                               {Lightning::k9, "P-GBU-31"},
+                               {Lightning::k10, "P-GBU-31"},
+                               {Lightning::k11, "AIM-9X"}})},
+        {"clean", "CLEAN", "Nothing but fuel inside", Loadout(f35)},
     }};
     return presets;
 }

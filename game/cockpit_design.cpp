@@ -11,7 +11,10 @@ const CockpitDesign& cockpit_design(std::string_view aircraft_id) {
     if (aircraft_id == "f22a") {
         return f22a_cockpit();
     }
-    return aircraft_id == "f18c" ? f18c_cockpit() : f16c_cockpit();
+    if (aircraft_id == "f18c") {
+        return f18c_cockpit();
+    }
+    return aircraft_id == "f35a" ? f35a_cockpit() : f16c_cockpit();
 }
 
 const CockpitDesign& f16c_cockpit() {
