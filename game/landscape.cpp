@@ -2,6 +2,7 @@
 
 #include "game/render_anchor.h"
 #include "world/airfield.h"
+#include "world/airport_buildings.h"
 #include "world/airport_layout.h"
 #include "world/airport_lights.h"
 #include "world/airport_signs.h"
@@ -64,12 +65,13 @@ core::Result<Landscape> Landscape::load(rendering::Renderer& renderer, const cor
         const world::AirfieldMeshes meshes = world::build_airfield(runway);
         const world::AirportLayout layout = world::airport_layout(airfield);
         const core::MeshData taxiways = world::taxiway_mesh(layout, runway.shoulder_width_m);
-        core::MeshData signs = world::taxi_markings(layout);
-        world::add_signs(signs, world::airport_signs(airfield, layout));
+        core::MeshData painted_mesh = world::taxi_markings(layout);
+        world::add_signs(painted_mesh, world::airport_signs(airfield, layout));
+        world::add_buildings(painted_mesh, world::airport_buildings(airfield));
         for (const auto& [mesh, material] :
              {std::pair{&meshes.pavement, pavement.value()}, std::pair{&taxiways, pavement.value()},
               std::pair{&meshes.markings, paint.value()},
-              std::pair{&std::as_const(signs), painted.value()}}) {
+              std::pair{&std::as_const(painted_mesh), painted.value()}}) {
             const world::PlacedMesh placed = world::place_on_field(*mesh, airfield, kPavementLayerM);
             const auto piece = landscape.add(placed.mesh, placed.centre_ecef_m, material);
             if (!piece) {

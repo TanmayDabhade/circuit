@@ -76,7 +76,7 @@ precision, Catch2 for tests. The simulation runs at a fixed 60 Hz and does not k
 ## Known limitations
 
 - Takeoff distance and rotation speed still need comparison with published performance.
-- The generated world is bare: no buildings, trees or roads yet.
+- The generated world is bare: no towns, trees or roads yet.
 - With the gear up, a bar of each main leg still shows below the fuselage. The defect is in the model.
 - Canopy and speedbrakes do not move, and only the most detailed aircraft model is used.
 - No rolling wheels or menu. Nobody has judged the sound by ear yet; `sound.volume = 0` in the settings turns it off.
