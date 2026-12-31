@@ -1,8 +1,10 @@
 #include "game/application.h"
+#include "game/flight_sound.h"
 
 #include "engine/core/file.h"
 #include "engine/core/fixed_step_scheduler.h"
 #include "engine/core/log.h"
+#include "engine/platform/audio_output.h"
 #include "engine/platform/platform.h"
 #include "engine/platform/window.h"
 #include "engine/rendering/renderer.h"
@@ -14,8 +16,14 @@
 #include "game/step_input.h"
 
 #include <chrono>
+#include <cmath>
 #include <format>
+#include <optional>
+#include <span>
+#include <string>
 #include <thread>
+#include <utility>
+#include <variant>
 
 namespace circuit::game {
 namespace {
@@ -23,6 +31,8 @@ namespace {
 using Clock = std::chrono::steady_clock;
 
 constexpr const char* kTitle = "Circuit";
+/// Long enough to read a sentence twice.
+constexpr std::chrono::seconds kAnnouncementTime{8};
 constexpr glm::uvec2 kHeadlessSize{1280, 720};
 /// How often to look for events while there is nothing to draw.
 constexpr std::chrono::milliseconds kHiddenPollInterval{50};
@@ -48,7 +58,20 @@ std::filesystem::path screenshot_path(const std::filesystem::path& folder) {
 core::Result<ControlSource> create_controls(const CommandLine& options, const AirfieldScene& scene) {
     const simulation::AircraftConfiguration& aircraft = scene.configuration();
     return ControlSource::create(options, aircraft.id, scene.aircraft_sha256(),
-                                 static_cast<int>(aircraft.flaps.settings.size()));
+                                 static_cast<int>(aircraft.flaps.settings.size()), scene.initial_levers());
+}
+
+/// The crash or landing in words, or nothing.
+std::string outcome(const Flight& flight) {
+    if (flight.crash()) {
+        return std::format("{}. Backspace starts again", describe(*flight.crash()));
+    }
+    if (const auto& landing = flight.landing()) {
+        return std::format("Landed: {}, {:.0f} ft/min, {:.0f} m from the centreline, {} points",
+                           landing_quality(landing->sink_m_s), landing->sink_m_s * 60.0 / 0.3048,
+                           std::abs(landing->centreline_offset_m), landing->score);
+    }
+    return {};
 }
 
 /// Draws a fixed number of frames as fast as possible, with the simulation advancing one step per frame, so
@@ -59,7 +82,7 @@ core::Result<void> run_headless(const CommandLine& options, rendering::GraphicsQ
     if (!renderer) {
         return renderer.error();
     }
-    auto scene = AirfieldScene::load(renderer.value(), resources);
+    auto scene = AirfieldScene::load(renderer.value(), resources, options.start, options.local_time);
     if (!scene) {
         return scene.error();
     }
@@ -110,7 +133,7 @@ core::Result<void> run_windowed(const CommandLine& options, const Settings& sett
         return created_renderer.error();
     }
     rendering::Renderer& renderer = created_renderer.value();
-    auto loaded_scene = AirfieldScene::load(renderer, resources);
+    auto loaded_scene = AirfieldScene::load(renderer, resources, options.start, options.local_time);
     if (!loaded_scene) {
         return loaded_scene.error();
     }
@@ -126,7 +149,25 @@ core::Result<void> run_windowed(const CommandLine& options, const Settings& sett
     if (!controls) {
         return controls.error();
     }
+    const bool jet = std::holds_alternative<simulation::JetParameters>(scene.configuration().engine);
+    FlightSound sound(jet ? FlightSound::Engine::kJet : FlightSound::Engine::kPiston);
+    // Declared after `sound`, so it is closed first: its thread uses it.
+    std::optional<platform::AudioOutput> audio;
+    if (settings.volume > 0.0) {
+        auto opened = platform::AudioOutput::open(
+            FlightSound::kSampleRate, [&sound](std::span<float> samples) { sound.fill(samples); });
+        if (opened) {
+            audio.emplace(std::move(opened).value());
+        } else {
+            core::log_warning("There will be no sound. {}", opened.error().message);
+        }
+    }
     bool show_statistics = false;
+    std::string shown_outcome;
+    std::string announcement; ///< What the title bar says until announced_until.
+    Clock::time_point announced_until = Clock::now();
+    std::string title = kTitle;
+    Clock::time_point next_message = Clock::now();
     bool show_panel = options.view == "cockpit";
     auto next_panel = Clock::now();
     int frames_drawn = 0;
@@ -161,7 +202,26 @@ core::Result<void> run_windowed(const CommandLine& options, const Settings& sett
         }
         if (input.pressed(input::Key::kF3)) {
             show_statistics = !show_statistics;
-            window.set_title(kTitle);
+            window.set_title(title);
+        }
+
+        if (input.pressed(input::Key::kBackspace)) {
+            if (controls.value().may_restart()) {
+                controls.value().restart();
+                scene.restart();
+                announced_until = now;
+                camera.jump_to(scene.aircraft_pose());
+                core::log_info("Back to the start");
+            } else {
+                core::log_warning("There is no restart while a flight is recorded or replayed");
+            }
+        }
+
+        if (input.pressed(input::Key::kT) && !scene.flight().crash()) {
+            announcement = scene.call_tower();
+            announced_until = now + kAnnouncementTime;
+            next_message = now;
+            core::log_info("Tower: {}", announcement);
         }
 
         const auto frame = scheduler.advance(elapsed);
@@ -174,6 +234,29 @@ core::Result<void> run_windowed(const CommandLine& options, const Settings& sett
             const input::InputState& keys =
                 step_input.advance_to(input_time - scheduler.step_age(frame, step));
             scene.step(controls.value().next(keys));
+        }
+        const double volume = scene.flight().crash() ? 0.0 : settings.volume;
+        sound.set(sound_state(scene.configuration(), scene.flight().simulation().state(), volume));
+
+        // There is no text on the screen yet, so the title bar speaks: twice a second is quick enough to
+        // read.
+        if (now >= next_message) {
+            next_message = now + std::chrono::milliseconds(500);
+            if (auto news = outcome(scene.flight()); news != shown_outcome) {
+                shown_outcome = std::move(news);
+                if (!shown_outcome.empty()) {
+                    core::log_info("{}", shown_outcome);
+                    announcement = shown_outcome;
+                    announced_until = now + kAnnouncementTime;
+                }
+            }
+            // A crash stays; a landing or the tower makes room for the next thing to do.
+            const bool announced = scene.flight().crash() || now < announced_until;
+            auto message = std::format("{} | {}", kTitle, announced ? announcement : scene.advice());
+            if (message != title) {
+                title = std::move(message);
+                window.set_title(title);
+            }
         }
 
         // A run with a frame limit is a test and must finish even if another window covers this one.
@@ -210,7 +293,7 @@ core::Result<void> run_windowed(const CommandLine& options, const Settings& sett
             core::log_debug("{:.1f} fps, mean {:.2f} ms, worst {:.2f} ms", summary->frames_per_second,
                             summary->mean_ms, summary->worst_ms);
             if (show_statistics) {
-                window.set_title(std::format("{} | {:.0f} fps, mean {:.1f} ms, worst {:.1f} ms", kTitle,
+                window.set_title(std::format("{} | {:.0f} fps, mean {:.1f} ms, worst {:.1f} ms", title,
                                              summary->frames_per_second, summary->mean_ms,
                                              summary->worst_ms));
             }

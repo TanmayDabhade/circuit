@@ -14,12 +14,13 @@ Joints sit near the middle of their parts, so a part must turn about its hinge l
 | `Leading_Flap_L/R` | (0.403, 1.820, 1.32) | (2.781, 1.771, 4.82) | 0.75 of the trailing-edge flap angle |
 | `Rudder` | (5.79, 2.47, 0) | (6.91, 4.79, 0) | 0.52 rad |
 
-Stabilators, flaperons and rudder are in `aircraft.cfg` and tested; signs there follow Circuit's hinge direction. Leading-edge flaps are not done.
+All are in `aircraft.cfg` and tested; signs there follow Circuit's hinge direction. In Circuit the simulation gives the leading-edge angle itself,
+so the factor 0.75 is not used.
 
 ## Landing gear
 
 Joints rest with the gear down (identity). Slerp from identity to this rotation as the gear comes up; it is the last frame of the file's
-`Gear_Retract` clip.
+`Gear_Retract` clip. Circuit reads the same rotations from `aircraft.cfg`.
 
 | Joint | Rotation when up |
 | --- | --- |
@@ -30,6 +31,9 @@ Joints rest with the gear down (identity). Slerp from identity to this rotation 
 | `Wheel_Main_R` | (0.43994, -0.17810, -0.55903, 0.67987) |
 | `Door_Nose`, `Door_Main_R` | -90° about X |
 | `Door_Main_L` | +90° about X |
+
+In the last pose a bar of each main leg still reaches below the fuselage and the main doors do not close the bays. Seen in a drawing of
+the mesh in December 2026. The clip in the file does the same, so this needs a correction of the model, not of the code.
 
 ## Other
 

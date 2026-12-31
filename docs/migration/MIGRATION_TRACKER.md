@@ -19,7 +19,7 @@ Source: [`game/src`](https://github.com/TanmayDabhade/flightsim/tree/42b3ad228dd
 | Jet and piston engines, fuel | `flight.rs` | Planned v0.0.3 | Codex; resolve P03 |
 | Trim, limiter, turn compensation | `flight.rs` | Planned v0.0.3 | Codex |
 | Ground roll, steering, brakes | `flight.rs` `step_ground` | Planned v0.0.4 | Codex |
-| Touchdown limits, crash | `sim.rs` `touchdown_fault` | Planned v0.0.4 | Rules move out of the simulation |
+| Touchdown limits, crash, landing score | `sim.rs` `touchdown_fault`, `finish_landing` | Logic done | `game/flight_rules`, tested; the running application not yet looked at. Tail strike and drift are new (P04) |
 
 ## Aircraft
 
@@ -27,7 +27,8 @@ Source: [`game/src`](https://github.com/TanmayDabhade/flightsim/tree/42b3ad228dd
 | --- | --- | --- | --- |
 | F-16C model, LOD0 | `F16C/`, `viper.rs` | Done | `assets/aircraft/f16c` |
 | F-16C stabilators, flaperons, rudder | `viper.rs` `joint` | Done | Hinges and angles in `aircraft.cfg`; directions tested |
-| F-16C leading-edge flaps, gear, canopy, speedbrakes | `viper.rs` | Planned v0.0.2 | |
+| F-16C flaps and landing gear | `viper.rs` | Done | Poses tested; the application itself not yet looked at |
+| F-16C canopy, speedbrakes | `viper.rs` | Planned v0.0.2 | Need fields in the simulation contract |
 | F-16C LOD1, LOD2 | `F16C/` | Planned v0.0.2 | |
 | F-16C performance data | `aircraft.rs` | Partial | Flight parameters, forces and rate response tested. Ground motion pending |
 | F/A-18C, C172S, DA40NG data | `aircraft.rs` | Done | Physics-only profiles under `assets/aircraft` |
@@ -39,11 +40,12 @@ Source: [`game/src`](https://github.com/TanmayDabhade/flightsim/tree/42b3ad228dd
 | --- | --- | --- | --- |
 | Runway and markings | `marks.rs`, `pavement.rs` | Done | `world/airfield`, one runway. Written anew |
 | Flat ground and surface query | `terrain.rs`, `sim.rs` `surface` | Done | `FlatAirfieldSurface` |
-| Sky, sun, haze | `sky.rs` | Done | `SkyModel`; fixed time of day |
+| Sky, sun, haze | `sky.rs` | Done | `SkyModel`; time of day from `--time`, still during a flight; no moon or stars |
 | Clouds | `clouds.rs` | Planned after v0.1.0 | |
 | Terrain | `terrain.rs` | Planned v0.0.5 | |
 | Moving render origin | `origin.rs` | Partial | Camera-relative drawing exists; moving the frame comes with terrain |
-| Airports, taxiways | `airports.rs`, `taxi.rs`, `bases.rs` | Planned v0.0.6 | |
+| Airports, taxiways | `airports.rs`, `taxi.rs`, `bases.rs` | Layout done | All 22, with pavement under the wheels; drawn at the starting airfield only, without lines and signs |
+| Glide path, PAPI | `plan.rs` | Logic done | `world/approach_guidance`; the lights are not drawn yet (A2) |
 
 ## Application
 
@@ -56,11 +58,13 @@ Source: [`game/src`](https://github.com/TanmayDabhade/flightsim/tree/42b3ad228dd
 | Head-up display, on-screen text | `hud.rs`, `canvas.rs`, `ui.rs` | Planned v0.0.2 | |
 | Menu | `menu.rs` | Planned v0.0.6 | |
 | Gamepad and joystick | `input.rs` | Partial | Tested with virtual devices; real ones not tried. The mapping is fixed |
-| Sound | `sound.rs` | Planned v0.0.6 | |
+| Sound | `sound.rs` | Written anew | Decision 0008; tested as numbers, nobody has listened to it yet |
+| Warnings, hints | `game.rs` | Logic done | `game/warnings`, `game/circuit_guide`; shown in the title bar until R3. TRAFFIC waits for other aircraft |
+| Tower, taxi routes | `game.rs`, `taxi.rs` | Logic done | `game/tower`, `world/taxi_route`; other aircraft are only simulated in tests, the green lights are not drawn |
 | Flight bag, flight plan | `efb.rs`, `plan.rs` | Planned after v0.1.0 | |
 | Challenges and best times | `game.rs` | Planned after v0.1.0 | |
 | Multiplayer | `net/` | Planned after v0.1.0 | Contracts already use ticks and copies |
-| Generated world and its 22 airfields | `theater/`, `bases.rs` | Decision with v0.0.5 | Algorithm kept in `docs/reference/WORLD_GENERATION.md` |
+| Generated world and its 22 airfields | `theater/`, `bases.rs` | Partial | `TerrainFunction` gives heights within 1 cm of the reference; `TileSelection` and `build_tile` give the meshes, `TerrainSurface` the same ground to the wheels; `TerrainStreamer` loads them in the background; colour and drawing are missing |
 
 ## Deliberate differences
 

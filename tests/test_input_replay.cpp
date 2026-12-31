@@ -200,7 +200,7 @@ TEST_CASE("One minute of flight replays bit for bit from its file", "[game][repl
     const auto file = std::filesystem::temp_directory_path() / "circuit_test_replay.txt";
     game::CommandLine record;
     record.record = file;
-    auto pilot = game::ControlSource::create(record, "f16c", "abc", 1);
+    auto pilot = game::ControlSource::create(record, "f16c", "abc", 1, {});
     REQUIRE(pilot);
     simulation::AircraftSimulation flown(configuration.value(), start);
     std::vector<std::array<std::uint64_t, 24>> states;
@@ -220,7 +220,7 @@ TEST_CASE("One minute of flight replays bit for bit from its file", "[game][repl
 
     game::CommandLine replay;
     replay.replay = file;
-    auto again = game::ControlSource::create(replay, "f16c", "abc", 1);
+    auto again = game::ControlSource::create(replay, "f16c", "abc", 1, {});
     REQUIRE(again);
     simulation::AircraftSimulation repeated(configuration.value(), start);
     for (std::size_t step = 0; step < states.size(); ++step) {
@@ -229,20 +229,20 @@ TEST_CASE("One minute of flight replays bit for bit from its file", "[game][repl
         REQUIRE(bits(repeated.state()) == states[step]);
     }
 
-    CHECK_FALSE(game::ControlSource::create(replay, "c172s", "abc", 1));
-    CHECK_FALSE(game::ControlSource::create(replay, "f16c", "abd", 1)); // The aircraft's data changed.
+    CHECK_FALSE(game::ControlSource::create(replay, "c172s", "abc", 1, {}));
+    CHECK_FALSE(game::ControlSource::create(replay, "f16c", "abd", 1, {})); // The aircraft's data changed.
     std::filesystem::remove(file);
-    CHECK_FALSE(game::ControlSource::create(replay, "f16c", "abc", 1));
+    CHECK_FALSE(game::ControlSource::create(replay, "f16c", "abc", 1, {}));
 }
 
 TEST_CASE("A recording that cannot be written fails before the flight", "[game][replay]") {
     game::CommandLine record;
     record.record = std::filesystem::temp_directory_path() / "circuit_no_such_folder" / "flight.txt";
-    CHECK_FALSE(game::ControlSource::create(record, "f16c", "abc", 1));
+    CHECK_FALSE(game::ControlSource::create(record, "f16c", "abc", 1, {}));
 }
 
 TEST_CASE("Recording files keep every bit and reject damage", "[game][replay]") {
-    game::ControlRecording recording("f16c", "abc");
+    game::ControlRecording recording("f16c", "abc", "air");
     AircraftControls controls;
     controls.pitch = -0.1;
     controls.roll = -0.0;
@@ -270,9 +270,10 @@ TEST_CASE("Recording files keep every bit and reject damage", "[game][replay]") 
         REQUIRE_FALSE(result);
         CHECK(result.error().message.starts_with("test, line "));
     };
-    rejects("circuit-controls 1", "circuit-controls 2");
+    rejects("circuit-controls 2", "circuit-controls 1");
     rejects("circuit-controls", "something-else");
     rejects("contract ", "contract 9");
+    rejects("start air\n", "");
     rejects("end 3\n", "");
     rejects("end 3", "end 2");
     rejects("end 3\n", "end 3\n3 0 0 0 0 0 0 0 1\n");

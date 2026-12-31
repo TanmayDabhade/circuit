@@ -210,6 +210,12 @@ void FlightCameras::update(const input::InputState& input, double elapsed_s, con
     }
 }
 
+void FlightCameras::jump_to(const AircraftPose& aircraft) {
+    aircraft_ = aircraft;
+    chase_.reset(aircraft);
+    fly_by_.reset(aircraft);
+}
+
 rendering::CameraView FlightCameras::view() const {
     switch (mode_) {
     case Mode::kChase:

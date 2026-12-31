@@ -17,19 +17,29 @@ namespace circuit::game {
 /// if asked to.
 class ControlSource {
 public:
-    /// Fails if a recording cannot be read, belongs to another aircraft, or cannot be written.
+    /// `levers` are the first positions of throttle, flaps and gear.
+    /// Fails if a recording cannot be read, belongs to another aircraft or start, or cannot be written.
     static core::Result<ControlSource> create(const CommandLine& options, const std::string& aircraft_id,
-                                              const std::string& aircraft_sha256, int flap_settings);
+                                              const std::string& aircraft_sha256, int flap_settings,
+                                              const simulation::AircraftControls& levers);
 
     /// The commands for the next simulation step. Call exactly once per step.
     simulation::AircraftControls next(const input::InputState& step_keys);
+
+    /// A recording is one flight from its start, so there is no restart while one is made or played.
+    bool may_restart() const { return !replay_ && !recording_; }
+    /// Puts the levers back to their first positions. Needs may_restart().
+    void restart() { keyboard_ = FlightControls(flap_settings_, levers_); }
 
     /// Saves the recording, if there is one.
     core::Result<void> finish() const;
 
 private:
-    explicit ControlSource(int flap_settings) : keyboard_(flap_settings) {}
+    ControlSource(int flap_settings, const simulation::AircraftControls& levers)
+        : flap_settings_(flap_settings), levers_(levers), keyboard_(flap_settings, levers) {}
 
+    int flap_settings_;
+    simulation::AircraftControls levers_;
     FlightControls keyboard_;
     std::optional<simulation::AircraftControls> held_;
     std::optional<ControlRecording> replay_;

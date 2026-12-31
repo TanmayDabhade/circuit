@@ -61,8 +61,13 @@ using filament::Engine;
 using filament::Texture;
 
 /// Image-based light values are stored divided by this, which keeps them well inside half-float range.
-constexpr float kSkyIntensity = 30'000.0F;
+constexpr float kDaySkyIntensity = 30'000.0F;
+constexpr float kAperture = 16.0F;
+constexpr float kShutterS = 1.0F / 125.0F;
+constexpr float kLongestShutterS = 60.0F; ///< Filament accepts no more.
+constexpr float kDaySensitivity = 160.0F;
 constexpr std::uint32_t kSkyFaceSize = 128;
+constexpr std::uint32_t kHazeFaceSize = 32;
 constexpr float kHorizonMargin = 2.0F * 2.0F / static_cast<float>(kSkyFaceSize); ///< About two texels.
 
 fm::mat4 to_filament(const glm::dmat4& matrix) {
@@ -121,9 +126,10 @@ struct ModelNode {
 };
 
 /// Direction through the centre of a texel, for the usual cube map layout (+X, -X, +Y, -Y, +Z, -Z).
-glm::vec3 cube_direction(std::uint32_t face, std::uint32_t column, std::uint32_t row) {
-    const float x = (static_cast<float>(column) + 0.5F) * 2.0F / static_cast<float>(kSkyFaceSize) - 1.0F;
-    const float y = 1.0F - (static_cast<float>(row) + 0.5F) * 2.0F / static_cast<float>(kSkyFaceSize);
+glm::vec3 cube_direction(std::uint32_t face, std::uint32_t column, std::uint32_t row,
+                         std::uint32_t face_size) {
+    const float x = (static_cast<float>(column) + 0.5F) * 2.0F / static_cast<float>(face_size) - 1.0F;
+    const float y = 1.0F - (static_cast<float>(row) + 0.5F) * 2.0F / static_cast<float>(face_size);
     switch (face) {
     case 0:
         return glm::normalize(glm::vec3(1.0F, y, -x));
@@ -163,6 +169,7 @@ struct Renderer::Impl {
     FilamentPtr<Texture> sky_texture;
     FilamentPtr<Texture> reflections;
     FilamentPtr<Texture> irradiance;
+    FilamentPtr<Texture> haze;
     FilamentPtr<filament::Skybox> skybox;
     FilamentPtr<filament::IndirectLight> indirect_light;
     FilamentPtr<filament::Scene> scene;
@@ -244,7 +251,7 @@ void Renderer::Impl::configure_view(float refresh_rate_hz) {
     view->setName("main");
     // The "sunny 16" rule, two thirds of a stop brighter so an 18% grey card in this sun displays as mid
     // grey.
-    camera->setExposure(16.0F, 1.0F / 125.0F, 160.0F);
+    camera->setExposure(kAperture, kShutterS, kDaySensitivity);
 
     const filament::ACESLegacyToneMapper tone_mapper;
     color_grading = own(*engine, filament::ColorGrading::Builder().toneMapper(&tone_mapper).build(*engine));
@@ -304,18 +311,25 @@ void Renderer::set_sun(const glm::vec3& to_sun) {
     Impl& r = *impl_;
     Engine& engine = *r.engine;
     const SkyModel sky(to_sun);
+    const float gain = exposure_gain(sky.ground_illuminance().y);
+    // Filament limits the sensitivity to 204,800 without a word, far below what a night needs. A longer
+    // shutter brightens just as much, up to 60 s, and nothing here blurs with it.
+    const float shutter_gain = std::min(gain, kLongestShutterS / kShutterS);
+    r.camera->setExposure(kAperture, kShutterS * shutter_gain, kDaySensitivity * gain / shutter_gain);
+    // Follows the exposure, so the texture's half floats hold numbers of the same size by day and by night.
+    const float sky_intensity = kDaySkyIntensity / gain;
 
     std::vector<fm::half4> texels;
     texels.reserve(std::size_t{6} * kSkyFaceSize * kSkyFaceSize);
     for (std::uint32_t face = 0; face < 6; ++face) {
         for (std::uint32_t row = 0; row < kSkyFaceSize; ++row) {
             for (std::uint32_t column = 0; column < kSkyFaceSize; ++column) {
-                glm::vec3 direction = cube_direction(face, column, row);
+                glm::vec3 direction = cube_direction(face, column, row, kSkyFaceSize);
                 if (direction.y < 0.0F && direction.y > -kHorizonMargin) {
                     // Continue the sky just past the horizon, or filtering would mix ground into its edge.
                     direction = glm::normalize(glm::vec3(direction.x, 0.0F, direction.z));
                 }
-                const glm::vec3 value = sky.luminance(direction) / kSkyIntensity;
+                const glm::vec3 value = sky.luminance(direction) / sky_intensity;
                 texels.emplace_back(fm::half(value.x), fm::half(value.y), fm::half(value.z), fm::half(1.0F));
             }
         }
@@ -323,6 +337,8 @@ void Renderer::set_sun(const glm::vec3& to_sun) {
 
     r.scene->setSkybox(nullptr);
     r.scene->setIndirectLight(nullptr);
+    r.skybox.reset(); // Before the textures they use.
+    r.indirect_light.reset();
     r.sky_texture = own(engine, Texture::Builder()
                                     .width(kSkyFaceSize)
                                     .height(kSkyFaceSize)
@@ -344,35 +360,60 @@ void Renderer::set_sun(const glm::vec3& to_sun) {
     r.indirect_light = own(engine, filament::IndirectLight::Builder()
                                        .reflections(r.reflections.get())
                                        .irradiance(r.irradiance.get())
-                                       .intensity(kSkyIntensity)
+                                       .intensity(sky_intensity)
                                        .build(engine));
     r.skybox = own(engine, filament::Skybox::Builder()
                                .environment(r.sky_texture.get())
-                               .intensity(kSkyIntensity)
+                               .intensity(sky_intensity)
                                .showSun(true)
                                .build(engine));
     r.scene->setIndirectLight(r.indirect_light.get());
     r.scene->setSkybox(r.skybox.get());
 
-    // Haze takes the average colour of the sky just above the horizon, so distant ground fades into it.
-    constexpr int kAzimuths = 32;
-    glm::vec3 horizon(0.0F);
-    for (int i = 0; i < kAzimuths; ++i) {
-        const float azimuth = 2.0F * std::numbers::pi_v<float> * static_cast<float>(i) / kAzimuths;
-        horizon += sky.luminance(glm::normalize(glm::vec3(std::sin(azimuth), 0.02F, std::cos(azimuth)))) /
-                   (kSkyIntensity * kAzimuths);
+    // Haze takes the colour of the sky just above the horizon in the same direction, so distant ground fades
+    // into it. One colour for all directions would glow against the dark side of the sky at dusk.
+    std::vector<fm::half4> haze_texels;
+    haze_texels.reserve(std::size_t{6} * kHazeFaceSize * kHazeFaceSize);
+    constexpr float kHazeElevation = 0.02F;
+    const glm::vec3 overhead = sky.luminance(glm::vec3(0.0F, 1.0F, 0.0F)) / sky_intensity;
+    for (std::uint32_t face = 0; face < 6; ++face) {
+        for (std::uint32_t row = 0; row < kHazeFaceSize; ++row) {
+            for (std::uint32_t column = 0; column < kHazeFaceSize; ++column) {
+                const glm::vec3 direction = cube_direction(face, column, row, kHazeFaceSize);
+                const glm::vec3 level = glm::normalize(glm::vec3(direction.x, 0.0F, direction.z));
+                const glm::vec3 horizon =
+                    sky.luminance(glm::normalize(level + glm::vec3(0.0F, kHazeElevation, 0.0F))) /
+                    sky_intensity;
+                // Straight down every heading meets, so the colour must not depend on it there.
+                const float steepness = direction.y * direction.y;
+                const glm::vec3 value = glm::mix(horizon, overhead, steepness * steepness);
+                haze_texels.emplace_back(fm::half(value.x), fm::half(value.y), fm::half(value.z),
+                                         fm::half(1.0F));
+            }
+        }
     }
+    FilamentPtr<Texture> haze = own(engine, Texture::Builder()
+                                                .width(kHazeFaceSize)
+                                                .height(kHazeFaceSize)
+                                                .sampler(Texture::Sampler::SAMPLER_CUBEMAP)
+                                                .format(Texture::InternalFormat::RGBA16F)
+                                                .build(engine));
+    haze->setImage(engine, 0, 0, 0, 0, kHazeFaceSize, kHazeFaceSize, 6,
+                   buffer_from<Texture::PixelBufferDescriptor>(std::move(haze_texels), Texture::Format::RGBA,
+                                                               Texture::Type::HALF));
     filament::FogOptions fog;
     fog.enabled = true;
     fog.density = 1.5e-4F; // About 95% opaque at 20 km.
     fog.heightFalloff = 1.0F / 1200.0F;
-    fog.color = {horizon.x, horizon.y, horizon.z};
+    fog.skyColor = haze.get();
     fog.cutOffDistance = 200'000.0F; // Excludes the sky, which already contains its own haze.
     r.view->setFogOptions(fog);
+    r.haze = std::move(haze); // Only now is the previous one unused.
 
     const glm::vec3 illuminance = sky.sun_illuminance();
-    const float brightest = std::max({illuminance.x, illuminance.y, illuminance.z, 1.0F});
-    const glm::vec3 color = illuminance / brightest;
+    // Zero after sunset. The light stays in the scene, dark, and then needs some colour.
+    const float brightest = std::max({illuminance.x, illuminance.y, illuminance.z});
+    const glm::vec3 color = brightest > 0.0F ? illuminance / brightest : glm::vec3(1.0F);
 
     const bool low = r.quality == GraphicsQuality::kLow;
     const bool high = r.quality == GraphicsQuality::kHigh;
@@ -391,7 +432,7 @@ void Renderer::set_sun(const glm::vec3& to_sun) {
         .color({color.x, color.y, color.z})
         .intensity(brightest)
         .direction({-to_sun.x, -to_sun.y, -to_sun.z})
-        .castShadows(true)
+        .castShadows(brightest > 0.0F)
         .shadowOptions(shadows)
         .build(engine, r.sun_entity.get());
     r.scene->addEntity(r.sun_entity.get());

@@ -1,0 +1,23 @@
+ident,name,x_km,y_km,elevation_m,heading_deg,length_m,stands,apron_side
+BHAL,Halden Air Base,440,414,45,90,3000,16,1
+BSTR,Sterling Naval Air Station,456,442,6,20,2400,12,1
+BWRN,Wren Strip,478,362,20,90,1800,8,1
+BEAS,Eastmark Air Base,250,440,90,90,3000,16,1
+BROC,Rochefort Air Base,300,300,80,90,3000,16,1
+BFRO,Frosthavn Air Base,150,150,60,90,3000,16,1
+BSAH,Sahra West Strip,330,800,80,90,1800,8,1
+BTAR,Tarn Strip,380,210,25,90,1800,8,1
+RVOL,Volkograd Air Base,580,394,50,90,3000,16,-1
+RSEV,Severny Naval Air Station,576,434,6,20,2400,12,-1
+RKAM,Kamen Air Base,590,370,900,180,2500,12,1
+RZUB,Zub Strip,544,432,8,90,1800,8,1
+RARK,Arkhansk Air Base,800,400,90,90,3000,16,-1
+RBEL,Belaya Air Base,760,300,80,90,3000,16,-1
+RPOL,Polyarny Air Base,880,140,70,90,3000,16,-1
+RSAH,Sahra East Strip,610,800,80,90,1800,8,-1
+RMYS,Mys Strip,640,200,25,90,1800,8,-1
+NMER,Meridian International Airport,512,404,15,90,2800,14,1
+NCOR,Coral Strip,514,470,4,90,1200,6,1
+NSKA,Skarn Strip,500,120,30,90,1500,6,1
+NOAS,Oasis Strip,470,800,70,90,1500,6,1
+NLAG,Lagos Strip,700,620,20,90,1500,6,1

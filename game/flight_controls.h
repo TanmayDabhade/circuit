@@ -11,9 +11,10 @@ namespace circuit::game {
 /// Stick keys give full deflection; the simulation moves the surfaces at their own rate.
 class FlightControls {
 public:
-    /// `flap_settings` is how many settings the aircraft has, at least 1. The levers start at idle, flaps up
-    /// and gear down.
-    explicit FlightControls(int flap_settings) : last_flap_setting_(flap_settings - 1) {}
+    /// `flap_settings` is how many settings the aircraft has, at least 1. `levers` gives the first positions
+    /// of throttle, flaps and gear: by default idle, up and down.
+    explicit FlightControls(int flap_settings, const simulation::AircraftControls& levers = {})
+        : last_flap_setting_(flap_settings - 1), levers_(levers) {}
 
     /// Moves the levers by one simulation step and returns the commands for that step. `keys` are the keys of
     /// that step, from StepInput.

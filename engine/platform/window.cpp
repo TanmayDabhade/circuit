@@ -39,6 +39,8 @@ std::optional<input::Key> key_from_scancode(SDL_Scancode code) {
         return Key::kE;
     case SDL_SCANCODE_R:
         return Key::kR;
+    case SDL_SCANCODE_T:
+        return Key::kT;
     case SDL_SCANCODE_Z:
         return Key::kZ;
     case SDL_SCANCODE_X:
@@ -96,6 +98,8 @@ std::optional<input::Key> key_from_scancode(SDL_Scancode code) {
     case SDL_SCANCODE_LSHIFT:
     case SDL_SCANCODE_RSHIFT:
         return Key::kShift;
+    case SDL_SCANCODE_BACKSPACE:
+        return Key::kBackspace;
     case SDL_SCANCODE_ESCAPE:
         return Key::kEscape;
     default:

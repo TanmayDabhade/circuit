@@ -44,6 +44,9 @@ TEST_CASE("Command line options", "[game]") {
     CHECK(line.value().quality == rendering::GraphicsQuality::kLow);
     CHECK(line.value().held_controls->roll == -0.5);
     CHECK(line.value().screenshot == "a b.png");
+    CHECK(line.value().start == game::StartPlace::kRunway);
+    CHECK(parse({"--start", "air"}).value().view == "chase");
+    CHECK(parse({"--view", "top", "--start", "air"}).value().view == "top");
 }
 
 TEST_CASE("Command line mistakes are reported", "[game]") {
@@ -53,6 +56,7 @@ TEST_CASE("Command line mistakes are reported", "[game]") {
     CHECK_FALSE(parse({"--frames", "-1"}));
     CHECK_FALSE(parse({"--frames", "9999999999"}));
     CHECK_FALSE(parse({"--view", "inside"}));
+    CHECK_FALSE(parse({"--start", "moon"}));
     CHECK_FALSE(parse({"--controls", "1,2"}));
     CHECK_FALSE(parse({"--screenshot"}));
     CHECK_FALSE(parse({"--replay", "a", "--record", "b"}));
@@ -192,6 +196,20 @@ TEST_CASE("Triggers and a lever move the throttle, and a resting lever lets go",
     CHECK_THAT(controls.step(input).throttle, WithinAbs(0.26, 1e-12)); // The key works while the lever rests.
 }
 
+TEST_CASE("The time of day is a 24-hour clock", "[game]") {
+    const auto parse = [](std::string_view time) {
+        const std::string_view arguments[] = {"--time", time};
+        return game::parse_command_line(arguments);
+    };
+    CHECK(game::parse_command_line({}).value().local_time == std::chrono::minutes(15 * 60 + 10));
+    CHECK(parse("00:00").value().local_time == std::chrono::minutes(0));
+    CHECK(parse("23:59").value().local_time == std::chrono::minutes(23 * 60 + 59));
+    for (const std::string_view wrong : {"24:00", "12:60", "9:30", "1230", "-1:00", "12:3a", ""}) {
+        CAPTURE(wrong);
+        CHECK_FALSE(parse(wrong));
+    }
+}
+
 TEST_CASE("Help lists the keys of every flight control", "[game]") {
     const std::string_view help = game::command_line_help();
     for (const std::string_view control : {"Stick", "Roll", "pedal", "Throttle", "Flaps", "Gear", "brake"}) {
@@ -253,6 +271,15 @@ TEST_CASE("Settings are created, read back and validated", "[game]") {
     CHECK(game::load_settings(path).value().window_size == glm::uvec2(1280, 800));
     std::ofstream(path) << "window.width = 1\nwindow.height = 1\nwindow.fullscreen = false\n"
                            "graphics.quality = low\n";
+    CHECK_FALSE(game::load_settings(path));
+
+    const std::string old =
+        "window.width = 800\nwindow.height = 600\nwindow.fullscreen = false\ngraphics.quality = low\n";
+    std::ofstream(path) << old; // From before there was sound.
+    CHECK(game::load_settings(path).value().volume == 0.7);
+    std::ofstream(path) << old << "sound.volume = 0\n";
+    CHECK(game::load_settings(path).value().volume == 0.0);
+    std::ofstream(path) << old << "sound.volume = 1.5\n";
     CHECK_FALSE(game::load_settings(path));
     std::filesystem::remove(path);
 }

@@ -14,4 +14,8 @@ glm::dmat4 body_from_model(const ModelDefinition& model);
 /// `state`. Apply it on the left of the joint's resting transform (measured from the model root).
 glm::dmat4 surface_rotation(const ControlSurface& surface, const simulation::AircraftState& state);
 
+/// Rotation of one part of the landing gear about its joint, for the gear extension in `state`. Apply it like
+/// surface_rotation(); a wheel's comes on top of its leg's.
+glm::dmat4 gear_rotation(const GearPart& part, const simulation::AircraftState& state);
+
 } // namespace circuit::aircraft

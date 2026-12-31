@@ -1,5 +1,6 @@
 #include "aircraft/model_pose.h"
 
+#include <algorithm>
 #include <glm/ext/matrix_transform.hpp>
 #include <glm/geometric.hpp>
 #include <glm/trigonometric.hpp>
@@ -15,10 +16,18 @@ glm::dmat4 body_from_model(const ModelDefinition& model) {
 
 glm::dmat4 surface_rotation(const ControlSurface& surface, const simulation::AircraftState& state) {
     const double angle = state.elevator * surface.elevator_rad + state.aileron * surface.aileron_rad +
-                         state.rudder * surface.rudder_rad;
+                         state.rudder * surface.rudder_rad +
+                         state.trailing_edge_flap_rad * surface.trailing_flap +
+                         state.leading_edge_flap_rad * surface.leading_flap;
     const glm::dvec3 axis = glm::normalize(surface.hinge_b - surface.hinge_a);
     const glm::dmat4 to_hinge = glm::translate(glm::dmat4(1.0), surface.hinge_a);
     return glm::translate(glm::rotate(to_hinge, angle, axis), -surface.hinge_a);
+}
+
+glm::dmat4 gear_rotation(const GearPart& part, const simulation::AircraftState& state) {
+    const glm::dquat turn =
+        glm::slerp(part.stowed, glm::dquat(1.0, 0.0, 0.0, 0.0), std::clamp(state.gear_extension, 0.0, 1.0));
+    return glm::translate(glm::translate(glm::dmat4(1.0), part.pivot) * glm::mat4_cast(turn), -part.pivot);
 }
 
 } // namespace circuit::aircraft

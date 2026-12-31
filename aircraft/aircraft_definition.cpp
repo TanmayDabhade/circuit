@@ -4,6 +4,7 @@
 #include "engine/core/key_value_file.h"
 #include "simulation/environment_state.h"
 
+#include <cmath>
 #include <format>
 #include <glm/geometric.hpp>
 #include <glm/trigonometric.hpp>
@@ -47,6 +48,17 @@ public:
     glm::dvec3 vector(const std::string& key) {
         const auto values = take(key, file_.numbers(key, 3), std::vector<double>{0.0, 0.0, 0.0});
         return {values[0], values[1], values[2]};
+    }
+
+    /// x y z w, of unit length to the precision of a file with six decimals.
+    glm::dquat rotation(const std::string& key) {
+        const auto values = take(key, file_.numbers(key, 4), std::vector<double>{0.0, 0.0, 0.0, 1.0});
+        const glm::dquat turn(values[3], values[0], values[1], values[2]);
+        if (!(std::abs(glm::length(turn) - 1.0) < 1e-5)) {
+            fail(std::format("'{}' is not a rotation: its length is {}, not 1", key, glm::length(turn)));
+            return {1.0, 0.0, 0.0, 0.0};
+        }
+        return glm::normalize(turn);
     }
 
     void fail(std::string message) {
@@ -226,10 +238,21 @@ core::Result<AircraftDefinition> read_definition(const core::KeyValueFile& file,
             surface.elevator_rad = glm::radians(read.number(prefix + "elevator_deg", -90.0, 90.0));
             surface.aileron_rad = glm::radians(read.number(prefix + "aileron_deg", -90.0, 90.0));
             surface.rudder_rad = glm::radians(read.number(prefix + "rudder_deg", -90.0, 90.0));
+            surface.trailing_flap = read.number(prefix + "trailing_flap", -1.0, 1.0);
+            surface.leading_flap = read.number(prefix + "leading_flap", -1.0, 1.0);
             if (glm::distance(surface.hinge_a, surface.hinge_b) < 1e-3) {
                 read.fail(std::format("surface '{}' needs two distinct hinge points", node));
             }
             model.surfaces.push_back(std::move(surface));
+        }
+        std::istringstream gear_nodes(read.text("model.gear_parts"));
+        for (std::string node; gear_nodes >> node;) {
+            const std::string prefix = "gear." + node + ".";
+            GearPart part;
+            part.node = node;
+            part.pivot = read.vector(prefix + "pivot_m");
+            part.stowed = read.rotation(prefix + "stowed_xyzw");
+            model.gear.push_back(std::move(part));
         }
     }
     if (auto error = read.finish()) {

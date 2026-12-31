@@ -16,12 +16,14 @@ namespace circuit::game {
 class ControlRecording {
 public:
     /// `aircraft_sha256` is the checksum of the aircraft's definition file: other data would fly differently.
-    ControlRecording(std::string aircraft_id, std::string aircraft_sha256);
+    /// `start` names the initial state.
+    ControlRecording(std::string aircraft_id, std::string aircraft_sha256, std::string start);
 
     void add(const simulation::AircraftControls& controls);
 
     const std::string& aircraft_id() const { return aircraft_id_; }
     const std::string& aircraft_sha256() const { return aircraft_sha256_; }
+    const std::string& start() const { return start_; }
     std::uint64_t steps() const { return steps_; }
     /// The commands of step `step`, counted from 0. After the end the last commands stay. Needs steps() > 0.
     const simulation::AircraftControls& at(std::uint64_t step) const;
@@ -39,6 +41,7 @@ private:
 
     std::string aircraft_id_;
     std::string aircraft_sha256_;
+    std::string start_;
     std::vector<Change> changes_; ///< Ascending by step; the first is step 0.
     std::uint64_t steps_ = 0;
 };

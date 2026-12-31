@@ -5,7 +5,8 @@ circuit: start, taxi, take off, fly the pattern and land.
 
 The F-16C starts on the runway in chase view. Hold `=` to reach full throttle, then hold
 **Down Arrow** to pull back. The nose rises as airspeed builds. Ease off after liftoff.
-Press `8` to return to chase view.
+Press `8` to return to chase view. `Circuit --start air` begins in level flight instead,
+`--start stand` on the apron.
 
 | Platform | Status |
 | --- | --- |
@@ -46,6 +47,8 @@ Gatekeeper blocks a downloaded copy on other Macs.
 | Gamepad | Left stick pitch and roll, right stick yaw, RT/LT throttle up/down, north gear, south brakes, D-pad up/down flaps |
 | Gamepad views | West chase, east cockpit, right stick click fly-by. Left/right shoulder brake the corresponding wheel |
 | Joystick | Stick, twist for the rudder, lever for the throttle; buttons 1 brakes, 2 gear, 3 and 4 flaps |
+| T | Call the tower: taxi, takeoff, landing |
+| Backspace | Start again, also after a crash |
 | Drag, wheel | Orbit, zoom |
 | W A S D, Q E | Move the point you look at; Shift moves faster |
 | 1 to 7 | Quarter, left, right, front, rear, top, runway view |
@@ -73,10 +76,12 @@ precision, Catch2 for tests. The simulation runs at a fixed 60 Hz and does not k
 ## Known limitations
 
 - Takeoff distance and rotation speed still need comparison with published performance.
-- No rolling wheels, sound, menu or terrain.
-- Landing gear and canopy do not move, and only the most detailed aircraft model is used.
+- The ground ends 20 km from the runway.
+- With the gear up, a bar of each main leg still shows below the fuselage. The defect is in the model.
+- Canopy and speedbrakes do not move, and only the most detailed aircraft model is used.
+- No rolling wheels, menu or terrain. Nobody has judged the sound by ear yet; `sound.volume = 0` in the settings turns it off.
 - Small stencils on the right side of the F-16C fuselage are upside down. The defect is in the model.
-- Time of day and weather are fixed.
+- Weather is fixed, and the sun does not move during a flight. After dark there are no lights, moon or stars.
 - Nobody has seen the application run on Windows, with Vulkan, or on Apple Silicon. CI only compiles it and runs tests
   that need no graphics.
 

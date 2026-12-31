@@ -2,8 +2,11 @@
 
 #include "engine/core/result.h"
 #include "engine/rendering/graphics_quality.h"
+#include "game/flight_start.h"
+#include "game/local_time.h"
 #include "simulation/aircraft_controls.h"
 
+#include <chrono>
 #include <filesystem>
 #include <glm/vec2.hpp>
 #include <optional>
@@ -22,6 +25,8 @@ struct CommandLine {
     std::optional<std::filesystem::path> screenshot; ///< Save the last frame as PNG.
     std::optional<glm::uvec2> size;
     std::optional<rendering::GraphicsQuality> quality;
+    StartPlace start = StartPlace::kRunway;
+    std::chrono::minutes local_time = kDefaultLocalTime; ///< Since midnight.
     std::string view = "chase";
     std::optional<std::filesystem::path> record;               ///< Save the commands of the flight here.
     std::optional<std::filesystem::path> replay;               ///< Fly the commands saved here.

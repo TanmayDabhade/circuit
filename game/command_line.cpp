@@ -35,6 +35,24 @@ std::optional<glm::uvec2> parse_size(std::string_view text) {
     return glm::uvec2(*width, *height);
 }
 
+/// HH:MM on a 24-hour clock.
+std::optional<std::chrono::minutes> parse_time(std::string_view text) {
+    if (text.size() != 5 || text[2] != ':') {
+        return std::nullopt;
+    }
+    for (const std::size_t digit : {0U, 1U, 3U, 4U}) {
+        if (text[digit] < '0' || text[digit] > '9') {
+            return std::nullopt;
+        }
+    }
+    const int hours = (text[0] - '0') * 10 + text[1] - '0';
+    const int minutes = (text[3] - '0') * 10 + text[4] - '0';
+    if (hours > 23 || minutes > 59) {
+        return std::nullopt;
+    }
+    return std::chrono::hours(hours) + std::chrono::minutes(minutes);
+}
+
 std::optional<simulation::AircraftControls> parse_controls(std::string_view text) {
     std::istringstream stream{std::string(text)};
     stream.imbue(std::locale::classic());
@@ -77,7 +95,8 @@ core::Result<CommandLine> parse_command_line(std::span<const std::string_view> a
             line.headless = true;
         } else if (option == "--frames" || option == "--size" || option == "--quality" ||
                    option == "--view" || option == "--screenshot" || option == "--controls" ||
-                   option == "--record" || option == "--replay") {
+                   option == "--record" || option == "--replay" || option == "--start" ||
+                   option == "--time") {
             if (i + 1 == arguments.size()) {
                 return core::Error{std::format("{} needs a value", option)};
             }
@@ -94,6 +113,14 @@ core::Result<CommandLine> parse_command_line(std::span<const std::string_view> a
                 line.view = value;
             } else if (option == "--controls") {
                 valid = (line.held_controls = parse_controls(value)).has_value();
+            } else if (option == "--start") {
+                const auto start = start_from_name(value);
+                valid = start.has_value();
+                line.start = start.value_or(line.start);
+            } else if (option == "--time") {
+                const auto time = parse_time(value);
+                valid = time.has_value();
+                line.local_time = time.value_or(line.local_time);
             } else if (option == "--record") {
                 line.record = core::path_from_utf8(value);
             } else if (option == "--replay") {
@@ -126,6 +153,9 @@ std::string_view command_line_help() {
   --size WIDTHxHEIGHT           Window size in points, or image size with --headless
   --view NAME                   quarter, left, right, front, rear, top, runway,
                                 chase, cockpit or flyby
+  --start runway|stand|air      Stand on the runway or on the apron, or fly level towards the runway
+  --time HH:MM                  Time of day at the airfield (default 15:10). The sun sets
+                                at 18:00, and it is dark by 19:15
   --screenshot FILE.png         Save the final frame; use with --frames or --headless
   --frames N                    Exit after N frames
   --headless                    Render without opening a window
@@ -145,6 +175,8 @@ Flight keys, by position on a US keyboard
   G                             Gear handle up or down
   B                             Both wheel brakes while held
   , and .                       Left, right wheel brake while held
+  T                             Call the tower
+  Backspace                     Start again
 )";
 }
 
