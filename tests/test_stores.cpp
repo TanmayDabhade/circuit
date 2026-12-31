@@ -64,10 +64,10 @@ Run take_off(const simulation::AircraftConfiguration& aircraft) {
         }
         if (!flight.simulation().state().on_ground) {
             run.lift_off_s = step / 60.0;
-            return run;
+            break;
         }
     }
-    FAIL("It never left the runway");
+    REQUIRE(run.lift_off_s > 0.0); // Otherwise it never left the runway.
     return run;
 }
 
