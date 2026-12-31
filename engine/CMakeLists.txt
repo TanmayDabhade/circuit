@@ -6,6 +6,7 @@ add_library(circuit_core STATIC
     core/log.cpp
     core/resource_store.cpp
     core/sha256.cpp
+    core/stroke_font.cpp
     input/input_state.cpp
     rendering/sky.cpp)
 target_link_libraries(circuit_core PUBLIC circuit_options glm::glm)

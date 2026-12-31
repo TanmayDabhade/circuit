@@ -1,0 +1,22 @@
+// Plain surfaces with a colour at each vertex: taxi lines, signs. Alpha is the light the surface gives itself.
+material {
+    name : painted,
+    apiLevel : 2,
+    shadingModel : lit,
+    blending : opaque,
+    flipUV : false,
+    requires : [ uv0, tangents, color ]
+}
+
+fragment {
+    void material(inout MaterialInputs material) {
+        prepareMaterial(material);
+        vec4 paint = getColor();
+        material.baseColor.rgb = paint.rgb;
+        material.roughness = 0.75;
+        material.reflectance = 0.4;
+        // 200 cd/m2 at most, which daylight drowns. In the dark a camera would show only white boards, where the
+        // eye still reads red and yellow, so the brightness in the picture has a limit. w = 0: already exposed.
+        material.emissive = vec4(paint.rgb * paint.a * min(200.0 * getExposure(), 0.7), 0.0);
+    }
+}

@@ -12,6 +12,7 @@ specifications are in `docs/specifications/`.
 | `NETWORKING.md` | Protocol version 1, relay, smoothing, and what version 2 should change |
 | `GAMEPLAY.md` | Starts, warnings, tower, flight plan, scoring |
 | `AIRPORT_LIGHTS.md` | Lights of an airport, with sources |
+| `AIRPORT_SIGNS.md` | Signs and taxi markings, with sources |
 | `F16C_MODEL.md` | Joints, hinges, gear poses and materials of the aircraft model |
 | `KNOWN_DEFECTS.md` | Twenty defects, with input, remedy and regression test |
 | `ENGINEERING_DECISIONS.md` | What the assessments recommended, what was decided, and the lessons |
