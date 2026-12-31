@@ -33,7 +33,7 @@ else
     data="$(dirname "$executable")"
 fi
 
-for item in manifest.txt assets/CREDITS.md licenses/SDL3.txt licenses/GLM.txt licenses/Filament.txt; do
+for item in manifest.txt assets/CREDITS.md licenses/Circuit.txt licenses/SDL3.txt licenses/GLM.txt licenses/Filament.txt; do
     [[ -s "$data/$item" ]] || fail "$item is not in the package"
 done
 if grep -qF "$PWD" "$executable"; then fail "the executable contains the build folder's path"; fi

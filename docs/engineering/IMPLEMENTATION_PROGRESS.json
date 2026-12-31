@@ -203,7 +203,7 @@
         {
           "task": "Publication",
           "status": "Requires manual verification",
-          "evidence": "Repository is public; licence and model markings need the owner's decision"
+          "evidence": "Repository is public; LICENSE reserves all rights; model markings need the owner's decision"
         }
       ]
     }

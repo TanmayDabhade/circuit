@@ -42,11 +42,11 @@ add_custom_command(
     COMMAND "${CMAKE_COMMAND}"
         "-DSOURCE_DIR=${PROJECT_SOURCE_DIR}" "-DSHADER_DIR=${CMAKE_BINARY_DIR}/shaders"
         "-DDESTINATION=${CIRCUIT_RESOURCE_DIR}"
-        "-DLICENSES=SDL3=${SDL3_SOURCE_DIR}/LICENSE.txt,GLM=${glm_SOURCE_DIR}/copying.txt,Filament=${CIRCUIT_FILAMENT_LICENSE}"
+        "-DLICENSES=Circuit=${PROJECT_SOURCE_DIR}/LICENSE,SDL3=${SDL3_SOURCE_DIR}/LICENSE.txt,GLM=${glm_SOURCE_DIR}/copying.txt,Filament=${CIRCUIT_FILAMENT_LICENSE}"
         "-DBUNDLE=$<$<PLATFORM_ID:Darwin>:$<TARGET_BUNDLE_DIR:circuit>>"
         -P "${PROJECT_SOURCE_DIR}/cmake/StageResources.cmake"
     COMMAND "${CMAKE_COMMAND}" -E touch "${stage_stamp}"
-    DEPENDS circuit ${asset_files} ${material_files} "${PROJECT_SOURCE_DIR}/cmake/StageResources.cmake"
+    DEPENDS circuit "${PROJECT_SOURCE_DIR}/LICENSE" ${asset_files} ${material_files} "${PROJECT_SOURCE_DIR}/cmake/StageResources.cmake"
     COMMENT "Staging data files"
     VERBATIM)
 add_custom_target(circuit_resources ALL DEPENDS "${stage_stamp}")

@@ -1,5 +1,7 @@
 # Contributing
 
+Circuit is proprietary: read `LICENSE` first, section 4 for contributions.
+
 `AGENTS.md` holds the rules. This page is the path from nothing to a reviewed change.
 
 1. **Set up.** Follow `docs/engineering/BUILD_GUIDE.md`. `tools/dev test headless-debug` should pass in under a minute.
