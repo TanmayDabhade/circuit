@@ -64,7 +64,7 @@ constexpr std::array<StoreType, 18> kTypes{{
 }};
 
 constexpr const StoreType* type(std::string_view name) {
-    return std::ranges::find(kTypes, name, &StoreType::name);
+    return &*std::ranges::find(kTypes, name, &StoreType::name);
 }
 
 constexpr unsigned on(std::initializer_list<Station> stations) {
