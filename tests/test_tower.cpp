@@ -113,6 +113,11 @@ TEST_CASE("The tower takes a pilot from the stand around to the stand", "[game][
 
     const TowerTraffic flying{{0.0, -5000.0}, 0.0, 250.0, false};
     CHECK((tower.call(flying, nobody).clearance == Clearance::kLand));
+    // On the left downwind the runway is to the left: 4 km are 2 miles.
+    CHECK(tower.call({{-4000.0, 0.0}, glm::radians(180.0), 450.0, false}, nobody)
+              .text.find("at your 9 o'clock, 2 miles") != std::string::npos);
+    CHECK(tower.call({{0.0, -9260.0}, 0.0, 450.0, false}, nobody).text.find("at your 12 o'clock, 5 miles") !=
+          std::string::npos);
 
     const auto home = tower.call(standing(0.0, 300.0), nobody);
     CHECK((home.clearance == Clearance::kTaxiToStand));

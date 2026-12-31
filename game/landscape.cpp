@@ -10,7 +10,9 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstdint>
 #include <glm/trigonometric.hpp>
+#include <span>
 #include <utility>
 
 namespace circuit::game {
@@ -19,6 +21,8 @@ namespace {
 /// Pavement lies this far above the terrain, so the two do not flicker. Wheels sink in by as much, which must
 /// stay below the 5 cm allowed between picture and physics.
 constexpr double kPavementLayerM = 0.02;
+/// Mown grass, between the two.
+constexpr double kGrassLayerM = 0.01;
 
 } // namespace
 
@@ -40,6 +44,11 @@ core::Result<Landscape> Landscape::load(rendering::Renderer& renderer, const cor
     const auto pavement = renderer.load_material(resources.path("shaders/pavement.filamat"));
     if (!pavement) {
         return pavement.error();
+    }
+    const auto grass = renderer.load_material(resources.path("shaders/mown_grass.filamat"),
+                                              std::span(ground_textures).first(1));
+    if (!grass) {
+        return grass.error();
     }
     const auto paint = renderer.load_material(resources.path("shaders/paint.filamat"));
     if (!paint) {
@@ -65,14 +74,20 @@ core::Result<Landscape> Landscape::load(rendering::Renderer& renderer, const cor
         const world::AirfieldMeshes meshes = world::build_airfield(runway);
         const world::AirportLayout layout = world::airport_layout(airfield);
         const core::MeshData taxiways = world::taxiway_mesh(layout, runway.shoulder_width_m);
+        core::MeshData grounds = world::grounds_mesh(layout);
+        const double desert = terrain.at(airfield.centre_km).desert;
+        grounds.colors.assign(grounds.positions.size(),
+                              {static_cast<std::uint8_t>(std::lround(255.0 * desert)), 0, 0, 255});
         core::MeshData painted_mesh = world::taxi_markings(layout);
         world::add_signs(painted_mesh, world::airport_signs(airfield, layout));
         world::add_buildings(painted_mesh, world::airport_buildings(airfield));
         for (const auto& [mesh, material] :
-             {std::pair{&meshes.pavement, pavement.value()}, std::pair{&taxiways, pavement.value()},
+             {std::pair{&std::as_const(grounds), grass.value()},
+              std::pair{&meshes.pavement, pavement.value()}, std::pair{&taxiways, pavement.value()},
               std::pair{&meshes.markings, paint.value()},
               std::pair{&std::as_const(painted_mesh), painted.value()}}) {
-            const world::PlacedMesh placed = world::place_on_field(*mesh, airfield, kPavementLayerM);
+            const world::PlacedMesh placed =
+                world::place_on_field(*mesh, airfield, mesh == &grounds ? kGrassLayerM : kPavementLayerM);
             const auto piece = landscape.add(placed.mesh, placed.centre_ecef_m, material);
             if (!piece) {
                 return piece.error();

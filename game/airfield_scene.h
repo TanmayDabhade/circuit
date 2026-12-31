@@ -7,6 +7,7 @@
 #include "engine/rendering/renderer.h"
 #include "game/aircraft_pose.h"
 #include "game/circuit_guide.h"
+#include "game/cockpit_readings.h"
 #include "game/detail_level.h"
 #include "game/flight.h"
 #include "game/flight_plan.h"
@@ -64,6 +65,8 @@ public:
     void choose_detail();
     /// Whether the most detailed model is drawn, the one whose cockpit can be seen into.
     bool in_full_detail() const { return shown_model_ == 0; }
+    /// The runway of the flight, as seen from the displayed aircraft.
+    RunwaySight runway_sight() const;
     /// Leaves out the canopy's glass, with its reflections and its tint.
     void set_canopy_glass(bool visible);
     /// Height of the ground in the render frame, above or below a place in it.

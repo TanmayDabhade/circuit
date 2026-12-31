@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions fol
 
 ### Added
 
+- Help to find the runway. The head-up display shows a diamond on the touchdown point, a caret towards the runway, its distance
+  and the bars of an instrument landing system. The tower says in the air where the runway is.
+- Approach lights before every runway, and edge lights that can be seen from the side. By day the lights are ten times as bright.
+- Fields and hedges on farmland, mown grass around airfields (gravel in the desert), and taxiways and aprons of concrete.
 - A visor on the pilot's helmet. `V` in the cockpit moves it; down, as at the start, it takes the reflections and the tint of the
   canopy out of the view. Under Setup it can be clear or tinted, which darkens the view too.
 - In the cockpit view the aircraft sounds as under a helmet with earphones: quieter, with hardly any hiss. The radio opens with
@@ -76,6 +80,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions fol
 Version 0.0.1 is not tagged or released. It waits for validation on Windows.
 
 ### Changed
+- The guide leaves 20 seconds of level flight on the runway's line before the glide path, and names headings to 5 degrees, on
+  final to 1.
 - Head tracking holds back small trembling of the head and follows one to one around the middle. The chosen gain applies in full
   from 20 degrees on, so that 2 X reaches the throttle without shaking the instruments.
 - The F-16C carries four AIM-120C and two AIM-9X unless told otherwise. Recordings of it have to be made again.
@@ -89,6 +95,10 @@ Version 0.0.1 is not tagged or released. It waits for validation on Windows.
 
 ### Fixed
 
+- The guide gave heights above the airfield, while the altimeter shows them above the sea. Whoever followed it came in low: by 150 ft
+  at Halden, by 2,950 ft at Kamen.
+- The guide said "lined up" up to 40 m beside the runway's line, also over the threshold. It turned onto final too late for the
+  speed flown.
 - The canopy of the F-16C drew a ragged bright line along the top of the picture in the cockpit, best seen at dusk.
 
 ## 0.0.1 (in validation)

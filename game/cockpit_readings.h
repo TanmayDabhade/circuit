@@ -4,8 +4,10 @@
 #include "simulation/aircraft_configuration.h"
 #include "simulation/aircraft_controls.h"
 #include "simulation/aircraft_state.h"
+#include "simulation/geodesy.h"
 
 #include <glm/vec3.hpp>
+#include <optional>
 
 namespace circuit::game {
 
@@ -24,6 +26,28 @@ struct HandPositions {
     /// Moves towards the commands as fast as a hand would.
     void follow(const simulation::AircraftControls& controls, double elapsed_s);
 };
+
+/// The runway to land on, from the aircraft.
+struct RunwaySight {
+    glm::dvec3 direction_body{0.0, 0.0,
+                              -1.0}; ///< Towards the place where the wheels should touch. Unit length.
+    double distance_m = 0.0;         ///< To the threshold.
+    double bearing_rad = 0.0;        ///< Of the threshold, from north.
+    /// As the instrument landing system measures: from its antenna behind the far end, positive right of the
+    /// runway's line, and above the glide path.
+    double right_of_line_rad = 0.0;
+    double above_path_rad = 0.0;
+    /// Deflections at which the bars reach their ends.
+    double full_line_rad = 0.0;
+    double full_path_rad = 0.0;
+    bool line_received = false; ///< Before the threshold and within reach of the beam.
+    bool path_received = false;
+};
+
+/// `state` with a runway of this length, whose threshold is on the ground there.
+RunwaySight runway_sight(const simulation::AircraftState& state,
+                         const simulation::GeodeticPosition& threshold, double heading_rad, double length_m,
+                         double width_m);
 
 /// What the instruments and controls in the cockpit show.
 struct CockpitReadings {
@@ -44,6 +68,7 @@ struct CockpitReadings {
     glm::dvec3 velocity_body_m_s{0.0, 0.0, 0.0};
     HandPositions hands;
     aircraft::Loadout loadout;
+    std::optional<RunwaySight> runway; ///< Shown in the air.
     double gross_weight_lb = 0.0;
 
     // The simulation has no such quantities. These follow the throttle and the altitude.

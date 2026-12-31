@@ -336,6 +336,40 @@ core::Image head_up_display(const CockpitReadings& r, const glm::dvec3& eye_body
     pen.line(marker - glm::vec2(kMarkerPx, 0.0F), marker - glm::vec2(22.0F, 0.0F));
     pen.line(marker - glm::vec2(0.0F, kMarkerPx), marker - glm::vec2(0.0F, 18.0F));
 
+    const bool landing = r.runway && !r.on_ground;
+    if (landing) {
+        // A diamond on the place where the wheels should touch.
+        const glm::vec2 place = pen.at(r.runway->direction_body);
+        constexpr float kDiamondPx = 11.0F;
+        const std::array<glm::vec2, 4> tips{
+            {{0.0F, -kDiamondPx}, {kDiamondPx, 0.0F}, {0.0F, kDiamondPx}, {-kDiamondPx, 0.0F}}};
+        for (std::size_t i = 0; i < tips.size(); ++i) {
+            pen.line(place + tips[i], place + tips[(i + 1) % tips.size()]);
+        }
+        // Bars of the landing system around the flight path marker. Fly towards them. Broken and in the
+        // middle without a signal.
+        if (r.runway->line_received) {
+            constexpr float kBarPx = 46.0F;
+            constexpr float kFullPx = 60.0F;
+            const auto bar = [&](glm::vec2 along, glm::vec2 aside, double deflection, bool received) {
+                const glm::vec2 middle =
+                    marker +
+                    aside *
+                        (received ? static_cast<float>(std::clamp(deflection, -1.0, 1.0)) * kFullPx : 0.0F);
+                if (received) {
+                    pen.line(middle - along * kBarPx, middle + along * kBarPx);
+                    return;
+                }
+                for (const float at : {-1.0F, -0.4F, 0.2F, 0.8F}) {
+                    pen.line(middle + along * (at * kBarPx), middle + along * ((at + 0.2F) * kBarPx));
+                }
+            };
+            bar({0.0F, 1.0F}, {1.0F, 0.0F}, -r.runway->right_of_line_rad / r.runway->full_line_rad, true);
+            bar({1.0F, 0.0F}, {0.0F, 1.0F}, r.runway->above_path_rad / r.runway->full_path_rad,
+                r.runway->path_received);
+        }
+    }
+
     // Pitch ladder, 5 degrees apart: solid above the horizon, dashed below.
     for (int up = -90; up <= 90; up += 5) {
         const glm::dvec3 middle = world(path_right, glm::radians(static_cast<double>(up)));
@@ -390,7 +424,10 @@ core::Image head_up_display(const CockpitReadings& r, const glm::dvec3& eye_body
                                     : std::format("{},{:03}", altitude / 1000, std::abs(altitude) % 1000));
     pen.text(pen.fixed(-5.0, 0.2), kHudCapitalPx, std::format("{:.1f}", r.load_factor));
     pen.text(pen.fixed(-5.0, -5.6), kHudCapitalPx, std::format("{:.2f}", r.mach));
-    pen.text(pen.fixed(-5.0, -6.4), kHudCapitalPx, "NAV");
+    pen.text(pen.fixed(-5.0, -6.4), kHudCapitalPx, landing && r.runway->line_received ? "ILS" : "NAV");
+    if (landing) { // Nautical miles to the threshold.
+        pen.text(pen.fixed(4.9, -5.6), kHudCapitalPx, std::format("{:.1f}", r.runway->distance_m / 1852.0));
+    }
 
     const double heading_deg = glm::degrees(r.heading_rad);
     constexpr double kTapeScale = 0.28; ///< Degrees on the glass for each degree of heading.
@@ -403,6 +440,13 @@ core::Image head_up_display(const CockpitReadings& r, const glm::dvec3& eye_body
         if (i % 2 == 0) {
             pen.text(top + glm::vec2(0.0F, 21.0F), 14.0F, std::format("{:02}", ((i / 2) % 36 + 36) % 36));
         }
+    }
+    if (landing) { // A caret under the tape towards the runway, at the tape's end if it is farther round.
+        const double turn_deg =
+            glm::degrees(std::remainder(r.runway->bearing_rad - r.heading_rad, glm::radians(360.0)));
+        const glm::vec2 tip = pen.fixed(std::clamp(turn_deg, -11.0, 11.0) * kTapeScale, kTapeUpDeg);
+        pen.line(tip, tip + glm::vec2(-7.0F, -10.0F));
+        pen.line(tip, tip + glm::vec2(7.0F, -10.0F));
     }
     const glm::vec2 index = pen.fixed(0.0, kTapeUpDeg);
     pen.line(index, index - glm::vec2(0.0F, 10.0F));

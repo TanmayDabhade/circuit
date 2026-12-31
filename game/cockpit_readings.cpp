@@ -4,6 +4,7 @@
 #include "simulation/geodesy.h"
 #include "simulation/propulsion.h"
 #include "simulation/standard_atmosphere.h"
+#include "world/approach_guidance.h"
 
 #include <algorithm>
 #include <cmath>
@@ -53,6 +54,43 @@ void HandPositions::follow(const simulation::AircraftControls& controls, double 
     move(brake_left, target.brake_left, kTravelsPerSecond);
     move(brake_right, target.brake_right, kTravelsPerSecond);
     move(gear_handle, target.gear_handle, kGearHandlePerSecond);
+}
+
+RunwaySight runway_sight(const simulation::AircraftState& state,
+                         const simulation::GeodeticPosition& threshold, double heading_rad, double length_m,
+                         double width_m) {
+    // docs/reference/AIRPORT_LIGHTS.md, "Instrument landing system".
+    constexpr double kHalfWidthAtThresholdM = 107.0;
+    constexpr double kFullPathRad = glm::radians(0.7);
+    constexpr double kReachM = 18.0 * 1852.0;
+    constexpr double kPathReachM = 10.0 * 1852.0;
+    constexpr double kLineHalfAngleRad = glm::radians(35.0);
+    constexpr double kPathHalfAngleRad = glm::radians(8.0);
+
+    const world::ApproachGuidance guidance(threshold, heading_rad, width_m);
+    const world::ApproachPosition place = guidance.position(state.position_ecef_m);
+    const simulation::LocalFrame here(simulation::geodetic_from_ecef(state.position_ecef_m));
+    const auto towards = [&](double along_m) {
+        const simulation::LocalFrame frame(threshold);
+        return frame.position_to_ecef(
+                   {std::sin(heading_rad) * along_m, 0.0, -std::cos(heading_rad) * along_m}) -
+               state.position_ecef_m;
+    };
+    RunwaySight sight;
+    sight.direction_body =
+        glm::conjugate(state.ecef_from_body) * glm::normalize(towards(world::ApproachGuidance::kAimPointM));
+    const glm::dvec3 way = here.vector_to_local(towards(0.0));
+    sight.distance_m = glm::length(way);
+    sight.bearing_rad = std::atan2(way.x, -way.z);
+    sight.right_of_line_rad = std::atan2(place.right_m, place.to_threshold_m + length_m);
+    sight.above_path_rad = place.glide_path_error_rad;
+    sight.full_line_rad = std::atan2(kHalfWidthAtThresholdM, length_m);
+    sight.full_path_rad = kFullPathRad;
+    sight.line_received = place.to_threshold_m > 0.0 && sight.distance_m < kReachM &&
+                          std::abs(sight.right_of_line_rad) < kLineHalfAngleRad;
+    sight.path_received = sight.line_received && sight.distance_m < kPathReachM &&
+                          std::abs(sight.right_of_line_rad) < kPathHalfAngleRad;
+    return sight;
 }
 
 CockpitReadings cockpit_readings(const simulation::AircraftConfiguration& aircraft,

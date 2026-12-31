@@ -51,7 +51,12 @@ TEST_CASE("Runway lights tell each pilot how much runway is left", "[world][ligh
             for (const AirportLight& light : seen_by(lights, direction)) {
                 const double left_m = half_length + direction * light.position_m.z;
                 const double right_m = direction * light.position_m.x;
-                if (left_m > airfield.length_m) {
+                if (left_m < -10.0) {
+                    FAIL_CHECK("A light behind the end shines at whoever takes off");
+                }
+                if (left_m > airfield.length_m + 10.0) {
+                    CHECK(light.color == Color::kWhite); // Approach lights.
+                } else if (left_m > airfield.length_m) {
                     CHECK(light.color == Color::kGreen);
                     ++green;
                 } else if (left_m < 0.0) {
@@ -85,6 +90,44 @@ TEST_CASE("Runway lights tell each pilot how much runway is left", "[world][ligh
             }
             CHECK(centre.empty() == (airfield.length_m <= 2000.0));
         }
+    }
+}
+
+TEST_CASE("Lights lead to each threshold on the runway's line", "[world][lights]") {
+    for (const world::Airfield& airfield : terrain().airfields()) {
+        CAPTURE(airfield.ident);
+        for (const double direction : {1.0, -1.0}) {
+            std::vector<double> before;
+            double bar_m = 0.0;
+            for (const AirportLight& light : seen_by(world::airport_lights(airfield), direction)) {
+                const double before_m = direction * light.position_m.z - airfield.length_m / 2.0;
+                if (before_m < 10.0) {
+                    continue;
+                }
+                before.push_back(before_m);
+                bar_m = std::max(bar_m, std::abs(light.position_m.x));
+            }
+            REQUIRE_FALSE(before.empty());
+            std::ranges::sort(before);
+            const bool precision = airfield.length_m > 2000.0;
+            CHECK_THAT(before.back(), WithinAbs(precision ? 900.0 : 420.0, 1e-6));
+            double last = 0.0;
+            for (const double place : before) {
+                CHECK(place - last <= (precision ? 30.0 : 60.0) + 1e-6);
+                last = place;
+            }
+            CHECK_THAT(bar_m, WithinAbs(15.0, 1e-6)); // The bar at 300 m is 30 m wide.
+        }
+    }
+}
+
+TEST_CASE("The runway's edges can be seen from the side", "[world][lights]") {
+    for (const world::Airfield& airfield : terrain().airfields()) {
+        const auto count =
+            std::ranges::count_if(world::airport_lights(airfield), [&](const AirportLight& light) {
+                return light.beam == Beam::kAllRound && light.color == Color::kWhite;
+            });
+        CHECK(static_cast<double>(count) >= 2.0 * airfield.length_m / 60.0);
     }
 }
 

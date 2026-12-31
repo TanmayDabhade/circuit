@@ -5,6 +5,7 @@
 #include <format>
 #include <glm/geometric.hpp>
 #include <limits>
+#include <numbers>
 #include <utility>
 
 namespace circuit::game {
@@ -42,6 +43,18 @@ void Tower::observe(const TowerTraffic& pilot) {
     }
 }
 
+std::string Tower::where_from(const TowerTraffic& pilot) {
+    constexpr double kNauticalMileM = 1852.0;
+    const double bearing = std::atan2(-pilot.position_m.x, -pilot.position_m.y) - pilot.heading_rad;
+    const auto hours = std::lround(bearing / (2.0 * std::numbers::pi) * 12.0);
+    const long clock = ((hours % 12) + 12) % 12;
+    const auto miles = std::lround(glm::length(pilot.position_m) / kNauticalMileM);
+    return std::format("at your {} o'clock, {}", clock == 0 ? 12 : clock,
+                       miles == 0   ? "less than a mile"
+                       : miles == 1 ? "1 mile"
+                                    : std::format("{} miles", miles));
+}
+
 bool Tower::on_runway(const TowerTraffic& aircraft) const {
     return aircraft.on_ground && std::abs(aircraft.position_m.x) < kRunwayStripM &&
            std::abs(aircraft.position_m.y) < half_runway_m_ + kRunwayStripM;
@@ -69,11 +82,11 @@ TowerReply Tower::call(const TowerTraffic& pilot, std::span<const TowerTraffic> 
     };
 
     if (!pilot.on_ground) {
-        return runway_taken
-                   ? TowerReply{Clearance::kExpectGoAround,
-                                std::format("Runway {} is occupied, continue, be ready to go around",
-                                            runway_)}
-                   : TowerReply{Clearance::kLand, std::format("Runway {}, cleared to land", runway_)};
+        return runway_taken ? TowerReply{Clearance::kExpectGoAround,
+                                         std::format("Runway {} is occupied, continue, be ready to go around",
+                                                     runway_)}
+                            : TowerReply{Clearance::kLand, std::format("Runway {}, {}, cleared to land",
+                                                                       runway_, where_from(pilot))};
     }
     const bool at_stand =
         std::ranges::any_of(layout_.stands, [&](int stand) { return distance_to(stand) < kAtStandM; });

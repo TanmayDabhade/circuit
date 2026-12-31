@@ -15,7 +15,10 @@
 #include <glm/geometric.hpp>
 #include <glm/trigonometric.hpp>
 #include <numbers>
+#include <optional>
 #include <set>
+#include <string>
+#include <string_view>
 #include <vector>
 
 using namespace circuit;
@@ -281,6 +284,129 @@ TEST_CASE("Whoever follows the guide flies a circuit and arrives on the glide pa
         guide.update(now);
         CHECK((guide.leg() == Leg::kDone));
     }
+}
+
+TEST_CASE("The guide gives altitudes above the sea, as the altimeter shows them", "[game][guide]") {
+    // Kamen lies at 900 m, 2,953 ft: 1,500 ft above it are 4,453 ft.
+    CircuitGuide guide(configuration("f16c"), 2500.0, glm::radians(180.0), 900.0);
+    guide.update({{0.0, 1000.0}, 80.0, 90.0, 0.0, false});
+    CHECK(guide.prompt() == "Climb straight ahead, heading 180, to 4450 ft");
+}
+
+TEST_CASE("The guide leaves time to line up below the glide path", "[game][guide]") {
+    for (const char* id : {"f16c", "f18c", "c172s", "da40ng"}) {
+        CAPTURE(id);
+        const auto aircraft = configuration(id);
+        const CircuitGuide guide(aircraft, 3000.0, 0.0);
+        const double path_m = 0.6 * guide.height_m() / std::tan(glm::radians(3.0)) - 300.0;
+        // The base leg turns onto the line where final begins: 20 s of level flight before the path.
+        CircuitGuide flown = guide; // It moves on by one leg at a time.
+        flown.update({{0.0, 1600.0}, guide.height_m(), 60.0, 1.0, false});
+        flown.update({{0.0, 1600.0}, guide.height_m(), 60.0, 1.0, false});
+        flown.update({{-guide.width_m(), 0.0}, guide.height_m(), 60.0, 1.0, false});
+        REQUIRE((flown.leg() == Leg::kDownwind));
+        const double level_m = 20.0 * aircraft.response.approach_m_s;
+        flown.update(
+            {{-guide.width_m(), -1500.0 - path_m - level_m + 1.0}, guide.height_m(), 60.0, 1.0, false});
+        CHECK((flown.leg() == Leg::kDownwind));
+        flown.update(
+            {{-guide.width_m(), -1500.0 - path_m - level_m - 1.0}, guide.height_m(), 60.0, 1.0, false});
+        CHECK((flown.leg() == Leg::kBase));
+    }
+}
+
+TEST_CASE("Whoever does only what the words say arrives over the runway", "[game][guide]") {
+    // The pilot reads heading and altitude from the text and has instruments, but knows no positions. Kamen's
+    // elevation, so that heights above the field and above the sea cannot be mixed up.
+    constexpr double kElevationM = 900.0;
+    constexpr double kFoot = 0.3048;
+    const auto number_before = [](const std::string& text, std::string_view unit) -> std::optional<double> {
+        const auto end = text.find(unit);
+        if (end == std::string::npos) {
+            return std::nullopt;
+        }
+        auto begin = end;
+        while (begin > 0 && text[begin - 1] >= '0' && text[begin - 1] <= '9') {
+            --begin;
+        }
+        return std::stod(text.substr(begin, end - begin));
+    };
+    for (const char* id : {"f16c", "c172s"}) {
+        CAPTURE(id);
+        const auto aircraft = configuration(id);
+        CircuitGuide guide(aircraft, 3000.0, glm::radians(90.0), kElevationM);
+        game::CircuitPosition now{{0.0, 0.0}, 20.0, aircraft.response.approach_m_s, 1.0, false};
+        double heading_deg = 90.0;
+        double wanted_heading_deg = 90.0;
+        double wanted_ft = 0.0;
+        double wanted_m_s = now.speed_m_s;
+        double slope = 0.0;
+        bool sank_early = false;
+        constexpr double kDt = 0.1;
+        for (int i = 0; i < 20'000; ++i) {
+            guide.update(now);
+            if (guide.leg() == Leg::kFinal && now.field_m.y > -1500.0 - 200.0) {
+                break;
+            }
+            if (i % 10 == 0) { // Once a second is as fast as anyone reads.
+                const std::string says = guide.prompt();
+                if (says.find("Raise the gear") != std::string::npos) {
+                    now.gear_extension = 0.0;
+                    slope = 0.087;
+                } else if (says.find("Lower the gear") != std::string::npos) {
+                    now.gear_extension = 1.0;
+                }
+                if (const auto at = says.find("heading "); at != std::string::npos) {
+                    wanted_heading_deg = std::stod(says.substr(at + 8, 3));
+                }
+                if (const auto speed_kt = number_before(says, " kt")) {
+                    wanted_m_s = *speed_kt * 1852.0 / 3600.0;
+                }
+                if (const auto altitude_ft = number_before(says, " ft")) {
+                    wanted_ft = *altitude_ft;
+                    slope =
+                        std::clamp((wanted_ft * kFoot - kElevationM - now.height_m) / 100.0, -0.087, 0.087);
+                } else if (says.find("glide path") != std::string::npos) {
+                    slope = -std::tan(glm::radians(3.0));
+                } else if (says.find("too high") != std::string::npos) {
+                    slope = -std::tan(glm::radians(4.0));
+                } else if (says.find("too low") != std::string::npos) {
+                    slope = 0.0;
+                    sank_early = sank_early || now.height_m < 15.0;
+                }
+            }
+            const double turn = std::remainder(wanted_heading_deg - heading_deg, 360.0);
+            const double bank = std::clamp(glm::radians(3.0 * turn), -glm::radians(25.0), glm::radians(25.0));
+            now.speed_m_s += std::clamp(wanted_m_s - now.speed_m_s, -kDt, kDt);
+            heading_deg += glm::degrees(9.80665 * std::tan(bank) / now.speed_m_s * kDt);
+            now.height_m += now.speed_m_s * kDt * slope;
+            const double from_runway = glm::radians(heading_deg - 90.0);
+            now.field_m += now.speed_m_s * kDt * glm::dvec2(std::sin(from_runway), std::cos(from_runway));
+        }
+        REQUIRE((guide.leg() == Leg::kFinal));
+        CHECK_FALSE(sank_early);
+        CHECK_THAT(now.field_m.x, WithinAbs(0.0, 22.5)); // Over the runway's width.
+        CHECK_THAT(now.height_m, WithinAbs(26.2, 10.0)); // As in the test with exact targets.
+    }
+}
+
+TEST_CASE("Lined up means that the runway is ahead", "[game][guide]") {
+    CircuitGuide guide(configuration("f16c"), 3000.0, glm::radians(90.0));
+    guide.update({{0.0, 1600.0}, 300.0, 80.0, 1.0, false}); // One leg at a time.
+    guide.update({{0.0, 1600.0}, 300.0, 80.0, 1.0, false});
+    guide.update({{-20'000.0, 0.0}, 450.0, 80.0, 1.0, false});
+    guide.update({{-20'000.0, -20'000.0}, 450.0, 80.0, 1.0, false});
+    const auto says = [&](double right_m, double before_threshold_m) {
+        guide.update({{right_m, -1500.0 - before_threshold_m}, 200.0, 80.0, 1.0, false});
+        REQUIRE((guide.leg() == Leg::kFinal));
+        return guide.prompt();
+    };
+    CHECK_THAT(says(20.0, 5000.0), ContainsSubstring("lined up"));
+    CHECK_THAT(says(65.0, 5000.0), ContainsSubstring("go left"));
+    CHECK_THAT(says(-65.0, 5000.0), ContainsSubstring("go right"));
+    CHECK_THAT(says(18.0, 100.0), ContainsSubstring("go left")); // Still over the runway's 22.5 m.
+    // A correction of 3 degrees is said, not rounded away.
+    CHECK_THAT(says(60.0, 5000.0), !ContainsSubstring("heading 090"));
 }
 
 TEST_CASE("The guide says what this aircraft needs, with its keys", "[game][guide]") {

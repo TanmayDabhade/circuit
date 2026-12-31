@@ -387,6 +387,60 @@ TEST_CASE("The head-up display lies on the world", "[cockpit]") {
     CHECK(game::on_head_up_display(game::kPilotEyeBodyM, {0.0, 0.0, 1.0}).x < -1000.0); // Behind.
 }
 
+TEST_CASE("The runway is shown where it is, with the way back to its line and glide path", "[cockpit]") {
+    // A runway to the east on the equator, 3 km long. The aircraft flies east, 5 km before the threshold.
+    const simulation::GeodeticPosition threshold{};
+    const simulation::LocalFrame frame(threshold);
+    const auto sight_from = [&](double before_m, double right_m, double up_m) {
+        simulation::AircraftState state;
+        state.position_ecef_m = frame.position_to_ecef({-before_m, up_m, right_m}); // Right of east is south.
+        state.ecef_from_body =
+            frame.ecef_from_local() * glm::angleAxis(glm::radians(-90.0), glm::dvec3(0.0, 1.0, 0.0));
+        return game::runway_sight(state, threshold, glm::radians(90.0), 3000.0, 45.0);
+    };
+    const double on_path_m = 5300.0 * std::tan(glm::radians(3.0));
+    const auto on = sight_from(5000.0, 0.0, on_path_m);
+    CHECK(on.line_received);
+    CHECK(on.path_received);
+    CHECK_THAT(on.right_of_line_rad, WithinAbs(0.0, 1e-9));
+    // The height was measured upright at the threshold; 300 m on, upright has turned by 300 m / R = 0.0027
+    // deg.
+    CHECK_THAT(glm::degrees(on.above_path_rad), WithinAbs(0.0, 0.003));
+    CHECK_THAT(on.distance_m, WithinAbs(std::hypot(5000.0, on_path_m), 0.01));
+    CHECK_THAT(glm::degrees(on.bearing_rad), WithinAbs(90.0, 1e-6));
+    // Straight ahead and 3 degrees down.
+    CHECK_THAT(on.direction_body.x, WithinAbs(0.0, 1e-9));
+    CHECK_THAT(glm::degrees(std::asin(on.direction_body.y)), WithinAbs(-3.0, 1e-6));
+
+    const auto off = sight_from(5000.0, 100.0, on_path_m + 60.0);
+    CHECK_THAT(off.right_of_line_rad, WithinAbs(std::atan2(100.0, 8000.0), 1e-6));
+    CHECK(off.above_path_rad > 0.0);
+    CHECK_FALSE(sight_from(-500.0, 0.0, 50.0).line_received);         // Past the threshold.
+    CHECK_FALSE(sight_from(5000.0, 7000.0, on_path_m).line_received); // Far to the side.
+    CHECK_FALSE(sight_from(30'000.0, 0.0, 1000.0).path_received);     // Out of reach.
+
+    // The diamond lies on the runway, and the bars lead back: left and down for one right of and above the
+    // path.
+    game::CockpitReadings r;
+    r.heading_rad = glm::radians(90.0);
+    r.velocity_body_m_s = {0.0, -80.0 * std::sin(glm::radians(3.0)), -80.0 * std::cos(glm::radians(3.0))};
+    const auto ink = [&](const core::Image& image, const glm::dvec2& at) {
+        return image
+            .rgba[4 * (static_cast<std::size_t>(at.y) * image.width + static_cast<std::size_t>(at.x)) + 3];
+    };
+    const glm::dvec2 marker =
+        game::on_head_up_display(game::kPilotEyeBodyM, glm::normalize(r.velocity_body_m_s));
+    r.runway = off;
+    r.runway->right_of_line_rad = r.runway->full_line_rad / 2.0; // Half of 60 pixels.
+    r.runway->above_path_rad = r.runway->full_path_rad / 2.0;
+    const core::Image image = game::head_up_display(r, game::kPilotEyeBodyM);
+    CHECK(ink(image, marker + glm::dvec2(-30.0, 40.0)) > 128);
+    CHECK(ink(image, marker + glm::dvec2(40.0, 30.0)) > 128);
+    CHECK(ink(image, marker + glm::dvec2(30.0, -40.0)) < 128);
+    r.on_ground = true; // Nothing of it on the ground.
+    CHECK(ink(game::head_up_display(r, game::kPilotEyeBodyM), marker + glm::dvec2(-30.0, 40.0)) < 128);
+}
+
 TEST_CASE("The instruments read the simulation in cockpit units", "[cockpit]") {
     simulation::AircraftState state;
     state.position_ecef_m = {6'378'137.0, 0.0, 0.0}; // On the equator at sea level.

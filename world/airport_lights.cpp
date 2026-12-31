@@ -25,12 +25,22 @@ constexpr double kCautionZoneM = 600.0;
 constexpr double kCentrelineSpacingM = 30.0;
 constexpr double kCentrelineCodedM = 900.0;
 constexpr double kCentrelineRedM = 300.0;
+constexpr double kApproachM = 900.0;
+constexpr double kApproachSpacingM = 30.0;
+constexpr double kSimpleApproachM = 420.0;
+constexpr double kSimpleApproachSpacingM = 60.0;
+constexpr double kCrossbarM = 300.0;
+constexpr double kCrossbarWidthM = 30.0;
+constexpr double kBarretteWidthM = 4.0;
 constexpr double kTaxiwayOutsideM = 1.0;
 constexpr double kLampHeightM = 0.35;
 
 // About a tenth of full power, as towers set them on a clear night.
 constexpr double kRunwayCd = 1'000.0;
 constexpr double kThresholdCd = 1'000.0;
+constexpr double kApproachCd = 2'000.0;
+/// Runway edge lights shine a little to all sides, for pilots who circle the field.
+constexpr double kCirclingCd = 50.0;
 constexpr double kEndCd = 250.0;
 constexpr double kCentrelineCd = 500.0;
 constexpr double kTaxiwayCd = 5.0;
@@ -48,6 +58,16 @@ glm::dvec3 at(double right_m, double along_m, double height_m) {
 void add_runway(std::vector<AirportLight>& lights, const Airfield& airfield) {
     const double half_length = airfield.length_m / 2.0;
     const double edge = airfield.runway_width_m() / 2.0 + kOutsideEdgeM;
+    const int lamps = steps(airfield.length_m, kEdgeSpacingM);
+    for (int i = 0; i <= lamps; ++i) {
+        for (const double side : {-1.0, 1.0}) {
+            lights.push_back({Color::kWhite,
+                              Beam::kAllRound,
+                              at(side * edge, -half_length + airfield.length_m * i / lamps, kLampHeightM),
+                              {0.0, 1.0, 0.0},
+                              kCirclingCd});
+        }
+    }
     // Pilots moving along +1 and -1 see different colours in the same places, so every lamp is two lights,
     // each shining towards the pilots it is meant for.
     for (const double direction : {1.0, -1.0}) {
@@ -82,6 +102,31 @@ void add_runway(std::vector<AirportLight>& lights, const Airfield& airfield) {
                                   to_pilot, kCentrelineCd});
             }
         }
+    }
+}
+
+/// White lights on the way to each threshold, with a bar across 300 m before it. Long runways have 900 m of
+/// short bars, the others 420 m of single lamps.
+void add_approach(std::vector<AirportLight>& lights, const Airfield& airfield) {
+    const bool precision = airfield.length_m > kCentrelineLightsFromM;
+    const double spacing = precision ? kApproachSpacingM : kSimpleApproachSpacingM;
+    const auto count = std::lround((precision ? kApproachM : kSimpleApproachM) / spacing);
+    for (const double direction : {1.0, -1.0}) {
+        const auto add_bar = [&](double before_m, double width_m, int lamps) {
+            for (int i = 0; i < lamps; ++i) {
+                const double right =
+                    lamps == 1 ? 0.0 : width_m * (static_cast<double>(i) / (lamps - 1) - 0.5);
+                lights.push_back({Color::kWhite,
+                                  Beam::kOneWay,
+                                  at(right, -direction * (airfield.length_m / 2.0 + before_m), kLampHeightM),
+                                  {0.0, 0.0, direction},
+                                  kApproachCd});
+            }
+        };
+        for (int i = 1; i <= count; ++i) {
+            add_bar(i * spacing, kBarretteWidthM, precision ? 5 : 1);
+        }
+        add_bar(kCrossbarM + 1.0, kCrossbarWidthM, 11);
     }
 }
 
@@ -163,6 +208,7 @@ glm::u8vec4 linear(Color color) {
 std::vector<AirportLight> airport_lights(const Airfield& airfield) {
     std::vector<AirportLight> lights;
     add_runway(lights, airfield);
+    add_approach(lights, airfield);
     add_taxiway_edges(lights, airport_layout(airfield));
     add_papi(lights, airfield);
     return lights;

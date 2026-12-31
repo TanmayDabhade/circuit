@@ -50,6 +50,34 @@ std::set<int> reachable(const AirportLayout& layout, int start, Kind closed) {
 
 } // namespace
 
+TEST_CASE("The mown grass surrounds all pavement and the approach lights on level ground",
+          "[world][airport]") {
+    for (const world::Airfield& airfield : terrain().airfields()) {
+        CAPTURE(airfield.ident);
+        const world::AirportLayout layout = world::airport_layout(airfield);
+        const core::MeshData mesh = world::grounds_mesh(layout);
+        glm::vec3 low = mesh.positions.front();
+        glm::vec3 high = low;
+        for (const glm::vec3& position : mesh.positions) {
+            low = glm::min(low, position);
+            high = glm::max(high, position);
+            CHECK(position.y == 0.0F);
+            CHECK(glm::length(position) < 2500.0F); // Farther out the terrain is no longer level.
+        }
+        for (const world::Pavement& pavement : layout.pavements) {
+            CHECK(pavement.from_m.x > low.x + 100.0F);
+            CHECK(pavement.to_m.x < high.x - 100.0F);
+        }
+        CHECK(high.z >= airfield.length_m / 2.0 + 900.0);
+        CHECK(low.z <= -airfield.length_m / 2.0 - 900.0);
+        for (std::size_t i = 0; i < mesh.indices.size(); i += 3) {
+            const glm::vec3 a = mesh.positions[mesh.indices[i]];
+            CHECK(glm::cross(mesh.positions[mesh.indices[i + 1]] - a, mesh.positions[mesh.indices[i + 2]] - a)
+                      .y > 0.0F);
+        }
+    }
+}
+
 TEST_CASE("Every stand of every airport connects to the runway, past a holding position",
           "[world][airport]") {
     REQUIRE(terrain().airfields().size() == 22);

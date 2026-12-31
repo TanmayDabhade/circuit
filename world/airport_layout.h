@@ -70,6 +70,10 @@ std::string runway_designator(const Airfield& airfield, bool opposite = false);
 /// its own mesh with shoulders of `runway_shoulder_m`, where this one begins.
 core::MeshData taxiway_mesh(const AirportLayout& layout, double runway_shoulder_m);
 
+/// The mown grass of an airport, at y = 0 in the same axes: around runway, taxiways and apron, and under the
+/// approach lights. It also lies under the pavement.
+core::MeshData grounds_mesh(const AirportLayout& layout);
+
 /// A mesh on the Earth.
 struct PlacedMesh {
     glm::dvec3 centre_ecef_m{0.0};
