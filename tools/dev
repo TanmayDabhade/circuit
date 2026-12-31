@@ -37,8 +37,11 @@ configure) cmake --preset "$preset" ;;
 build) build ;;
 run)
     [[ "$(uname -s)" == "Darwin" ]] || { echo "The application runs on macOS and Windows only." >&2; exit 2; }
+    shift
+    # To play, not to debug: an unoptimized build reaches a fraction of the frame rate.
+    preset=macos-release
+    if [[ $# -gt 0 && "$1" != -* ]]; then preset="$1"; shift; fi
     build
-    shift $(( $# > 1 ? 2 : 1 ))
     exec "build/$preset/game/Circuit.app/Contents/MacOS/Circuit" "$@"
     ;;
 test)
@@ -74,12 +77,12 @@ lint)
 tools/dev setup                    one-time preparation (Intel Macs: builds Filament)
 tools/dev configure [preset]
 tools/dev build     [preset]       configures first if needed
-tools/dev run       [preset] [options for Circuit]
+tools/dev run       [preset] [options for Circuit]   default preset: macos-release
 tools/dev test      [preset]
 tools/dev package   [preset]       writes dist/ (default preset: macos-release)
 tools/dev format | check-format | lint [preset]
 
-Presets: cmake --list-presets. The default is macos-debug, and headless-debug on Linux.
+Presets: cmake --list-presets. The default for the others is macos-debug, and headless-debug on Linux.
 A fresh Linux machine or cloud session: tools/setup_cloud.sh
 Check a package from dist/: tools/check_package.sh
 HELP
