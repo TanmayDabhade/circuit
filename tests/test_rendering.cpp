@@ -428,6 +428,34 @@ TEST_CASE("The sun shines through the canopy into the cockpit", "[rendering]") {
     CHECK(under_glass > 0.9F * open); // The glass is above the camera; its shadow would halve this at least.
 }
 
+TEST_CASE("The canopy leaves the edge of the picture clean, and can be looked past", "[rendering]") {
+    auto renderer = make_renderer(rendering::GraphicsQuality::kBalanced);
+    renderer.set_sun(glm::normalize(glm::vec3(0.6F, 0.03F, 0.8F)));
+    // The pilot looks up through the glass at an evening sky, which is smooth.
+    const glm::dmat4 eye = glm::rotate(glm::translate(glm::dmat4(1.0), glm::dvec3(-2.8, 2.9, 0.0)),
+                                       glm::radians(50.0), glm::dvec3(1.0, 0.0, 0.0));
+    renderer.set_camera({eye, glm::radians(60.0), 0.02});
+    const auto model = renderer.load_model(resources().path("assets/aircraft/f16c/f16c_lod0.glb"));
+    REQUIRE(model);
+    const auto brightness = [&] { return mean_color(renderer.draw_and_capture().value(), {0, 0}, kSize).y; };
+    const core::Image image = renderer.draw_and_capture().value();
+    for (std::uint32_t x = 0; x < kSize.x; ++x) {
+        CAPTURE(x);
+        const float edge = mean_color(image, {x, 0}, {x + 1, 1}).y;
+        const float inside = mean_color(image, {x, 6}, {x + 1, 7}).y;
+        CHECK(std::abs(edge - inside) < 12.0F); // The refracting glass gave up to 148 of 255.
+    }
+    const float through_glass = brightness();
+    renderer.set_glass_visible(model.value(), false);
+    const float past_glass = brightness();
+    CHECK(past_glass > 1.02F * through_glass); // Without its tint.
+    renderer.set_light_transmission(0.4);
+    CHECK(brightness() < 0.85F * past_glass);
+    renderer.set_light_transmission(1.0);
+    renderer.set_glass_visible(model.value(), true);
+    CHECK(std::abs(brightness() - through_glass) < 1.0F); // Of 255: as before.
+}
+
 TEST_CASE("A mesh throws a shadow only if asked to", "[rendering]") {
     const auto ground_under_a_plate = [](bool casts_shadow) {
         rendering::Renderer renderer = make_renderer();

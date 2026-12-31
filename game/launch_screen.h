@@ -80,6 +80,7 @@ private:
         kQuality,
         kVolume,
         kFullscreen,
+        kVisor,
         kHeadTracking,
         kQuit,
         kFly,

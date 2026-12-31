@@ -196,6 +196,12 @@ glm::vec3 cube_direction(std::uint32_t face, std::uint32_t column, std::uint32_t
     }
 }
 
+/// Whether what is behind it shows through.
+bool is_glass(const filament::MaterialInstance& material) {
+    const filament::BlendingMode mode = material.getMaterial()->getBlendingMode();
+    return mode != filament::BlendingMode::OPAQUE && mode != filament::BlendingMode::MASKED;
+}
+
 } // namespace
 
 // Members are destroyed bottom to top, so each one may use anything declared above it.
@@ -221,6 +227,9 @@ struct Renderer::Impl {
     FilamentPtr<Texture> sky_texture;
     FilamentPtr<Texture> reflections;
     FilamentPtr<Texture> irradiance;
+    float shutter_s = kShutterS; ///< With sensitivity, the exposure for the light of the sky.
+    float sensitivity = kDaySensitivity;
+    float light_transmission = 1.0F;
     std::optional<glm::vec3> to_sun; ///< What the sky was computed for.
     FilamentPtr<Texture> haze;
     FilamentPtr<filament::Skybox> skybox;
@@ -257,6 +266,7 @@ struct Renderer::Impl {
     /// Brings the skins of the models that are shown to where their joints are.
     void update_bones();
     void render_views();
+    void expose() { camera->setExposure(kAperture, shutter_s * light_transmission, sensitivity); }
     bool begin_frame() { return renderer->beginFrame(swap_chain.get()); }
 };
 
@@ -444,7 +454,9 @@ void Renderer::set_sun(const glm::vec3& to_sun) {
     // Filament limits the sensitivity to 204,800 without a word, far below what a night needs. A longer
     // shutter brightens just as much, up to 60 s, and nothing here blurs with it.
     const float shutter_gain = std::min(gain, kLongestShutterS / kShutterS);
-    r.camera->setExposure(kAperture, kShutterS * shutter_gain, kDaySensitivity * gain / shutter_gain);
+    r.shutter_s = kShutterS * shutter_gain;
+    r.sensitivity = kDaySensitivity * gain / shutter_gain;
+    r.expose();
     // Follows the exposure, so the texture's half floats hold numbers of the same size by day and by night.
     const float sky_intensity = kDaySkyIntensity / gain;
 
@@ -565,6 +577,13 @@ void Renderer::set_sun(const glm::vec3& to_sun) {
         .shadowOptions(shadows)
         .build(engine, r.sun_entity.get());
     r.scene->addEntity(r.sun_entity.get());
+}
+
+void Renderer::set_light_transmission(double share) {
+    if (impl_->light_transmission != static_cast<float>(share)) {
+        impl_->light_transmission = static_cast<float>(share);
+        impl_->expose();
+    }
 }
 
 core::Result<MaterialId> Renderer::load_material(const std::filesystem::path& file,
@@ -760,8 +779,7 @@ core::Result<ModelId> Renderer::load_model(const std::filesystem::path& file) {
     filament::MaterialInstance* const* instances = asset->getInstance()->getMaterialInstances();
     for (std::size_t i = 0; i < asset->getInstance()->getMaterialInstanceCount(); ++i) {
         // Glass would cast the shadow of a solid thing, and leave the cockpit in the dark at noon.
-        if (instances[i]->getMaterial()->getBlendingMode() != filament::BlendingMode::OPAQUE &&
-            instances[i]->getMaterial()->getBlendingMode() != filament::BlendingMode::MASKED) {
+        if (is_glass(*instances[i])) {
             using Culling = filament::MaterialInstance::CullingMode;
             instances[i]->setCullingMode(instances[i]->getCullingMode(), Culling::FRONT_AND_BACK);
         }
@@ -796,6 +814,18 @@ void Renderer::set_model_visible(ModelId model, bool visible) {
         r.scene->addEntities(asset.getEntities(), asset.getEntityCount());
     } else if (!visible) {
         r.scene->removeEntities(asset.getEntities(), asset.getEntityCount());
+    }
+}
+
+void Renderer::set_glass_visible(ModelId model, bool visible) {
+    using Culling = filament::MaterialInstance::CullingMode;
+    gltfio::FilamentInstance* instance = impl_->models.at(model.index)->getInstance();
+    filament::MaterialInstance* const* materials = instance->getMaterialInstances();
+    for (std::size_t i = 0; i < instance->getMaterialInstanceCount(); ++i) {
+        if (is_glass(*materials[i])) {
+            const Culling seen = materials[i]->isDoubleSided() ? Culling::NONE : Culling::BACK;
+            materials[i]->setCullingMode(visible ? seen : Culling::FRONT_AND_BACK, Culling::FRONT_AND_BACK);
+        }
     }
 }
 

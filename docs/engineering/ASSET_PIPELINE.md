@@ -41,7 +41,7 @@ each control, right-handed about that line. `trailing_flap` and `leading_flap` a
 | --- | --- |
 | Source | [`F16C/F16C_Refined_LOD0.glb`](https://github.com/TanmayDabhade/flightsim/tree/42b3ad228dd80cccdd7b221553d5266519fce96e/F16C) of the Rust simulator, with its lettering corrected, without its simple cockpit and its stores, and with new gear, bays and tail |
 | SHA-256, original | `7504b333216ae6b6db922ad2718a97842cfd46b8c1e4c419a5d251515f931c69` |
-| SHA-256, shipped | `5861dd9721b846936fd9aa9d2a8bf2721290240bc4b9f62970ad66e964b1c282` |
+| SHA-256, shipped | `0630af1126db3f1b819f6ecc3ad8a1a381a85dcad6a3a5acc713ed74702744de` |
 | Size | 15.06 m long, 4.88 m high, 9.96 m clean span |
 | Contents | 60,770 triangles, 22 meshes, 20 materials, 1 skin, 13 embedded PNGs, 3 animation clips |
 | Axes | nose -X, +Y up, left wing +Z, wheels touch y = 0 |
@@ -62,7 +62,8 @@ Only lettering and insignia are turned. Geometry, stripe, panel lines and paint 
 cmake -P tools/fetch_aircraft_sources.cmake
 python3 tools/fix_f16c_lettering.py .deps/aircraft-sources/F16C_Refined_LOD0.glb build/lod0.glb
 python3 tools/open_f16c_cockpit.py build/lod0.glb build/open0.glb
-python3 tools/refine_f16c.py build/open0.glb 0 assets/aircraft/f16c/f16c_lod0.glb
+python3 tools/refine_f16c.py build/open0.glb 0 build/refined0.glb
+python3 tools/plain_f16c_glass.py build/refined0.glb assets/aircraft/f16c/f16c_lod0.glb
 ```
 
 Another version of Python's zlib may pack the pictures differently and so change the checksum, but not the pictures. A test
@@ -88,6 +89,12 @@ rest of the body, its pictures and its paint alone:
 - Missiles, bombs, tanks and the targeting pod are left out, and their joints stay. The player chooses what to carry, so
   `game/store_meshes.cpp` builds it in code: `docs/reference/F16C_STORES.md`.
 
+### Glass
+
+The original canopy refracts. The renderer then draws the scene twice and reads past the edge of the first picture, which left a
+ragged bright line along the top of the screen in the cockpit. `tools/plain_f16c_glass.py` keeps the tint and the reflections and drops the
+refraction.
+
 ### Levels of detail
 
 `game/detail_level` replaces `f16c_lod0.glb` by `f16c_lod1.glb` below 400 pixels of length on the screen and by `f16c_lod2.glb` below 150,
@@ -96,8 +103,8 @@ by half a pixel. Any model whose file name ends in `_lod0` needs both others bes
 
 | File | Triangles | Widest picture | SHA-256 |
 | --- | --- | --- | --- |
-| `f16c_lod1.glb` | 31,733 | 1024 | `4eb6a1ccdb3b5bfe1f44a53219dc130887dbcf87a7a6485bbb2b7f7326ac73d3` |
-| `f16c_lod2.glb` | 16,082 | 512 | `aa10bc15f18efbe73dee9682abc3f98eb835defc40fa4d02f9c0ce800e9beb6b` |
+| `f16c_lod1.glb` | 31,733 | 1024 | `7a65ad0d86588dc77ab924fce1b93b860ae5efb3106015d37036e1455e502bd3` |
+| `f16c_lod2.glb` | 16,082 | 512 | `cd863542bd35e0ad2e137d594fe461816af9291bb2c49aacc071e1c934a66fd2` |
 
 `tools/make_f16c_level.py` derives them from the originals, which had 42,145 and 15,933 triangles. In those, wings, tail and
 pylons were shaded as if bent, visibly when the level changed, and the tailplane of LOD2 had the wrong paint. These parts
@@ -110,7 +117,8 @@ done
 python3 tools/make_f16c_level.py build/lod1.glb build/lod0.glb 1024 build/open1.glb
 python3 tools/make_f16c_level.py build/lod2.glb build/lod0.glb 512 build/open2.glb
 for level in 1 2; do
-  python3 tools/refine_f16c.py build/open$level.glb $level assets/aircraft/f16c/f16c_lod$level.glb
+  python3 tools/refine_f16c.py build/open$level.glb $level build/refined$level.glb
+  python3 tools/plain_f16c_glass.py build/refined$level.glb assets/aircraft/f16c/f16c_lod$level.glb
 done
 ```
 

@@ -13,7 +13,8 @@ struct Settings {
     glm::uvec2 window_size{1280, 800};
     bool fullscreen = false;
     rendering::GraphicsQuality quality = rendering::GraphicsQuality::kBalanced;
-    double volume = 0.7; ///< 0 is silent, 1 full.
+    double volume = 0.7;       ///< 0 is silent, 1 full.
+    bool tinted_visor = false; ///< Otherwise it is clear.
     /// How much farther the pilot's head turns than the player's, by the sensors in the headphones; 0 is off.
     double head_tracking_gain = 0.0;
 

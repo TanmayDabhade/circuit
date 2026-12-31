@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions fol
 
 ### Added
 
+- A visor on the pilot's helmet. `V` in the cockpit moves it; down, as at the start, it takes the reflections and the tint of the
+  canopy out of the view. Under Setup it can be clear or tinted, which darkens the view too.
+- In the cockpit view the aircraft sounds as under a helmet with earphones: quieter, with hardly any hiss. The radio opens with
+  a short hiss when the tower answers.
 - On a Mac with macOS 14 or later the pilot's head can follow the player's, by the motion sensors in AirPods Pro, AirPods Max,
   AirPods 3 and later and some Beats. Switch it on under Setup, "Headphones turn head"; 1 to 4 says how much farther the
   pilot turns. `R` in the cockpit makes the present direction ahead. `tools/dev run` without options now
@@ -104,6 +108,7 @@ Version 0.0.1 is not tagged or released. It waits for validation on Windows.
 
 ### Fixed
 
+- The canopy of the F-16C drew a ragged bright line along the top of the picture in the cockpit, best seen at dusk.
 - The cockpit view on a Mac with an Apple processor showed nothing but sky.
 - The application links on Apple Silicon, where the OpenGL and Vulkan helper libraries were missing.
 - Data files are found on Windows, where the manifest was written with other line endings.

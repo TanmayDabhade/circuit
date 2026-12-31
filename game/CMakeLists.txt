@@ -39,6 +39,7 @@ add_library(circuit_game_logic STATIC
     step_input.cpp
     text_canvas.cpp
     tower.cpp
+    visor.cpp
     warnings.cpp)
 target_link_libraries(circuit_game_logic PUBLIC circuit_aircraft circuit_core circuit_simulation circuit_world)
 

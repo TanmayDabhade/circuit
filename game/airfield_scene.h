@@ -64,6 +64,8 @@ public:
     void choose_detail();
     /// Whether the most detailed model is drawn, the one whose cockpit can be seen into.
     bool in_full_detail() const { return shown_model_ == 0; }
+    /// Leaves out the canopy's glass, with its reflections and its tint.
+    void set_canopy_glass(bool visible);
     /// Height of the ground in the render frame, above or below a place in it.
     double ground_height_m(const glm::dvec3& render_position_m) const;
 
