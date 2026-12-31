@@ -98,7 +98,8 @@ Cargo. Filament's version is locked to the compiled material format: upgrade it 
 ```sh
 tools/setup_cloud.sh                # once on Linux and in cloud sessions
 tools/dev setup                     # once on a Mac; Intel Macs build Filament here
-tools/dev build | run | test        # default preset macos-debug; headless-debug on Linux
+tools/dev build | test              # default preset macos-debug; headless-debug on Linux
+tools/dev run                       # default preset macos-release, because Debug is slow
 tools/dev test headless-debug       # seconds, no graphics libraries needed
 tools/dev format | lint
 tools/dev package                   # dist/*.zip, then tools/check_package.sh

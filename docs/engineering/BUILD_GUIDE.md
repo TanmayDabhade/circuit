@@ -15,7 +15,7 @@ nothing is installed system-wide. Players need none of this.
 
 ```sh
 tools/dev setup      # once
-tools/dev run        # build and start (Debug)
+tools/dev run        # build and start (Release; `tools/dev run macos-debug` for debugging, much slower)
 tools/dev test
 tools/dev package    # Release, writes dist/Circuit-0.0.1-macos-<arch>.zip
 ```

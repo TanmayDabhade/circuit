@@ -45,6 +45,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions fol
 Version 0.0.1 is not tagged or released. It waits for validation on Windows.
 
 ### Changed
+- `tools/dev run` starts the optimized release build unless another preset is named. Debug reached a sixth of its frame
+  rate.
 - Simulation contract v3 adds wheel profiles and telemetry. Re-record v2 control logs before replaying.
 - Ground contact checks the path within each tick and resolves the first sampled crossing (N08).
 

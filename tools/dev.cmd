@@ -7,6 +7,8 @@ set "command=%~1"
 set "preset=%~2"
 if "%preset%"=="" set "preset=windows-debug"
 if "%command%"=="package" if "%~2"=="" set "preset=windows-release"
+rem To play, not to debug: an unoptimized build reaches a fraction of the frame rate.
+if "%command%"=="run" if "%~2"=="" set "preset=windows-release"
 
 if "%command%"=="configure" cmake --preset %preset% & exit /b
 if "%command%"=="build" goto build
