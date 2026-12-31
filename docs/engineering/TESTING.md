@@ -49,3 +49,11 @@ finished moving after 60 frames. Attach pictures to pull requests that change th
 `.github/workflows/ci.yml` builds and tests the headless presets on macOS and Windows, checks formatting, and builds and
 packages the application. Drawing and window tests are left out because hosted runners have no dependable GPU. Linux is
 not covered yet: run the headless presets there yourself.
+
+### Automatic circuit
+
+Run `ctest --preset headless-release -R "scripted pilot" --output-on-failure` after building.
+The C172S and F-16C each start at rest on the standard flat airfield, fly right traffic, land
+and brake to a stop. The pilot reads state and sends regular controls at 60 Hz. The test checks
+the game's touchdown rules and the entire rollout against the runway edges. It uses still air,
+fixed sea-level density and a local field centred at zero latitude and longitude.
