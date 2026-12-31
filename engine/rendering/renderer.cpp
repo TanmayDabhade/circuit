@@ -625,7 +625,8 @@ void Renderer::set_picture(MaterialId material, const core::Image& picture) {
     target.picture.show(*impl_->engine, *target.instance, picture, true);
 }
 
-core::Result<GroundMeshId> Renderer::add_ground_mesh(const core::MeshData& mesh, MaterialId material) {
+core::Result<GroundMeshId> Renderer::add_ground_mesh(const core::MeshData& mesh, MaterialId material,
+                                                     bool casts_shadow) {
     Impl& r = *impl_;
     Engine& engine = *r.engine;
     const std::size_t count = mesh.positions.size();
@@ -692,7 +693,7 @@ core::Result<GroundMeshId> Renderer::add_ground_mesh(const core::MeshData& mesh,
         .geometry(0, filament::RenderableManager::PrimitiveType::TRIANGLES, result.vertices.get(),
                   result.indices.get())
         .material(0, r.materials.at(material.index).instance.get())
-        .castShadows(false)
+        .castShadows(casts_shadow)
         .receiveShadows(true)
         .build(engine, result.entity.get());
     engine.getTransformManager().create(result.entity.get());

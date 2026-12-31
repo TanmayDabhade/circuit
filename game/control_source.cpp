@@ -9,10 +9,16 @@
 namespace circuit::game {
 namespace {
 
-/// "air" at the default airport, "air@BSTR" elsewhere.
+/// "air" at the default airport, "air@BSTR" elsewhere; "air+clean" with another loadout.
 std::string start_name(const CommandLine& options) {
     std::string name(name_of(options.start));
-    return options.airport == CommandLine{}.airport ? name : name + "@" + options.airport;
+    if (options.airport != CommandLine{}.airport) {
+        name += "@" + options.airport;
+    }
+    if (options.loadout != CommandLine{}.loadout) {
+        name += "+" + aircraft::text_of(options.loadout);
+    }
+    return name;
 }
 
 } // namespace
@@ -41,10 +47,15 @@ core::Result<ControlSource> ControlSource::create(const CommandLine& options, co
         }
         if (replay.value().start() != start_name(options)) {
             const std::string& start = replay.value().start();
-            const std::size_t at = start.find('@');
+            const std::size_t plus = start.find('+');
+            const std::string place = start.substr(0, plus);
+            const std::size_t at = place.find('@');
             return core::Error{std::format(
-                "{} starts elsewhere; add --start {} --airport {}", core::to_utf8(*options.replay),
-                start.substr(0, at), at == std::string::npos ? CommandLine{}.airport : start.substr(at + 1))};
+                "{} starts elsewhere or with other stores; add --start {} --airport {} --loadout {}",
+                core::to_utf8(*options.replay), place.substr(0, at),
+                at == std::string::npos ? CommandLine{}.airport : place.substr(at + 1),
+                plus == std::string::npos ? aircraft::text_of(CommandLine{}.loadout)
+                                          : start.substr(plus + 1))};
         }
         source.replay_ = std::move(replay).value();
     }

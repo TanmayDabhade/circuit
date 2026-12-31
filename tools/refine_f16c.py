@@ -834,6 +834,20 @@ def main():
     # The clip that folded the old legs.
     model.json["animations"] = [clip for clip in model.json["animations"] if clip["name"] != "Gear_Retract"]
 
+    # The game hangs its own stores on the pylons (game/store_meshes.cpp). Their joints stay.
+    gone = set()
+    for node in model.json["nodes"]:
+        if node.get("name", "").startswith(("F16C_Store_", "F16C_Targeting_Pod")) and "mesh" in node:
+            gone.add(node.pop("mesh"))
+            node.pop("skin", None)
+    if len(gone) != 10:
+        sys.exit(f"error: expected 10 stores, found {len(gone)}")
+    kept = [i for i in range(len(model.json["meshes"])) if i not in gone]
+    model.json["meshes"] = [model.json["meshes"][i] for i in kept]
+    for node in model.json["nodes"]:
+        if "mesh" in node:
+            node["mesh"] = kept.index(node["mesh"])
+
     drop_unused_accessors(model)
     model.write(sys.argv[3])
     count = sum(model.json["accessors"][p["indices"]]["count"] // 3 for m in model.json["meshes"] for p in m["primitives"])

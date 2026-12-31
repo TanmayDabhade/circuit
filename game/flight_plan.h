@@ -1,5 +1,6 @@
 #pragma once
 
+#include "aircraft/stores.h"
 #include "engine/core/result.h"
 #include "game/command_line.h"
 #include "game/flight_start.h"
@@ -18,6 +19,7 @@ namespace circuit::game {
 struct FlightPlan {
     world::Airfield airport;
     std::string aircraft_id = "f16c";
+    aircraft::Loadout loadout = aircraft::loadout_presets().front().loadout;
     StartPlace start = StartPlace::kRunway;
     std::chrono::minutes local_time = kDefaultLocalTime; ///< Since midnight.
 };

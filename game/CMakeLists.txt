@@ -27,6 +27,7 @@ add_library(circuit_game_logic STATIC
     render_anchor.cpp
     settings.cpp
     solid_builder.cpp
+    store_meshes.cpp
     step_input.cpp
     text_canvas.cpp
     tower.cpp
