@@ -7,6 +7,7 @@ add_library(circuit_game_logic STATIC
     flight.cpp
     flight_cameras.cpp
     flight_controls.cpp
+    flight_plan.cpp
     flight_rules.cpp
     flight_sound.cpp
     flight_start.cpp
@@ -22,7 +23,7 @@ add_library(circuit_game_logic STATIC
     text_canvas.cpp
     tower.cpp
     warnings.cpp)
-target_link_libraries(circuit_game_logic PUBLIC circuit_core circuit_simulation circuit_world)
+target_link_libraries(circuit_game_logic PUBLIC circuit_aircraft circuit_core circuit_simulation circuit_world)
 
 if(CIRCUIT_BUILD_APP)
     include(Application.cmake)

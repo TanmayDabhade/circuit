@@ -1,0 +1,37 @@
+#pragma once
+
+#include "engine/core/result.h"
+#include "game/command_line.h"
+#include "game/flight_start.h"
+#include "game/local_time.h"
+#include "world/terrain_function.h"
+
+#include <chrono>
+#include <filesystem>
+#include <span>
+#include <string>
+#include <vector>
+
+namespace circuit::game {
+
+/// Everything that has to be decided before a flight is loaded.
+struct FlightPlan {
+    world::Airfield airport;
+    std::string aircraft_id = "f16c";
+    StartPlace start = StartPlace::kRunway;
+    std::chrono::minutes local_time = kDefaultLocalTime; ///< Since midnight.
+};
+
+/// The flight that the options ask for. Fails if there is no such airport.
+core::Result<FlightPlan> flight_plan(const CommandLine& options, std::span<const world::Airfield> airports);
+
+struct AircraftChoice {
+    std::string id;
+    std::string name;
+    bool has_model = false; ///< Without a 3D model it cannot be flown in the game.
+};
+
+/// All aircraft in `folder`, which is assets/aircraft, the flyable ones first.
+core::Result<std::vector<AircraftChoice>> load_aircraft_choices(const std::filesystem::path& folder);
+
+} // namespace circuit::game

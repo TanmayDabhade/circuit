@@ -1,5 +1,4 @@
 #include "game/airfield_scene.h"
-#include "game/starting_airfield.h"
 #include "game/warnings.h"
 
 #include "aircraft/model_pose.h"
@@ -26,40 +25,38 @@ glm::vec3 direction_to_sun(const simulation::LocalFrame& frame, std::chrono::min
     return frame.vector_to_local(world::ecef_direction_to_sun(kDate + local_time - kUtcOffset));
 }
 
-world::FieldFrame field_frame(const world::Airfield& airfield) {
-    return {world::geodetic_from_map(airfield.centre_km, airfield.elevation_m), airfield.heading_rad};
-}
-
 } // namespace
 
 AirfieldScene::AirfieldScene(rendering::Renderer& renderer, aircraft::AircraftDefinition definition,
                              std::unique_ptr<const world::TerrainFunction> terrain, Landscape landscape,
-                             const FlightStart& start, Flight flight)
+                             const world::Airfield& airport, const FlightStart& start, Flight flight)
     : renderer_(&renderer), definition_(std::move(definition)), terrain_(std::move(terrain)),
-      ground_(*terrain_), landscape_(std::move(landscape)), airfield_(starting_airfield()),
+      ground_(*terrain_), landscape_(std::move(landscape)), airfield_(airport),
       field_(field_frame(airfield_)), anchor_(start.state.position_ecef_m), flight_(std::move(flight)),
       guide_(definition_.configuration, airfield_.length_m, airfield_.heading_rad), tower_(airfield_),
       levers_(start.levers) {}
 
 core::Result<AirfieldScene> AirfieldScene::load(rendering::Renderer& renderer,
-                                                const core::ResourceStore& resources, StartPlace place,
-                                                std::chrono::minutes local_time) {
+                                                const core::ResourceStore& resources, const FlightPlan& plan,
+                                                const Progress& progress) {
+    progress("the sky");
     auto loaded_terrain = world::TerrainFunction::load(resources.path("assets/world"));
     if (!loaded_terrain) {
         return loaded_terrain.error();
     }
     auto terrain = std::make_unique<const world::TerrainFunction>(std::move(loaded_terrain).value());
-    const world::Airfield airfield = starting_airfield();
-    const world::FieldFrame field = field_frame(airfield);
+    const world::FieldFrame field = field_frame(plan.airport);
     const simulation::GeodeticPosition middle =
-        world::geodetic_from_map(airfield.centre_km, airfield.elevation_m);
-    renderer.set_sun(direction_to_sun(simulation::LocalFrame(middle), local_time));
+        world::geodetic_from_map(plan.airport.centre_km, plan.airport.elevation_m);
+    renderer.set_sun(direction_to_sun(simulation::LocalFrame(middle), plan.local_time));
+    progress("the airports");
     auto landscape = Landscape::load(renderer, resources, *terrain);
     if (!landscape) {
         return landscape.error();
     }
 
-    const std::filesystem::path aircraft_file = resources.path("assets/aircraft/f16c/aircraft.cfg");
+    const std::filesystem::path aircraft_file =
+        resources.path("assets/aircraft/" + plan.aircraft_id + "/aircraft.cfg");
     auto definition = aircraft::load_aircraft_definition(aircraft_file);
     if (!definition) {
         return definition.error();
@@ -68,8 +65,8 @@ core::Result<AirfieldScene> AirfieldScene::load(rendering::Renderer& renderer,
     if (!aircraft_bytes) {
         return aircraft_bytes.error();
     }
-    const auto start =
-        flight_start(place, definition.value().configuration, field, world::TerrainSurface(*terrain));
+    const auto start = flight_start(plan.start, definition.value().configuration, plan.airport, field,
+                                    world::TerrainSurface(*terrain));
     if (!start) {
         return start.error();
     }
@@ -78,13 +75,15 @@ core::Result<AirfieldScene> AirfieldScene::load(rendering::Renderer& renderer,
         return flight.error();
     }
     AirfieldScene scene(renderer, std::move(definition).value(), std::move(terrain),
-                        std::move(landscape).value(), start.value(), std::move(flight).value());
+                        std::move(landscape).value(), plan.airport, start.value(), std::move(flight).value());
     scene.aircraft_sha256_ = core::sha256_hex(aircraft_bytes.value());
+    progress("the aircraft");
     if (const auto loaded = scene.load_models(aircraft_file.parent_path()); !loaded) {
         return loaded.error();
     }
     scene.landscape_.place(scene.anchor_.frame());
     scene.present(1.0);
+    progress("the ground");
     if (const auto updated = scene.update_landscape(Landscape::Wait::kForAllTiles); !updated) {
         return updated.error();
     }
@@ -155,24 +154,6 @@ AirfieldScene::Advice AirfieldScene::advice() const {
         return {tower_.taxi_prompt(pilot)};
     }
     return {guide_.prompt()};
-}
-
-core::Result<void> AirfieldScene::begin(StartPlace place, std::chrono::minutes local_time) {
-    const auto start = flight_start(place, definition_.configuration, field_, ground_);
-    if (!start) {
-        return start.error();
-    }
-    auto flight = Flight::create(definition_.configuration, start.value(), field_);
-    if (!flight) {
-        return flight.error();
-    }
-    flight_ = std::move(flight).value();
-    levers_ = start.value().levers;
-    renderer_->set_sun(direction_to_sun(
-        simulation::LocalFrame(world::geodetic_from_map(airfield_.centre_km, airfield_.elevation_m)),
-        local_time));
-    restart();
-    return update_landscape(Landscape::Wait::kForAllTiles);
 }
 
 void AirfieldScene::restart() {

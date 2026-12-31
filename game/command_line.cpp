@@ -96,7 +96,7 @@ core::Result<CommandLine> parse_command_line(std::span<const std::string_view> a
         } else if (option == "--frames" || option == "--size" || option == "--quality" ||
                    option == "--view" || option == "--screenshot" || option == "--controls" ||
                    option == "--record" || option == "--replay" || option == "--start" ||
-                   option == "--time") {
+                   option == "--time" || option == "--airport") {
             if (i + 1 == arguments.size()) {
                 return core::Error{std::format("{} needs a value", option)};
             }
@@ -118,6 +118,8 @@ core::Result<CommandLine> parse_command_line(std::span<const std::string_view> a
                 const auto start = start_from_name(value);
                 valid = start.has_value();
                 line.start = start.value_or(line.start);
+            } else if (option == "--airport") {
+                line.airport = value; // Only the world knows which there are.
             } else if (option == "--time") {
                 const auto time = parse_time(value);
                 valid = time.has_value();
@@ -150,12 +152,13 @@ core::Result<CommandLine> parse_command_line(std::span<const std::string_view> a
 std::string_view command_line_help() {
     return R"(Usage: Circuit [options]
 
-Without options, or with only --quality and --size, Circuit begins with its menu.
+Without options, or with only --quality and --size, Circuit begins with its launch screen.
 
   --quality low|balanced|high   Graphics preset (default: settings file)
   --size WIDTHxHEIGHT           Window size in points, or image size with --headless
   --view NAME                   quarter, left, right, front, rear, top, runway,
                                 chase, cockpit or flyby
+  --airport IDENT               Where to fly, such as BSTR (default BHAL). A wrong one lists all
   --start runway|stand|air      Stand on the runway or on the apron, or fly level towards the runway
   --time HH:MM                  Time of day at the airfield (default 15:10). The sun sets
                                 at 18:00, and it is dark by 19:15

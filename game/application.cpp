@@ -11,11 +11,13 @@
 #include "game/airfield_scene.h"
 #include "game/control_source.h"
 #include "game/flight_cameras.h"
+#include "game/flight_plan.h"
 #include "game/frame_statistics.h"
 #include "game/hud_layer.h"
 #include "game/menu.h"
 #include "game/panel.h"
 #include "game/step_input.h"
+#include "world/terrain_function.h"
 
 #include <chrono>
 #include <cmath>
@@ -23,9 +25,11 @@
 #include <optional>
 #include <span>
 #include <string>
+#include <string_view>
 #include <thread>
 #include <utility>
 #include <variant>
+#include <vector>
 
 namespace circuit::game {
 namespace {
@@ -78,13 +82,13 @@ std::string outcome(const Flight& flight) {
 
 /// Draws a fixed number of frames as fast as possible, with the simulation advancing one step per frame, so
 /// the result does not depend on the speed of the machine.
-core::Result<void> run_headless(const CommandLine& options, rendering::GraphicsQuality quality,
-                                const core::ResourceStore& resources) {
+core::Result<void> run_headless(const CommandLine& options, const FlightPlan& plan,
+                                rendering::GraphicsQuality quality, const core::ResourceStore& resources) {
     auto renderer = rendering::Renderer::create({nullptr, options.size.value_or(kHeadlessSize)}, quality);
     if (!renderer) {
         return renderer.error();
     }
-    auto scene = AirfieldScene::load(renderer.value(), resources, options.start, options.local_time);
+    auto scene = AirfieldScene::load(renderer.value(), resources, plan);
     if (!scene) {
         return scene.error();
     }
@@ -123,32 +127,158 @@ core::Result<void> run_headless(const CommandLine& options, rendering::GraphicsQ
     return controls.value().finish();
 }
 
-core::Result<void> run_windowed(const CommandLine& options, const Settings& settings,
-                                rendering::GraphicsQuality quality, const core::ResourceStore& resources,
-                                const std::filesystem::path& user_directory,
-                                const std::optional<std::filesystem::path>& settings_file) {
-    // Declaration order is destruction order reversed: scene, renderer, window, video session.
-    const auto session = platform::VideoSession::start();
-    if (!session) {
-        return session.error();
+/// Where the player goes next.
+enum class Next { kLaunchScreen, kFlight, kQuit };
+
+/// The application with a window: what stays while flights come and go. Each flight and each launch screen
+/// has a renderer of its own, because a renderer keeps everything it has loaded and one graphics quality.
+class WindowedGame {
+public:
+    WindowedGame(const CommandLine& options, const Settings& settings, const core::ResourceStore& resources,
+                 const std::filesystem::path& user_directory,
+                 const std::optional<std::filesystem::path>& settings_file, platform::Window& window,
+                 Menu& menu)
+        : options_(&options), resources_(&resources), user_directory_(&user_directory),
+          settings_file_(&settings_file), window_(&window), menu_(&menu), saved_settings_(settings) {}
+
+    core::Result<void> run();
+
+private:
+    /// The choices alone, without a world behind them, so it is there at once and answers at once.
+    core::Result<Next> launch_screen();
+    core::Result<Next> fly();
+    void save_changes();
+
+    core::Result<rendering::Renderer> create_renderer(rendering::GraphicsQuality quality) const {
+        return rendering::Renderer::create(
+            {window_->native_surface(), window_->pixel_size(), window_->refresh_rate_hz()}, quality);
     }
-    auto created_window = platform::Window::create(kTitle, options.size.value_or(settings.window_size),
-                                                   settings.fullscreen && !options.size);
-    if (!created_window) {
-        return created_window.error();
+    /// Presentation should wait for the display, but windowed Metal has been seen not to (90 to 110 fps on a
+    /// 60 Hz screen). This cap sits just above the refresh rate, so it does nothing where the wait works.
+    void wait_for_next_frame(Clock::time_point frame_began) const {
+        std::this_thread::sleep_until(frame_began +
+                                      std::chrono::duration_cast<Clock::duration>(
+                                          std::chrono::duration<double>(0.95 / window_->refresh_rate_hz())));
     }
-    platform::Window& window = created_window.value();
-    auto created_renderer = rendering::Renderer::create(
-        {window.native_surface(), window.pixel_size(), window.refresh_rate_hz()}, quality);
+
+    const CommandLine* options_;
+    const core::ResourceStore* resources_;
+    const std::filesystem::path* user_directory_;
+    const std::optional<std::filesystem::path>* settings_file_;
+    platform::Window* window_;
+    Menu* menu_;
+    Settings saved_settings_;
+    input::InputState input_;
+};
+
+core::Result<void> WindowedGame::run() {
+    Next next = options_->skip_menu ? Next::kFlight : Next::kLaunchScreen;
+    while (next != Next::kQuit) {
+        const auto done = next == Next::kFlight ? fly() : launch_screen();
+        save_changes();
+        if (!done) {
+            return done.error();
+        }
+        next = done.value();
+    }
+    return {};
+}
+
+void WindowedGame::save_changes() {
+    Settings settings = menu_->settings();
+    if (options_->quality && settings.quality == *options_->quality) {
+        settings.quality = saved_settings_.quality; // That option is for this run only.
+    }
+    if (!*settings_file_ || settings == saved_settings_) {
+        return;
+    }
+    saved_settings_ = settings;
+    if (const auto saved = save_settings(settings, **settings_file_); !saved) {
+        core::log_warning("{}", saved.error().message);
+    }
+}
+
+core::Result<Next> WindowedGame::launch_screen() {
+    // Nothing is drawn but text, which looks the same in every quality.
+    auto renderer = create_renderer(rendering::GraphicsQuality::kLow);
+    if (!renderer) {
+        return renderer.error();
+    }
+    auto hud = HudLayer::load(renderer.value(), *resources_);
+    if (!hud) {
+        return hud.error();
+    }
+    menu_->set_fullscreen(window_->fullscreen());
+    menu_->open_launch_screen();
+    while (true) {
+        const Clock::time_point now = Clock::now();
+        const platform::WindowEvents events = window_->poll(input_);
+        if (events.close_requested) {
+            return Next::kQuit;
+        }
+        const auto action = menu_->update(input_, window_->pixel_size());
+        if (action == Menu::Action::kQuit) {
+            return Next::kQuit;
+        }
+        if (action == Menu::Action::kFly) {
+            return Next::kFlight;
+        }
+        if (action == Menu::Action::kFullscreen) {
+            window_->toggle_fullscreen();
+        }
+        if (events.pixel_size_changed) {
+            renderer.value().resize(window_->pixel_size());
+        }
+        if (window_->hidden()) {
+            std::this_thread::sleep_for(kHiddenPollInterval);
+            continue;
+        }
+        hud.value().update(window_->pixel_size(), *menu_);
+        renderer.value().draw();
+        wait_for_next_frame(now);
+    }
+}
+
+core::Result<Next> WindowedGame::fly() {
+    const CommandLine& options = *options_;
+    platform::Window& window = *window_;
+    Menu& menu = *menu_;
+    input::InputState& input = input_;
+    const FlightPlan plan = menu.plan();
+
+    const Clock::time_point load_began = Clock::now();
+    auto created_renderer = create_renderer(menu.settings().quality);
     if (!created_renderer) {
         return created_renderer.error();
     }
     rendering::Renderer& renderer = created_renderer.value();
-    auto loaded_scene = AirfieldScene::load(renderer, resources, options.start, options.local_time);
+    auto created_hud = HudLayer::load(renderer, *resources_);
+    if (!created_hud) {
+        return created_hud.error();
+    }
+    HudLayer& hud = created_hud.value();
+    bool close_requested = false;
+    const auto show_progress = [&](std::string_view what) {
+        const platform::WindowEvents events = window.poll(input);
+        close_requested = close_requested || events.close_requested;
+        if (events.pixel_size_changed) {
+            renderer.resize(window.pixel_size());
+        }
+        menu.open_loading(what);
+        hud.update(window.pixel_size(), menu);
+        renderer.draw();
+    };
+    auto loaded_scene = AirfieldScene::load(renderer, *resources_, plan, show_progress);
     if (!loaded_scene) {
         return loaded_scene.error();
     }
+    if (close_requested) {
+        return Next::kQuit;
+    }
+    menu.close();
     AirfieldScene& scene = loaded_scene.value();
+    core::log_info("{} at {}, start: {}; loaded in {:.1f} s", scene.configuration().name, plan.airport.name,
+                   name_of(plan.start), std::chrono::duration<double>(Clock::now() - load_began).count());
     FlightCameras camera(scene.aircraft_pose(), [&scene](const glm::dvec3& position_m) {
         return scene.ground_height_m(position_m);
     });
@@ -156,8 +286,8 @@ core::Result<void> run_windowed(const CommandLine& options, const Settings& sett
 
     core::FixedStepScheduler scheduler(simulation::kStepsPerSecond);
     FrameStatistics statistics;
-    input::InputState input;
     StepInput step_input;
+    step_input.resume(input);
     auto controls = create_controls(options, scene);
     if (!controls) {
         return controls.error();
@@ -180,29 +310,16 @@ core::Result<void> run_windowed(const CommandLine& options, const Settings& sett
             core::log_warning("There will be no sound. {}", opened.error().message);
         }
     };
-    if (settings.volume > 0.0) {
+    if (menu.settings().volume > 0.0) {
         open_audio();
     }
-    Menu menu(settings, options.start, options.local_time);
-    if (!user_directory.empty() && !options.skip_menu) {
-        menu.open(false, true);
-    }
-    Settings saved_settings = settings;
-    const auto save_changes = [&] {
-        if (!settings_file || menu.settings() == saved_settings) {
-            return;
-        }
-        saved_settings = menu.settings();
-        if (const auto saved = save_settings(saved_settings, *settings_file); !saved) {
-            core::log_warning("{}", saved.error().message);
-        }
+    const auto start_again = [&] {
+        controls.value().restart(scene.initial_levers());
+        scene.restart();
+        camera.jump_to(scene.aircraft_pose());
+        core::log_info("Back to the start");
     };
     const input::InputState no_input;
-    auto created_hud = HudLayer::load(renderer, resources);
-    if (!created_hud) {
-        return created_hud.error();
-    }
-    HudLayer& hud = created_hud.value();
     bool show_statistics = false;
     std::string shown_outcome;
     std::string announcement; ///< Shown until announced_until.
@@ -214,6 +331,7 @@ core::Result<void> run_windowed(const CommandLine& options, const Settings& sett
     int frames_drawn = 0;
     const Clock::time_point started = Clock::now();
     std::chrono::nanoseconds previous_input_time = platform::input_time();
+    Next next = Next::kQuit;
 
     while (true) {
         // Read before polling: every key change up to this moment is then in this frame or an earlier one.
@@ -239,16 +357,15 @@ core::Result<void> run_windowed(const CommandLine& options, const Settings& sett
             if (action == Menu::Action::kVolume && menu.settings().volume > 0.0) {
                 open_audio();
             }
-            if (action == Menu::Action::kNewFlight) {
-                if (const auto begun = scene.begin(menu.start(), menu.local_time()); !begun) {
-                    return begun.error();
-                }
-                controls.value().restart(scene.initial_levers());
-                announced_until = now;
-                camera.jump_to(scene.aircraft_pose());
-                core::log_info("New flight, {}", name_of(menu.start()));
+            if (action == Menu::Action::kLeaveFlight) {
+                next = Next::kLaunchScreen;
+                break;
             }
-            if (action == Menu::Action::kNewFlight || action == Menu::Action::kResume) {
+            if (action == Menu::Action::kRestart) {
+                start_again();
+                announced_until = now;
+            }
+            if (action == Menu::Action::kRestart || action == Menu::Action::kResume) {
                 menu.close();
                 save_changes();
                 step_input.resume(input);
@@ -256,7 +373,7 @@ core::Result<void> run_windowed(const CommandLine& options, const Settings& sett
             }
         } else if (input.pressed(input::Key::kEscape)) {
             menu.set_fullscreen(window.fullscreen());
-            menu.open(true, controls.value().may_restart());
+            menu.open_pause(controls.value().may_restart());
             hud.show_message({}, false);
         }
         const input::InputState& flight_input = in_menu ? no_input : input;
@@ -282,11 +399,8 @@ core::Result<void> run_windowed(const CommandLine& options, const Settings& sett
 
         if (flight_input.pressed(input::Key::kBackspace)) {
             if (controls.value().may_restart()) {
-                controls.value().restart(scene.initial_levers());
-                scene.restart();
+                start_again();
                 announced_until = now;
-                camera.jump_to(scene.aircraft_pose());
-                core::log_info("Back to the start");
             } else {
                 core::log_warning("There is no restart while a flight is recorded or replayed");
             }
@@ -364,7 +478,7 @@ core::Result<void> run_windowed(const CommandLine& options, const Settings& sett
             break;
         }
         if (input.pressed(input::Key::kF12)) {
-            if (const auto saved = save_frame(renderer, screenshot_path(user_directory)); !saved) {
+            if (const auto saved = save_frame(renderer, screenshot_path(*user_directory_)); !saved) {
                 core::log_warning("{}", saved.error().message);
             }
         }
@@ -383,18 +497,40 @@ core::Result<void> run_windowed(const CommandLine& options, const Settings& sett
         if (last) {
             break;
         }
-        // Presentation should wait for the display, but windowed Metal has been seen not to (90 to 110 fps on
-        // a 60 Hz screen). This cap sits just above the refresh rate, so it does nothing where the wait
-        // works.
-        std::this_thread::sleep_until(now +
-                                      std::chrono::duration_cast<Clock::duration>(
-                                          std::chrono::duration<double>(0.95 / window.refresh_rate_hz())));
+        wait_for_next_frame(now);
     }
-    save_changes();
     const double seconds = std::chrono::duration<double>(Clock::now() - started).count();
-    core::log_info("Closing after {} frames in {:.1f} s ({:.1f} fps)", frames_drawn, seconds,
+    core::log_info("The flight ends after {} frames in {:.1f} s ({:.1f} fps)", frames_drawn, seconds,
                    frames_drawn / seconds);
-    return controls.value().finish();
+    window.hide_panel();
+    if (const auto finished = controls.value().finish(); !finished) {
+        return finished.error();
+    }
+    return next;
+}
+
+core::Result<void> run_windowed(const CommandLine& options, const Settings& settings, const FlightPlan& plan,
+                                std::vector<world::Airfield> airports, const core::ResourceStore& resources,
+                                const std::filesystem::path& user_directory,
+                                const std::optional<std::filesystem::path>& settings_file) {
+    auto aircraft = load_aircraft_choices(resources.path("assets/aircraft"));
+    if (!aircraft) {
+        return aircraft.error();
+    }
+    const auto session = platform::VideoSession::start(); // Outlives the window.
+    if (!session) {
+        return session.error();
+    }
+    auto window = platform::Window::create(kTitle, options.size.value_or(settings.window_size),
+                                           settings.fullscreen && !options.size);
+    if (!window) {
+        return window.error();
+    }
+    Settings used = settings;
+    used.quality = options.quality.value_or(settings.quality);
+    Menu menu(used, plan, std::move(airports), std::move(aircraft).value());
+    return WindowedGame(options, settings, resources, user_directory, settings_file, window.value(), menu)
+        .run();
 }
 
 } // namespace
@@ -403,10 +539,18 @@ core::Result<void> run_application(const CommandLine& options, const Settings& s
                                    const core::ResourceStore& resources,
                                    const std::filesystem::path& user_directory,
                                    const std::optional<std::filesystem::path>& settings_file) {
-    const rendering::GraphicsQuality quality = options.quality.value_or(settings.quality);
+    const auto world = world::TerrainFunction::load(resources.path("assets/world"));
+    if (!world) {
+        return world.error();
+    }
+    const auto plan = flight_plan(options, world.value().airfields());
+    if (!plan) {
+        return plan.error();
+    }
     return options.headless
-               ? run_headless(options, quality, resources)
-               : run_windowed(options, settings, quality, resources, user_directory, settings_file);
+               ? run_headless(options, plan.value(), options.quality.value_or(settings.quality), resources)
+               : run_windowed(options, settings, plan.value(), world.value().airfields(), resources,
+                              user_directory, settings_file);
 }
 
 } // namespace circuit::game

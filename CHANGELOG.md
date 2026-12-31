@@ -6,6 +6,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions fol
 
 ### Added
 
+- A launch screen of its own: choose one of 22 airports, the aircraft, the start, the time of day, graphics and sound, and
+  only Fly loads the airport and the world. Graphics now apply to the next flight, not the next launch. Esc in a flight
+  offers to start again or to leave the flight for the launch screen. `--airport IDENT` chooses an airport too.
 - C172S and DA40 NG thrust now uses advance ratio with separate climb and cruise efficiency.
 - A movable flight display shows attitude, true heading, ground speed, altitude, vertical speed, throttle, gear and fuel.
 - Back stick raises the nose at takeoff speed while the main wheels still support the aircraft.

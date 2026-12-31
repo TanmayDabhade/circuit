@@ -3,10 +3,11 @@
 A native flight simulator for macOS and Windows, written in C++20. The goal of the first full release is one complete
 circuit: start, taxi, take off, fly the pattern and land.
 
-The F-16C starts on the runway in chase view. Hold `=` to reach full throttle, then hold
+The launch screen asks for the airport, the aircraft, where and when to start and the graphics; **Fly** loads the
+airport and the world. The F-16C starts on the runway in chase view. Hold `=` to reach full throttle, then hold
 **Down Arrow** to pull back. The nose rises as airspeed builds. Ease off after liftoff.
-Press `8` to return to chase view. `Circuit --start air` begins in level flight instead,
-`--start stand` on the apron.
+Press `8` to return to chase view. `Circuit --airport BSTR --start air` skips the launch screen and begins in level
+flight, `--start stand` on the apron.
 
 | Platform | Status |
 | --- | --- |
@@ -56,7 +57,7 @@ Gatekeeper blocks a downloaded copy on other Macs.
 | H or left stick click | Toggle the movable instrument panel. Cockpit view opens it automatically |
 | R | Reset the camera |
 | F, F3, F12 | Fullscreen, frame times on the screen, screenshot |
-| Esc | Pause and open the menu, or continue |
+| Esc | Pause and open the menu, or continue. From there "Leave the flight" leads back to the launch screen |
 
 `Circuit --help` lists command-line options, including off-screen screenshots. Settings, log and screenshots are kept in
 `~/Library/Application Support/Circuit Simulator` on macOS.
@@ -76,6 +77,8 @@ precision, Catch2 for tests. The simulation runs at a fixed 60 Hz and does not k
 ## Known limitations
 
 - Takeoff distance and rotation speed still need comparison with published performance.
+- Only the F-16C can be flown: the other three aircraft have flight data but no 3D model. Nobody has tried whether it can
+  take off from the 1,200 m and 1,500 m strips.
 - The generated world is bare: no towns, trees or roads yet.
 - With the gear up, a bar of each main leg still shows below the fuselage. The defect is in the model.
 - Canopy and speedbrakes do not move.

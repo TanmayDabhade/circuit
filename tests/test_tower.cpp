@@ -1,8 +1,8 @@
 #include "aircraft/aircraft_definition.h"
 #include "game/flight.h"
 #include "game/flight_start.h"
-#include "game/starting_airfield.h"
 #include "game/tower.h"
+#include "halden.h"
 #include "world/airfield.h"
 #include "world/taxi_route.h"
 
@@ -68,7 +68,7 @@ TEST_CASE("There is a shortest way from every stand to every holding position", 
 }
 
 TEST_CASE("After landing the way off the runway is ahead", "[world][taxi]") {
-    const auto layout = world::airport_layout(game::starting_airfield());
+    const auto layout = world::airport_layout(halden());
     const int stand = layout.stands.front(); // Near the middle, so turning round would be shorter.
     // Just past the exit at 500 m, rolling north: on to the one at 1,470 m.
     const auto ahead = world::find_taxi_route(layout, {2.0, 600.0}, 0.05, stand);
@@ -95,7 +95,7 @@ TEST_CASE("The next turn is announced with its distance", "[world][taxi]") {
 }
 
 TEST_CASE("The tower takes a pilot from the stand around to the stand", "[game][tower]") {
-    Tower tower(game::starting_airfield());
+    Tower tower(halden());
     const std::vector<TowerTraffic> nobody;
     CHECK(tower.taxi_prompt(standing(280.0, 22.5, 270.0)) == "Call the tower with T");
 
@@ -147,14 +147,14 @@ TEST_CASE("The tower keeps aircraft apart", "[game][tower]") {
     };
     for (const Row& row : rows) {
         CAPTURE(row.what);
-        Tower tower(game::starting_airfield());
+        Tower tower(halden());
         CHECK((tower.call(at_hold, std::array{row.other}).clearance == row.departure));
         CHECK((tower.call(flying, std::array{row.other}).clearance == row.arrival));
     }
 }
 
 TEST_CASE("No two aircraft get the same stand", "[game][tower]") {
-    Tower tower(game::starting_airfield());
+    Tower tower(halden());
     tower.observe({{0.0, 0.0}, 0.0, 100.0, false});
     std::vector<TowerTraffic> parked;
     for (int i = 0; i < 16; ++i) {
@@ -168,11 +168,11 @@ TEST_CASE("A flight can start on a stand", "[game][start]") {
     const auto f16 = aircraft::load_aircraft_configuration(std::filesystem::path(CIRCUIT_SOURCE_DIR) /
                                                            "assets/aircraft/f16c/aircraft.cfg")
                          .value();
-    const world::FlatAirfieldSurface ground({0.0, -2.6, 0.0}, {},
-                                            world::airport_layout(game::starting_airfield()));
+    const world::FlatAirfieldSurface ground({0.0, -2.6, 0.0}, {}, world::airport_layout(halden()));
     CHECK((game::start_from_name("stand") == game::StartPlace::kStand));
     CHECK(game::name_of(game::StartPlace::kStand) == "stand");
-    const auto start = game::flight_start(game::StartPlace::kStand, f16, ground.frame(), ground).value();
+    const auto start =
+        game::flight_start(game::StartPlace::kStand, f16, halden(), ground.frame(), ground).value();
     CHECK(start.state.on_ground);
     const auto place = ground.frame().position_to_local(start.state.position_ecef_m);
     CHECK_THAT(place.x, WithinAbs(280.0, 1e-3));
@@ -185,9 +185,9 @@ TEST_CASE("The F-16 can taxi from the stand to the runway by the tower's directi
     const auto f16 = aircraft::load_aircraft_configuration(std::filesystem::path(CIRCUIT_SOURCE_DIR) /
                                                            "assets/aircraft/f16c/aircraft.cfg")
                          .value();
-    const world::FlatAirfieldSurface ground({0.0, -2.6, 0.0}, {},
-                                            world::airport_layout(game::starting_airfield()));
-    const auto start = game::flight_start(game::StartPlace::kStand, f16, ground.frame(), ground).value();
+    const world::FlatAirfieldSurface ground({0.0, -2.6, 0.0}, {}, world::airport_layout(halden()));
+    const auto start =
+        game::flight_start(game::StartPlace::kStand, f16, halden(), ground.frame(), ground).value();
     auto flight = game::Flight::create(f16, start, ground.frame()).value();
     const auto pilot = [&] {
         const auto& state = flight.simulation().state();
@@ -196,7 +196,7 @@ TEST_CASE("The F-16 can taxi from the stand to the runway by the tower's directi
             ground.frame().vector_to_local(state.ecef_from_body * glm::dvec3(0.0, 0.0, -1.0));
         return TowerTraffic{{place.x, -place.z}, std::atan2(nose.x, -nose.z), 0.0, state.on_ground};
     };
-    Tower tower(game::starting_airfield());
+    Tower tower(halden());
     REQUIRE((tower.call(pilot(), {}).clearance == Clearance::kTaxiToRunway));
 
     // A pilot who knows only the prompts: 8 m/s, 4 m/s near a turn, a quarter turn when told, then straight.

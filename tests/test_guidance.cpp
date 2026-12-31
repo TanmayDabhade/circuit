@@ -3,6 +3,7 @@
 #include "game/flight.h"
 #include "game/flight_start.h"
 #include "game/warnings.h"
+#include "halden.h"
 #include "world/airfield.h"
 #include "world/approach_guidance.h"
 
@@ -201,7 +202,8 @@ TEST_CASE("Only the most urgent warning is given", "[game][warnings]") {
 
 TEST_CASE("The situation is read from the simulation", "[game][warnings]") {
     const auto f16 = configuration("f16c");
-    auto start = game::flight_start(game::StartPlace::kAir, f16, airfield().frame(), airfield()).value();
+    auto start =
+        game::flight_start(game::StartPlace::kAir, f16, halden(), airfield().frame(), airfield()).value();
     const auto level = game::situation(simulation::AircraftSimulation(f16, start.state), airfield(), true);
     CHECK_FALSE(game::warning(level));
     CHECK(level.jet);
@@ -220,8 +222,9 @@ TEST_CASE("The situation is read from the simulation", "[game][warnings]") {
 
     // The flap limit is that of the setting the flaps have reached.
     auto c172 = configuration("c172s");
-    auto state =
-        game::flight_start(game::StartPlace::kAir, c172, airfield().frame(), airfield()).value().state;
+    auto state = game::flight_start(game::StartPlace::kAir, c172, halden(), airfield().frame(), airfield())
+                     .value()
+                     .state;
     const auto limit_kt = [&](double flap_deg) {
         state.trailing_edge_flap_rad = glm::radians(flap_deg);
         return game::situation(simulation::AircraftSimulation(c172, state), airfield(), true).flap_limit_m_s *
@@ -315,7 +318,7 @@ TEST_CASE("The guide says what this aircraft needs, with its keys", "[game][guid
 TEST_CASE("The flight knows once it has flown", "[game][warnings]") {
     const auto f16 = configuration("f16c");
     const auto start =
-        game::flight_start(game::StartPlace::kAir, f16, airfield().frame(), airfield()).value();
+        game::flight_start(game::StartPlace::kAir, f16, halden(), airfield().frame(), airfield()).value();
     auto flight = game::Flight::create(f16, start, airfield().frame()).value();
     CHECK_FALSE(flight.has_flown());
     for (int step = 0; step < 200; ++step) {

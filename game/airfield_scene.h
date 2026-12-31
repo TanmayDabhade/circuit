@@ -8,39 +8,39 @@
 #include "game/circuit_guide.h"
 #include "game/detail_level.h"
 #include "game/flight.h"
+#include "game/flight_plan.h"
 #include "game/flight_start.h"
 #include "game/landscape.h"
-#include "game/local_time.h"
 #include "game/render_anchor.h"
 #include "game/tower.h"
 #include "world/field_frame.h"
 #include "world/terrain_function.h"
 #include "world/terrain_surface.h"
 
-#include <chrono>
 #include <cstddef>
 #include <filesystem>
+#include <functional>
 #include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace circuit::game {
 
-/// The F-16C in the generated world, at first at its starting airfield: the simulation of it, and the
-/// picture.
+/// One aircraft in the generated world, at one airport: the simulation of it, and the picture.
 class AirfieldScene {
 public:
-    /// Loads everything into `renderer`, which must outlive the scene. The sun stays where it is at
-    /// `local_time`, counted from midnight.
-    static core::Result<AirfieldScene> load(rendering::Renderer& renderer,
-                                            const core::ResourceStore& resources,
-                                            StartPlace place = StartPlace::kRunway,
-                                            std::chrono::minutes local_time = kDefaultLocalTime);
+    /// Hears what is loaded next. That takes seconds, so the player should see it.
+    using Progress = std::function<void(std::string_view what)>;
+
+    /// Loads everything into `renderer`, which must outlive the scene. The sun stays where it is at the time
+    /// of the plan.
+    static core::Result<AirfieldScene> load(
+        rendering::Renderer& renderer, const core::ResourceStore& resources, const FlightPlan& plan,
+        const Progress& progress = [](std::string_view) {});
 
     void step(const simulation::AircraftControls& controls);
-    /// Begins a new flight at another place and time of day.
-    core::Result<void> begin(StartPlace place, std::chrono::minutes local_time);
     /// Puts the aircraft back to its start.
     void restart();
     /// Whether it crashed or landed.
@@ -84,7 +84,7 @@ private:
 
     AirfieldScene(rendering::Renderer& renderer, aircraft::AircraftDefinition definition,
                   std::unique_ptr<const world::TerrainFunction> terrain, Landscape landscape,
-                  const FlightStart& start, Flight flight);
+                  const world::Airfield& airport, const FlightStart& start, Flight flight);
 
     core::Result<void> load_models(const std::filesystem::path& folder);
     /// Brings the model that is shown to where the last present() placed the aircraft.
