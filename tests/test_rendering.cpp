@@ -5,6 +5,8 @@
 #include "game/landscape.h"
 #include "game/orbit_camera.h"
 #include "game/render_anchor.h"
+#include "world/approach_guidance.h"
+#include "world/field_frame.h"
 
 #include <algorithm>
 #include <catch_amalgamated.hpp>
@@ -216,6 +218,56 @@ TEST_CASE("Overlays cover the picture without changing their colours", "[renderi
     renderer.hide_overlay(above.value());
     renderer.hide_overlay(below.value());
     CHECK(renderer.draw_and_capture().value().rgba == plain.rgba);
+}
+
+TEST_CASE("The PAPI is red from below the glide path and white from above", "[rendering]") {
+    rendering::Renderer renderer = make_renderer();
+    const core::ResourceStore store = resources();
+    const auto terrain = world::TerrainFunction::load(store.path("assets/world"));
+    REQUIRE(terrain);
+    auto landscape = game::Landscape::load(renderer, store, terrain.value());
+    REQUIRE(landscape);
+    renderer.set_sun(glm::normalize(glm::vec3(0.6F, -0.5F, 0.5F))); // Night.
+    const world::Airfield& airfield = terrain.value().airfields().front();
+    const auto threshold = world::geodetic_from_map(
+        world::map_from_field(airfield, {0.0, -airfield.length_m / 2.0}), airfield.elevation_m);
+    const world::ApproachGuidance guidance(threshold, airfield.heading_rad, airfield.runway_width_m());
+    const world::FieldFrame field(world::geodetic_from_map(airfield.centre_km, airfield.elevation_m),
+                                  airfield.heading_rad);
+    const glm::dvec3 papi =
+        field.position_to_local((guidance.lights_ecef_m()[1] + guidance.lights_ecef_m()[2]) / 2.0);
+
+    // Pixels in the middle of the picture that are clearly red, and that are bright in every colour.
+    const auto count = [&](double angle_deg) {
+        const glm::dvec3 eye_field = papi + glm::dvec3(0.0, std::tan(glm::radians(angle_deg)), 1.0) * 800.0;
+        const glm::dvec3 eye = field.position_to_ecef(eye_field);
+        const game::RenderAnchor anchor(eye);
+        landscape.value().place(anchor.frame());
+        REQUIRE(landscape.value().update(eye, game::Landscape::Wait::kForAllTiles));
+        const glm::dvec3 from = anchor.frame().position_to_local(eye);
+        const glm::dvec3 to = anchor.frame().position_to_local(field.position_to_ecef(papi));
+        renderer.set_camera(
+            {glm::inverse(glm::lookAt(from, to, glm::dvec3(0.0, 1.0, 0.0))), 0.05}); // Through binoculars.
+        const core::Image image = renderer.draw_and_capture().value();
+        int red = 0;
+        int white = 0;
+        for (unsigned y = kSize.y * 4 / 10; y < kSize.y * 6 / 10; ++y) {
+            for (unsigned x = kSize.x / 4; x < kSize.x * 3 / 4; ++x) {
+                const std::uint8_t* const pixel = &image.rgba[4 * (std::size_t{y} * kSize.x + x)];
+                red += pixel[0] > 120 && pixel[2] < pixel[0] / 2 ? 1 : 0;
+                white += pixel[0] > 120 && pixel[2] > pixel[0] * 2 / 3 ? 1 : 0;
+            }
+        }
+        return glm::ivec2(red, white);
+    };
+    const glm::ivec2 low = count(2.0);
+    const glm::ivec2 right = count(3.0);
+    const glm::ivec2 high = count(4.0);
+    INFO("red and white: " << low.x << " " << low.y << ", " << right.x << " " << right.y << ", " << high.x
+                           << " " << high.y);
+    CHECK((low.x > 0 && low.y == 0));
+    CHECK((high.y > 0 && high.x == 0));
+    CHECK((right.x > 0 && right.y > 0));
 }
 
 TEST_CASE("Resizing changes the size of the picture", "[rendering]") {

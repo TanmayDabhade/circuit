@@ -44,8 +44,8 @@ Source: [`game/src`](https://github.com/TanmayDabhade/flightsim/tree/42b3ad228dd
 | Clouds | `clouds.rs` | Planned after v0.1.0 | |
 | Terrain | `terrain.rs` | Partial | Generated world only; see "Generated world" below |
 | Moving render origin | `origin.rs` | Done | `RenderAnchor`; the frame moves after 200 m. Pictures before and after a move are compared, also 1,000 km away |
-| Airports, taxiways | `airports.rs`, `taxi.rs`, `bases.rs` | Layout done | All 22, with pavement under the wheels; drawn at the starting airfield only, without lines and signs |
-| Glide path, PAPI | `plan.rs` | Logic done | `world/approach_guidance`; the lights are not drawn yet (A2) |
+| Airports, taxiways | `airports.rs`, `taxi.rs`, `bases.rs` | Layout done | All 22, with pavement under the wheels and lights (`world/airport_lights`); lines, signs and buildings are missing |
+| Glide path, PAPI | `plan.rs` | Done | `world/approach_guidance`, drawn by `world/airport_lights` |
 
 ## Application
 
