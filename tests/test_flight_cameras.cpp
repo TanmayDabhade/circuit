@@ -200,6 +200,31 @@ TEST_CASE("The cockpit view is the pilot's", "[camera]") {
     CHECK(seen(game::cockpit_view(p), {10.0, 0.0, 17.0}).x > 400.0);
 }
 
+TEST_CASE("Every view has a far limit in single precision", "[camera]") {
+    // The far plane as Filament takes it from its matrices: the fourth row minus the third.
+    std::mt19937 random(7);
+    std::uniform_real_distribution<double> angle(-3.1, 3.1);
+    const rendering::CameraView outside;
+    const rendering::CameraView inside = game::cockpit_view(level_at(0.0, 0.0));
+    for (const rendering::CameraView& view : {outside, inside}) {
+        CAPTURE(view.near_m);
+        CHECK(view.far_m() >= 200'000.0); // The horizon from 3 km up: the square root of 2 * 6371 km * 3 km.
+        const double depth = view.far_m() - view.near_m;
+        const auto scale = static_cast<float>(-(view.far_m() + view.near_m) / depth);
+        const auto shift = static_cast<float>(-2.0 * view.far_m() * view.near_m / depth);
+        for (int i = 0; i < 1000; ++i) {
+            const glm::dmat3 turned =
+                glm::mat3_cast(attitude(angle(random), angle(random) / 2.0, angle(random)));
+            const glm::vec3 back(turned[2]);
+            const glm::vec3 plane = -back - scale * back;
+            REQUIRE(glm::length(plane) > 0.0F);
+            // Steps of 1.2e-7 in a difference of 4e-7 can turn it by a third of a radian at most.
+            REQUIRE(glm::dot(glm::normalize(plane), back) > std::cos(0.33F));
+            REQUIRE(std::isfinite(shift / glm::length(plane)));
+        }
+    }
+}
+
 TEST_CASE("The fly-by camera stands still while the aircraft passes, then moves ahead", "[camera]") {
     game::FlyByCamera camera;
     camera.reset(level_at(200.0, 0.0));
