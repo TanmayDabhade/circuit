@@ -13,6 +13,7 @@
 #include "game/flight_cameras.h"
 #include "game/frame_statistics.h"
 #include "game/hud_layer.h"
+#include "game/menu.h"
 #include "game/panel.h"
 #include "game/step_input.h"
 
@@ -123,7 +124,8 @@ core::Result<void> run_headless(const CommandLine& options, rendering::GraphicsQ
 
 core::Result<void> run_windowed(const CommandLine& options, const Settings& settings,
                                 rendering::GraphicsQuality quality, const core::ResourceStore& resources,
-                                const std::filesystem::path& user_directory) {
+                                const std::filesystem::path& user_directory,
+                                const std::optional<std::filesystem::path>& settings_file) {
     // Declaration order is destruction order reversed: scene, renderer, window, video session.
     const auto session = platform::VideoSession::start();
     if (!session) {
@@ -163,15 +165,38 @@ core::Result<void> run_windowed(const CommandLine& options, const Settings& sett
     FlightSound sound(jet ? FlightSound::Engine::kJet : FlightSound::Engine::kPiston);
     // Declared after `sound`, so it is closed first: its thread uses it.
     std::optional<platform::AudioOutput> audio;
-    if (settings.volume > 0.0) {
+    bool audio_failed = false;
+    const auto open_audio = [&] {
+        if (audio || audio_failed) {
+            return;
+        }
         auto opened = platform::AudioOutput::open(
             FlightSound::kSampleRate, [&sound](std::span<float> samples) { sound.fill(samples); });
         if (opened) {
             audio.emplace(std::move(opened).value());
         } else {
+            audio_failed = true;
             core::log_warning("There will be no sound. {}", opened.error().message);
         }
+    };
+    if (settings.volume > 0.0) {
+        open_audio();
     }
+    Menu menu(settings, options.start, options.local_time);
+    if (!user_directory.empty() && !options.skip_menu) {
+        menu.open(false, true);
+    }
+    Settings saved_settings = settings;
+    const auto save_changes = [&] {
+        if (!settings_file || menu.settings() == saved_settings) {
+            return;
+        }
+        saved_settings = menu.settings();
+        if (const auto saved = save_settings(saved_settings, *settings_file); !saved) {
+            core::log_warning("{}", saved.error().message);
+        }
+    };
+    const input::InputState no_input;
     auto created_hud = HudLayer::load(renderer, resources);
     if (!created_hud) {
         return created_hud.error();
@@ -197,22 +222,56 @@ core::Result<void> run_windowed(const CommandLine& options, const Settings& sett
         const Clock::time_point now = Clock::now();
 
         const platform::WindowEvents events = window.poll(input);
-        if (input.pressed(input::Key::k9))
+        if (events.close_requested) {
+            break;
+        }
+        // The frame that opens or closes the menu belongs to it, so no key counts twice.
+        const bool in_menu = menu.is_open() || input.pressed(input::Key::kEscape);
+        if (menu.is_open()) {
+            const auto action = menu.update(input, window.pixel_size());
+            if (action == Menu::Action::kQuit) {
+                break;
+            }
+            if (action == Menu::Action::kFullscreen) {
+                window.toggle_fullscreen();
+            }
+            if (action == Menu::Action::kVolume && menu.settings().volume > 0.0) {
+                open_audio();
+            }
+            if (action == Menu::Action::kNewFlight) {
+                if (const auto begun = scene.begin(menu.start(), menu.local_time()); !begun) {
+                    return begun.error();
+                }
+                controls.value().restart(scene.initial_levers());
+                announced_until = now;
+                camera.jump_to(scene.aircraft_pose());
+                core::log_info("New flight, {}", name_of(menu.start()));
+            }
+            if (action == Menu::Action::kNewFlight || action == Menu::Action::kResume) {
+                menu.close();
+                save_changes();
+                step_input.resume(input);
+                next_message = now;
+            }
+        } else if (input.pressed(input::Key::kEscape)) {
+            menu.set_fullscreen(window.fullscreen());
+            menu.open(true, controls.value().may_restart());
+            hud.show_message({}, false);
+        }
+        const input::InputState& flight_input = in_menu ? no_input : input;
+        if (flight_input.pressed(input::Key::k9))
             show_panel = true;
-        if (input.pressed(input::Key::kH))
+        if (flight_input.pressed(input::Key::kH))
             show_panel = !show_panel;
         if (events.panel_closed)
             show_panel = false;
         if (!show_panel)
             window.hide_panel();
-        if (events.close_requested || input.pressed(input::Key::kEscape)) {
-            break;
-        }
         if (events.pixel_size_changed) {
             renderer.resize(window.pixel_size());
             core::log_debug("Drawing at {}x{}", window.pixel_size().x, window.pixel_size().y);
         }
-        if (input.pressed(input::Key::kF)) {
+        if (flight_input.pressed(input::Key::kF)) {
             window.toggle_fullscreen();
         }
         if (input.pressed(input::Key::kF3)) {
@@ -220,9 +279,9 @@ core::Result<void> run_windowed(const CommandLine& options, const Settings& sett
             hud.show_statistics(std::nullopt);
         }
 
-        if (input.pressed(input::Key::kBackspace)) {
+        if (flight_input.pressed(input::Key::kBackspace)) {
             if (controls.value().may_restart()) {
-                controls.value().restart();
+                controls.value().restart(scene.initial_levers());
                 scene.restart();
                 announced_until = now;
                 camera.jump_to(scene.aircraft_pose());
@@ -232,29 +291,29 @@ core::Result<void> run_windowed(const CommandLine& options, const Settings& sett
             }
         }
 
-        if (input.pressed(input::Key::kT) && !scene.flight().crash()) {
+        if (flight_input.pressed(input::Key::kT) && !scene.flight().crash()) {
             announcement = scene.call_tower();
             announced_until = now + kAnnouncementTime;
             next_message = now;
             core::log_info("Tower: {}", announcement);
         }
 
-        const auto frame = scheduler.advance(elapsed);
+        const auto frame = scheduler.advance(in_menu ? std::chrono::nanoseconds(0) : elapsed);
         if (frame.dropped.count() > 0) {
             core::log_debug("Simulation skipped {} ms to catch up",
                             std::chrono::duration_cast<std::chrono::milliseconds>(frame.dropped).count());
         }
-        step_input.queue(input);
+        step_input.queue(flight_input);
         for (int step = 0; step < frame.steps; ++step) {
             const input::InputState& keys =
                 step_input.advance_to(input_time - scheduler.step_age(frame, step));
             scene.step(controls.value().next(keys));
         }
-        const double volume = scene.flight().crash() ? 0.0 : settings.volume;
+        const double volume = in_menu || scene.flight().crash() ? 0.0 : menu.settings().volume;
         sound.set(sound_state(scene.configuration(), scene.flight().simulation().state(), volume));
 
         // Twice a second is quick enough to read.
-        if (now >= next_message) {
+        if (!in_menu && now >= next_message) {
             next_message = now + std::chrono::milliseconds(500);
             if (auto news = outcome(scene.flight()); news != shown_outcome) {
                 shown_outcome = std::move(news);
@@ -291,8 +350,8 @@ core::Result<void> run_windowed(const CommandLine& options, const Settings& sett
             next_readout = now + std::chrono::milliseconds(100);
             hud.show_readout(instruments(scene.displayed_state()));
         }
-        hud.update(window.pixel_size());
-        camera.update(input, std::chrono::duration<double>(elapsed).count(), scene.aircraft_pose());
+        hud.update(window.pixel_size(), menu);
+        camera.update(flight_input, std::chrono::duration<double>(elapsed).count(), scene.aircraft_pose());
         renderer.set_camera(camera.view());
 
         const bool last = options.frames && frames_drawn + 1 >= *options.frames;
@@ -329,6 +388,7 @@ core::Result<void> run_windowed(const CommandLine& options, const Settings& sett
                                       std::chrono::duration_cast<Clock::duration>(
                                           std::chrono::duration<double>(0.95 / window.refresh_rate_hz())));
     }
+    save_changes();
     const double seconds = std::chrono::duration<double>(Clock::now() - started).count();
     core::log_info("Closing after {} frames in {:.1f} s ({:.1f} fps)", frames_drawn, seconds,
                    frames_drawn / seconds);
@@ -339,10 +399,12 @@ core::Result<void> run_windowed(const CommandLine& options, const Settings& sett
 
 core::Result<void> run_application(const CommandLine& options, const Settings& settings,
                                    const core::ResourceStore& resources,
-                                   const std::filesystem::path& user_directory) {
+                                   const std::filesystem::path& user_directory,
+                                   const std::optional<std::filesystem::path>& settings_file) {
     const rendering::GraphicsQuality quality = options.quality.value_or(settings.quality);
-    return options.headless ? run_headless(options, quality, resources)
-                            : run_windowed(options, settings, quality, resources, user_directory);
+    return options.headless
+               ? run_headless(options, quality, resources)
+               : run_windowed(options, settings, quality, resources, user_directory, settings_file);
 }
 
 } // namespace circuit::game

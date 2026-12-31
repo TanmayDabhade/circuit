@@ -100,6 +100,11 @@ std::optional<input::Key> key_from_scancode(SDL_Scancode code) {
         return Key::kShift;
     case SDL_SCANCODE_BACKSPACE:
         return Key::kBackspace;
+    case SDL_SCANCODE_RETURN:
+    case SDL_SCANCODE_KP_ENTER:
+        return Key::kEnter;
+    case SDL_SCANCODE_SPACE:
+        return Key::kSpace;
     case SDL_SCANCODE_ESCAPE:
         return Key::kEscape;
     default:
@@ -181,12 +186,16 @@ WindowEvents Window::poll(input::InputState& input) {
         case SDL_EVENT_MOUSE_BUTTON_DOWN:
         case SDL_EVENT_MOUSE_BUTTON_UP:
             if (event.button.button == SDL_BUTTON_LEFT) {
+                input.set_pointer(glm::vec2(event.button.x, event.button.y) *
+                                  SDL_GetWindowPixelDensity(impl_->window.get()));
                 input.set_orbit_button(event.button.down);
                 SDL_CaptureMouse(event.button.down); // Keep receiving the drag outside the window.
             }
             break;
         case SDL_EVENT_MOUSE_MOTION:
             input.add_mouse_motion({event.motion.xrel, event.motion.yrel});
+            input.set_pointer(glm::vec2(event.motion.x, event.motion.y) *
+                              SDL_GetWindowPixelDensity(impl_->window.get()));
             break;
         case SDL_EVENT_MOUSE_WHEEL:
             input.add_wheel(event.wheel.y);
@@ -254,9 +263,12 @@ bool Window::hidden() const {
     return (SDL_GetWindowFlags(impl_->window.get()) & kHidden) != 0;
 }
 
+bool Window::fullscreen() const {
+    return (SDL_GetWindowFlags(impl_->window.get()) & SDL_WINDOW_FULLSCREEN) != 0;
+}
+
 void Window::toggle_fullscreen() {
-    const bool fullscreen = (SDL_GetWindowFlags(impl_->window.get()) & SDL_WINDOW_FULLSCREEN) != 0;
-    if (!SDL_SetWindowFullscreen(impl_->window.get(), !fullscreen)) {
+    if (!SDL_SetWindowFullscreen(impl_->window.get(), !fullscreen())) {
         core::log_warning("Could not change fullscreen: {}", SDL_GetError());
     }
 }

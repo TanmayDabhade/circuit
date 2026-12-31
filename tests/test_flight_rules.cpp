@@ -270,7 +270,7 @@ TEST_CASE("The pilot's levers go back with the aircraft", "[game][rules]") {
         keys.begin_frame();
     }
     CHECK(pilot.may_restart());
-    pilot.restart();
+    pilot.restart(start.levers);
     const auto controls = pilot.next(input::InputState{});
     CHECK(controls.throttle == start.levers.throttle);
     CHECK(controls.gear_down == start.levers.gear_down);

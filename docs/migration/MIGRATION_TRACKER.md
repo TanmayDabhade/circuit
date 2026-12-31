@@ -51,12 +51,12 @@ Source: [`game/src`](https://github.com/TanmayDabhade/flightsim/tree/42b3ad228dd
 
 | Feature | Old source | Status | Here / target |
 | --- | --- | --- | --- |
-| Window, fullscreen, settings | `main.rs`, `menu.rs` | Done | No menu; settings are a text file |
+| Window, fullscreen, settings | `main.rs`, `menu.rs` | Done | Settings are a text file that the menu changes |
 | Frame pacing | `pacing.rs` | Done | |
 | Inspection camera | `camera.rs` | Done | |
 | Chase, cockpit, fly-by cameras | `camera.rs` | Partial | `game/flight_cameras.*`; tested without graphics, not yet looked at. A tower camera needs an airport |
 | Head-up display, on-screen text | `hud.rs`, `canvas.rs`, `ui.rs` | Partial | `game/hud`: speed, height, heading, messages, frame times. Letters are our own, in `game/text_canvas`. No flight path or horizon symbols |
-| Menu | `menu.rs` | Planned v0.0.6 | |
+| Menu | `menu.rs` | Done | `game/menu`. Not usable with a gamepad; graphics change at the next launch |
 | Gamepad and joystick | `input.rs` | Partial | Tested with virtual devices; real ones not tried. The mapping is fixed |
 | Sound | `sound.rs` | Written anew | Decision 0008; tested as numbers, nobody has listened to it yet |
 | Warnings, hints | `game.rs` | Logic done | `game/warnings`, `game/circuit_guide`; shown at the top of the screen. TRAFFIC waits for other aircraft |

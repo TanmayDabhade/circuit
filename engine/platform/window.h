@@ -42,6 +42,7 @@ public:
     bool show_panel(core::Image image);
     void hide_panel();
     void toggle_fullscreen();
+    bool fullscreen() const;
     void set_title(const std::string& title);
 
 private:

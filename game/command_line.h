@@ -25,6 +25,7 @@ struct CommandLine {
     std::optional<std::filesystem::path> screenshot; ///< Save the last frame as PNG.
     std::optional<glm::uvec2> size;
     std::optional<rendering::GraphicsQuality> quality;
+    bool skip_menu = false; ///< The options already say which flight.
     StartPlace start = StartPlace::kRunway;
     std::chrono::minutes local_time = kDefaultLocalTime; ///< Since midnight.
     std::string view = "chase";

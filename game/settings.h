@@ -14,10 +14,15 @@ struct Settings {
     bool fullscreen = false;
     rendering::GraphicsQuality quality = rendering::GraphicsQuality::kBalanced;
     double volume = 0.7; ///< 0 is silent, 1 full.
+
+    bool operator==(const Settings&) const = default;
 };
 
 /// Reads `path`, writing a commented file with the defaults if there is none. A damaged file is an error and
 /// is left alone, so the caller can tell the player and continue with defaults.
 core::Result<Settings> load_settings(const std::filesystem::path& path);
+
+/// Replaces the file in one step, so that a crash or a full disk leaves the old one or the new one, whole.
+core::Result<void> save_settings(const Settings& settings, const std::filesystem::path& path);
 
 } // namespace circuit::game

@@ -283,3 +283,23 @@ TEST_CASE("Recording files keep every bit and reject damage", "[game][replay]") 
     rejects("\n2 ", "\n0 ");
     CHECK_FALSE(game::ControlRecording::from_text("", "test"));
 }
+
+TEST_CASE("After a pause no key sticks and a moved lever counts", "[input]") {
+    using namespace std::chrono_literals;
+    game::StepInput step_input;
+    input::InputState window;
+    window.set_key(input::Key::kUp, true, 1ms);
+    window.set_axis(input::Axis::kLever, 0.2F, 1ms);
+    step_input.queue(window);
+    CHECK(step_input.advance_to(2ms).down(input::Key::kUp));
+
+    // During the pause the key goes up and the lever moves, and nobody passes that on.
+    window.begin_frame();
+    window.set_key(input::Key::kUp, false, 3ms);
+    window.set_axis(input::Axis::kLever, 0.9F, 3ms);
+    step_input.resume(window);
+    const input::InputState& now = step_input.advance_to(4ms);
+    CHECK_FALSE(now.down(input::Key::kUp));
+    CHECK(now.axis(input::Axis::kLever) == 0.9F);
+    CHECK(now.axis_moved(input::Axis::kLever));
+}
