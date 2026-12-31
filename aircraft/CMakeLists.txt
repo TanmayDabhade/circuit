@@ -1,2 +1,2 @@
-add_library(circuit_aircraft STATIC aircraft_definition.cpp model_pose.cpp)
+add_library(circuit_aircraft STATIC aircraft_definition.cpp model_pose.cpp stores.cpp)
 target_link_libraries(circuit_aircraft PUBLIC circuit_core circuit_simulation)

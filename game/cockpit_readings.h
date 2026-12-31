@@ -1,5 +1,6 @@
 #pragma once
 
+#include "aircraft/stores.h"
 #include "simulation/aircraft_configuration.h"
 #include "simulation/aircraft_controls.h"
 #include "simulation/aircraft_state.h"
@@ -42,6 +43,8 @@ struct CockpitReadings {
     /// Of the aircraft over the ground, in body axes.
     glm::dvec3 velocity_body_m_s{0.0, 0.0, 0.0};
     HandPositions hands;
+    aircraft::Loadout loadout;
+    double gross_weight_lb = 0.0;
 
     // The simulation has no such quantities. These follow the throttle and the altitude.
     double engine_rpm_percent = 0.0;
@@ -52,6 +55,7 @@ struct CockpitReadings {
 };
 
 CockpitReadings cockpit_readings(const simulation::AircraftConfiguration& aircraft,
-                                 const simulation::AircraftState& state, const HandPositions& hands);
+                                 const simulation::AircraftState& state, const HandPositions& hands,
+                                 const aircraft::Loadout& loadout = {});
 
 } // namespace circuit::game

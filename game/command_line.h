@@ -1,5 +1,6 @@
 #pragma once
 
+#include "aircraft/stores.h"
 #include "engine/core/result.h"
 #include "engine/rendering/graphics_quality.h"
 #include "game/flight_start.h"
@@ -29,6 +30,7 @@ struct CommandLine {
     std::string airport = "BHAL"; ///< As in assets/world/airfields.txt.
     StartPlace start = StartPlace::kRunway;
     std::chrono::minutes local_time = kDefaultLocalTime; ///< Since midnight.
+    aircraft::Loadout loadout = aircraft::loadout_presets().front().loadout;
     std::string view = "chase";
     std::optional<std::filesystem::path> record;               ///< Save the commands of the flight here.
     std::optional<std::filesystem::path> replay;               ///< Fly the commands saved here.

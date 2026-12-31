@@ -37,6 +37,7 @@ core::Result<FlightPlan> flight_plan(const CommandLine& options, std::span<const
     FlightPlan plan;
     plan.airport = *airport;
     plan.start = options.start;
+    plan.loadout = options.loadout;
     plan.local_time = options.local_time;
     return plan;
 }

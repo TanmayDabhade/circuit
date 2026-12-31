@@ -70,8 +70,9 @@ public:
     /// Shows a picture on everything with this material, which needs a parameter 'picture'. Copies it.
     void set_picture(MaterialId material, const core::Image& picture);
     /// Adds ground and shows it with the mesh's origin and axes those of the render frame. It receives
-    /// shadows but casts none. The mesh needs colours if the material reads them.
-    core::Result<GroundMeshId> add_ground_mesh(const core::MeshData& mesh, MaterialId material);
+    /// shadows, and casts them only if asked to. The mesh needs colours if the material reads them.
+    core::Result<GroundMeshId> add_ground_mesh(const core::MeshData& mesh, MaterialId material,
+                                               bool casts_shadow = false);
     void set_ground_transform(GroundMeshId mesh, const glm::dmat4& render_from_mesh);
     void set_ground_visible(GroundMeshId mesh, bool visible);
     void remove_ground_mesh(GroundMeshId mesh);

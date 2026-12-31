@@ -13,6 +13,7 @@
 #include <limits>
 #include <string>
 #include <string_view>
+#include <utility>
 
 namespace circuit::game {
 namespace {
@@ -68,21 +69,43 @@ void draw_formats(TextCanvas& canvas, glm::vec2 from, std::string_view selected)
     }
 }
 
-/// No radar is simulated, and the display says so.
-void draw_radar(TextCanvas& canvas, glm::vec2 from, const CockpitReadings& r) {
-    centered(canvas, from + glm::vec2(192.0F, 150.0F), 24.0F, "FCR OFF", kGreen);
-    const glm::vec2 middle = from + glm::vec2(192.0F, 215.0F);
-    // The horizon as on the radar page.
-    const auto bank = static_cast<float>(-r.bank_rad);
-    const glm::vec2 along(std::cos(bank), std::sin(bank));
-    const glm::vec2 down(-along.y, along.x);
-    const glm::vec2 center =
-        middle + down * std::clamp(static_cast<float>(glm::degrees(r.pitch_rad)) * 3.0F, -90.0F, 90.0F);
-    for (const float side : {-1.0F, 1.0F}) {
-        canvas.line(center + along * side * 22.0F, center + along * side * 100.0F, 2.0F, kCyan);
-        canvas.line(center + along * side * 100.0F, center + along * side * 100.0F + down * 12.0F, 2.0F,
-                    kCyan);
+/// The inventory of the stores management set: stations as they are seen from behind, tips at the bottom.
+/// Nothing can be released yet, so the master arm switch stays at SAFE.
+void draw_stores(TextCanvas& canvas, glm::vec2 from, const CockpitReadings& r) {
+    using aircraft::Station;
+    centered(canvas, from + glm::vec2(70.0F, 26.0F), 14.0F, "SMS", kGreen);
+    centered(canvas, from + glm::vec2(131.0F, 26.0F), 14.0F, "INV", kGreen);
+    centered(canvas, from + glm::vec2(314.0F, 26.0F), 14.0F, r.loadout.category_three() ? "CAT III" : "CAT I",
+             kGreen);
+    centered(canvas, from + glm::vec2(192.0F, 26.0F), 14.0F, "SAFE", kGreen);
+    const auto entry = [&](Station station, glm::vec2 middle) {
+        const aircraft::StoreFit& fit = r.loadout.at(station);
+        const bool empty = fit.type == nullptr;
+        centered(canvas, middle, 13.0F, empty ? "-----" : std::format("{} {}", fit.count, fit.type->name),
+                 empty ? kDimGreen : kGreen);
+        if (!fit.rack.empty()) {
+            centered(canvas, middle + glm::vec2(0.0F, 18.0F), 11.0F, std::format("1 {}", fit.rack),
+                     kDimGreen);
+        }
+    };
+    entry(Station::k5, from + glm::vec2(192.0F, 62.0F));
+    entry(Station::k5L, from + glm::vec2(80.0F, 88.0F));
+    entry(Station::k5R, from + glm::vec2(304.0F, 88.0F));
+    constexpr std::array<std::pair<Station, Station>, 4> kPairs = {{{Station::k4, Station::k6},
+                                                                    {Station::k3, Station::k7},
+                                                                    {Station::k2, Station::k8},
+                                                                    {Station::k1, Station::k9}}};
+    for (std::size_t i = 0; i < kPairs.size(); ++i) {
+        const float y = 134.0F + 47.0F * static_cast<float>(i);
+        entry(kPairs.at(i).first, from + glm::vec2(80.0F, y));
+        entry(kPairs.at(i).second, from + glm::vec2(304.0F, y));
+        canvas.line(from + glm::vec2(155.0F, y), from + glm::vec2(229.0F, y), 1.5F, kDimGreen);
+        centered(canvas, from + glm::vec2(192.0F, y - 13.0F), 12.0F,
+                 std::format("{}   {}", name_of(kPairs.at(i).first), name_of(kPairs.at(i).second)),
+                 kDimGreen);
     }
+    centered(canvas, from + glm::vec2(192.0F, 334.0F), 14.0F,
+             std::format("GW {:.0f} LB", std::round(r.gross_weight_lb / 100.0) * 100.0), kCyan);
 }
 
 void draw_rings(TextCanvas& canvas, glm::vec2 from) {
@@ -233,13 +256,13 @@ core::Image cockpit_displays(const CockpitReadings& readings, double local_time_
     static const TextCanvas empty_sheet = [] {
         TextCanvas canvas(kSheetPx);
         canvas.fill({0.0F, 0.0F}, glm::vec2(kSheetPx), {0.012F, 0.02F, 0.015F, 1.0F});
-        draw_formats(canvas, kFaces[kLeftMfd].sheet_from, "FCR");
+        draw_formats(canvas, kFaces[kLeftMfd].sheet_from, "SMS");
         draw_formats(canvas, kFaces[kRightMfd].sheet_from, "HSD");
         draw_rings(canvas, kFaces[kRightMfd].sheet_from);
         return canvas;
     }();
     TextCanvas canvas = empty_sheet;
-    draw_radar(canvas, kFaces[kLeftMfd].sheet_from, readings);
+    draw_stores(canvas, kFaces[kLeftMfd].sheet_from, readings);
     draw_situation(canvas, kFaces[kRightMfd].sheet_from, readings);
     draw_text_displays(canvas, readings, local_time_h);
     draw_tape(canvas, kAoa, std::clamp(readings.angle_of_attack_deg, -32.0, 32.0), 0.06, 1.0, 5, 1.0);

@@ -96,7 +96,7 @@ core::Result<CommandLine> parse_command_line(std::span<const std::string_view> a
         } else if (option == "--frames" || option == "--size" || option == "--quality" ||
                    option == "--view" || option == "--screenshot" || option == "--controls" ||
                    option == "--record" || option == "--replay" || option == "--start" ||
-                   option == "--time" || option == "--airport") {
+                   option == "--time" || option == "--airport" || option == "--loadout") {
             if (i + 1 == arguments.size()) {
                 return core::Error{std::format("{} needs a value", option)};
             }
@@ -120,6 +120,12 @@ core::Result<CommandLine> parse_command_line(std::span<const std::string_view> a
                 line.start = start.value_or(line.start);
             } else if (option == "--airport") {
                 line.airport = value; // Only the world knows which there are.
+            } else if (option == "--loadout") {
+                const auto loadout = aircraft::loadout_from_text(value);
+                if (!loadout) {
+                    return loadout.error();
+                }
+                line.loadout = loadout.value();
             } else if (option == "--time") {
                 const auto time = parse_time(value);
                 valid = time.has_value();
@@ -160,6 +166,9 @@ Without options, or with only --quality and --size, Circuit begins with its laun
                                 chase, cockpit or flyby
   --airport IDENT               Where to fly, such as BSTR (default BHAL). A wrong one lists all
   --start runway|stand|air      Stand on the runway or on the apron, or fly level towards the runway
+  --loadout NAME                What hangs under the wings: dca (default), bags, dogfight, lgb,
+                                jdam, sead, cas or clean. Or station by station, such as
+                                1=AIM-120C,3=2xGBU-12,5R=SNIPER
   --time HH:MM                  Time of day at the airfield (default 15:10). The sun sets
                                 at 18:00, and it is dark by 19:15
   --screenshot FILE.png         Save the final frame; use with --frames or --headless

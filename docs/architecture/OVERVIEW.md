@@ -63,7 +63,8 @@ exit code for automated runs. A damaged settings file is reported and defaults a
   wheels use the same heights: `world/field_frame` turns runway axes to the Earth, `TerrainSurface` answers the wheels.
 - **Text** is painted on the processor into small pictures (`game/text_canvas`, `game/hud`), only when it changes. The
   renderer lays them over the finished frame in a second view, pixel for pixel and with their colours unchanged.
-- **Shadows** use four cascades (two on the low preset) up to 500 m.
+- **Shadows** use four cascades (two on the low preset) up to 500 m. Known defect: a thing outside the picture casts no
+  shadow into it. Seen on Linux with narrow views of the ground beside a plate and beside the aircraft; the cause is not known.
 - **Presets** (`low`, `balanced`, `high`) set shadow size, multisampling, ambient occlusion, bloom and dynamic resolution
   in `renderer.cpp`.
 

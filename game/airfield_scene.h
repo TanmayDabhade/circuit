@@ -1,6 +1,7 @@
 #pragma once
 
 #include "aircraft/aircraft_definition.h"
+#include "aircraft/stores.h"
 #include "engine/core/resource_store.h"
 #include "engine/core/result.h"
 #include "engine/rendering/renderer.h"
@@ -66,7 +67,9 @@ public:
     /// Height of the ground in the render frame, above or below a place in it.
     double ground_height_m(const glm::dvec3& render_position_m) const;
 
+    /// With the stores of the plan.
     const simulation::AircraftConfiguration& configuration() const { return definition_.configuration; }
+    const aircraft::Loadout& loadout() const { return loadout_; }
     /// Throttle, flap and gear levers that go with the initial state.
     const simulation::AircraftControls& initial_levers() const { return levers_; }
     /// Checksum of the aircraft's definition file.
@@ -89,6 +92,7 @@ private:
                   const world::Airfield& airport, const FlightStart& start, Flight flight);
 
     core::Result<void> load_models(const std::filesystem::path& folder);
+    core::Result<void> load_stores(const core::ResourceStore& resources, const aircraft::Loadout& loadout);
     /// Brings the model that is shown to where the last present() placed the aircraft.
     void pose_model();
     TowerTraffic pilot_as_traffic() const;
@@ -110,6 +114,8 @@ private:
     simulation::AircraftState displayed_;
     std::vector<Model> models_; ///< From the most detailed to the coarsest. One is shown.
     std::size_t shown_model_ = 0;
+    aircraft::Loadout loadout_;
+    std::optional<rendering::GroundMeshId> stores_;
     DetailLevel detail_{0};
 };
 

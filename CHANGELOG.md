@@ -6,6 +6,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions fol
 
 ### Added
 
+- F-16C loadouts: missiles, laser and satellite-guided bombs, Maverick, HARM, external and conformal tanks and pods on eleven
+  stations. `--loadout` takes a preset or a list of stations. Weight, drag, fuel and the CAT III limits change how it flies,
+  and the left display in the cockpit lists what hangs where. Nothing can be released yet.
 - F-16C: gear bays cut into the fuselage, doors that open first and close flush, new legs that disappear completely, a nose
   wheel that turns flat, and tail surfaces, ventral fins and pylons with a real section instead of boards.
 - A solid F-16C cockpit, built in code from published sizes and a drawing of the Block 50/52: 943 plates, switches, knobs and
@@ -55,6 +58,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions fol
 Version 0.0.1 is not tagged or released. It waits for validation on Windows.
 
 ### Changed
+- The F-16C carries four AIM-120C and two AIM-9X unless told otherwise. Recordings of it have to be made again.
 - `tools/dev run` starts the optimized release build unless another preset is named. Debug reached a sixth of its frame
   rate.
 - Simulation contract v3 adds wheel profiles and telemetry. Re-record v2 control logs before replaying.

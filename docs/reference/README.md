@@ -15,6 +15,7 @@ specifications are in `docs/specifications/`.
 | `AIRPORT_SIGNS.md` | Signs and taxi markings, with sources |
 | `F16C_MODEL.md` | Joints, hinges, gear poses and materials of the aircraft model |
 | `F16C_COCKPIT.md` | Sizes, places and movements in the cockpit, with sources |
+| `F16C_STORES.md` | Missiles, bombs, tanks and pods: stations, weights, drag and shapes, with sources |
 | `KNOWN_DEFECTS.md` | Twenty defects, with input, remedy and regression test |
 | `ENGINEERING_DECISIONS.md` | What the assessments recommended, what was decided, and the lessons |
 

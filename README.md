@@ -8,6 +8,8 @@ airport and the world. The F-16C starts on the runway in chase view. Hold `=` to
 **Down Arrow** to pull back. The nose rises as airspeed builds. Ease off after liftoff.
 Press `8` to return to chase view. `Circuit --airport BSTR --start air` skips the launch screen and begins in level
 flight, `--start stand` on the apron.
+`--loadout lgb` hangs laser-guided bombs under the F-16C and `--loadout dogfight` eight Sidewinders and two tanks;
+`--help` lists the others. Weapons weigh and drag, but cannot be released yet.
 
 | Platform | Status |
 | --- | --- |

@@ -1,4 +1,5 @@
 #include "game/airfield_scene.h"
+#include "game/store_meshes.h"
 #include "game/warnings.h"
 
 #include "aircraft/model_pose.h"
@@ -61,6 +62,8 @@ core::Result<AirfieldScene> AirfieldScene::load(rendering::Renderer& renderer,
     if (!definition) {
         return definition.error();
     }
+    definition.value().configuration =
+        aircraft::with_loadout(std::move(definition.value().configuration), plan.loadout);
     const auto aircraft_bytes = core::read_file(aircraft_file);
     if (!aircraft_bytes) {
         return aircraft_bytes.error();
@@ -79,6 +82,9 @@ core::Result<AirfieldScene> AirfieldScene::load(rendering::Renderer& renderer,
     scene.aircraft_sha256_ = core::sha256_hex(aircraft_bytes.value());
     progress("the aircraft");
     if (const auto loaded = scene.load_models(aircraft_file.parent_path()); !loaded) {
+        return loaded.error();
+    }
+    if (const auto loaded = scene.load_stores(resources, plan.loadout); !loaded) {
         return loaded.error();
     }
     scene.landscape_.place(scene.anchor_.frame());
@@ -115,6 +121,25 @@ core::Result<void> AirfieldScene::load_models(const std::filesystem::path& folde
         models_.push_back(std::move(model));
     }
     detail_ = DetailLevel(models_.size());
+    return {};
+}
+
+core::Result<void> AirfieldScene::load_stores(const core::ResourceStore& resources,
+                                              const aircraft::Loadout& loadout) {
+    loadout_ = loadout;
+    const core::MeshData mesh = store_mesh(loadout);
+    if (mesh.indices.empty()) {
+        return {};
+    }
+    const auto material = renderer_->load_material(resources.path("shaders/cockpit.filamat"));
+    if (!material) {
+        return material.error();
+    }
+    const auto added = renderer_->add_ground_mesh(mesh, material.value(), true);
+    if (!added) {
+        return added.error();
+    }
+    stores_ = added.value();
     return {};
 }
 
@@ -194,6 +219,9 @@ void AirfieldScene::pose_model() {
     const glm::dmat4 render_from_body =
         glm::translate(glm::dmat4(1.0), pose_.position_m) * glm::mat4_cast(pose_.render_from_body);
     renderer_->set_model_transform(model.id, render_from_body * aircraft::body_from_model(definition_.model));
+    if (stores_) {
+        renderer_->set_ground_transform(*stores_, render_from_body);
+    }
     for (std::size_t i = 0; i < model.surfaces.size(); ++i) {
         renderer_->set_node_motion(model.surfaces[i],
                                    aircraft::surface_rotation(definition_.model.surfaces[i], displayed_));

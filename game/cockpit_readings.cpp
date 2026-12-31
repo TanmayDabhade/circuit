@@ -56,7 +56,8 @@ void HandPositions::follow(const simulation::AircraftControls& controls, double 
 }
 
 CockpitReadings cockpit_readings(const simulation::AircraftConfiguration& aircraft,
-                                 const simulation::AircraftState& state, const HandPositions& hands) {
+                                 const simulation::AircraftState& state, const HandPositions& hands,
+                                 const aircraft::Loadout& loadout) {
     const Instruments basic = instruments(state);
     const double height_m = basic.altitude_ft * 0.3048;
     const auto air = simulation::standard_atmosphere(height_m);
@@ -77,6 +78,8 @@ CockpitReadings cockpit_readings(const simulation::AircraftConfiguration& aircra
     constexpr double kProbeSpeedMS = 15.0;
     r.angle_of_attack_deg = speed > kProbeSpeedMS ? glm::degrees(state.angle_of_attack_rad) : 0.0;
     r.load_factor = state.load_factor;
+    r.loadout = loadout;
+    r.gross_weight_lb = simulation::mass_kg(aircraft, state) * kPoundsPerKilogram;
     r.fuel_lb = state.fuel_kg * kPoundsPerKilogram;
     r.gear_extension = state.gear_extension;
     r.on_ground = state.on_ground;

@@ -70,7 +70,9 @@ int differing_pixels(const core::Image& a, const core::Image& b) {
 TEST_CASE("The airfield scene draws sky above ground with the aircraft between", "[rendering]") {
     rendering::Renderer renderer = make_renderer();
     const core::ResourceStore store = resources();
-    auto scene = game::AirfieldScene::load(renderer, store, {halden()});
+    game::FlightPlan plan{halden()};
+    plan.loadout = {}; // Tanks would hide a part of the fuselage and stay when it goes.
+    auto scene = game::AirfieldScene::load(renderer, store, plan);
     REQUIRE(scene);
     game::OrbitCamera camera(scene.value().aircraft_pose().position_m);
     camera.select_view("left");
@@ -84,13 +86,14 @@ TEST_CASE("The airfield scene draws sky above ground with the aircraft between",
     CHECK(sky.z > ground.z + 20.0F);
     CHECK(ground.x > 10.0F);
 
-    // Moving the model out of view must change the picture by at least the size of the fuselage in it: 15 m
-    // long and 1.3 m high on average. Fin and stores may have the colour of what is behind them.
+    // Moving the model out of view must change the picture by most of its outline from the side: without the
+    // fin 21.8 m2, measured on the triangles of f16c_lod0.glb, so 1.45 m high on average over its 15 m. Up to
+    // a quarter, in the shade of the wing, may have the colour of the ground behind it.
     const double length_px = renderer.model_size_px({0});
     REQUIRE(length_px > 100.0);
     renderer.set_model_transform({0}, glm::dmat4(0.0) + glm::dmat4(1.0) * 1e-6);
     const core::Image empty = renderer.draw_and_capture().value();
-    CHECK(differing_pixels(image, empty) > length_px * length_px * 1.3 / 15.0);
+    CHECK(differing_pixels(image, empty) > 0.75 * length_px * length_px * 1.45 / 15.0);
 }
 
 TEST_CASE("The picture darkens after sunset but does not go black", "[rendering]") {
@@ -423,6 +426,35 @@ TEST_CASE("The sun shines through the canopy into the cockpit", "[rendering]") {
     REQUIRE(renderer.load_model(store.path("assets/aircraft/f16c/f16c_lod0.glb")));
     const float under_glass = mean_color(renderer.draw_and_capture().value(), {0, 0}, kSize).y;
     CHECK(under_glass > 0.9F * open); // The glass is above the camera; its shadow would halve this at least.
+}
+
+TEST_CASE("A mesh throws a shadow only if asked to", "[rendering]") {
+    const auto ground_under_a_plate = [](bool casts_shadow) {
+        rendering::Renderer renderer = make_renderer();
+        renderer.set_sun({0.0F, 1.0F, 0.0F});
+        const auto material = renderer.load_material(resources().path("shaders/cockpit.filamat"));
+        REQUIRE(material);
+        const auto plate = [](float half, float height) {
+            core::MeshData mesh;
+            mesh.positions = {
+                {-half, height, -half}, {half, height, -half}, {half, height, half}, {-half, height, half}};
+            mesh.normals.assign(4, {0.0F, 1.0F, 0.0F});
+            mesh.uvs = {{0.0F, 0.0F}, {1.0F, 0.0F}, {1.0F, 1.0F}, {0.0F, 1.0F}};
+            mesh.colors.assign(4, {60, 60, 60, 0});
+            mesh.indices = {0, 3, 2, 0, 2, 1};
+            return mesh;
+        };
+        REQUIRE(renderer.add_ground_mesh(plate(20.0F, 0.0F), material.value()));
+        REQUIRE(renderer.add_ground_mesh(plate(2.0F, 3.0F), material.value(), casts_shadow));
+        // From the side, at the ground in its shadow. What is out of the picture casts none:
+        // KNOWN_DEFECTS.md, R01.
+        renderer.set_camera({glm::rotate(glm::translate(glm::dmat4(1.0), glm::dvec3(0.0, 2.0, 10.0)),
+                                         -std::atan2(2.0, 10.0), glm::dvec3(1.0, 0.0, 0.0)),
+                             glm::radians(40.0)});
+        const glm::uvec2 middle = kSize / 2U;
+        return mean_color(renderer.draw_and_capture().value(), middle - 4U, middle + 4U).y;
+    };
+    CHECK(ground_under_a_plate(true) < 0.7F * ground_under_a_plate(false));
 }
 
 TEST_CASE("Resizing changes the size of the picture", "[rendering]") {
