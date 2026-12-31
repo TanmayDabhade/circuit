@@ -137,8 +137,8 @@ Dimensions and their sources: `docs/reference/F22A.md`.
 
 | File | Triangles | SHA-256 |
 | --- | --- | --- |
-| `f22a_lod0.glb` | 17,593 | `0177192e1c278d4a47bdf739ab38f5bf7c237d2ade2effe52b7c44db2338c0b3` |
-| `f22a_lod1.glb` | 7,801 | `ff0cbca7665512d626aff5785f5c733314074118efe9998fb2997200f28957f9` |
+| `f22a_lod0.glb` | 17,593 | `2ed79cb7789eeadcd2016f85d05c019bee5e8d2c13078dc2287a66ab68415b84` |
+| `f22a_lod1.glb` | 7,801 | `763eb03d49d3db7d5a6f1ada42ccdab622f8760acb6ce156a3dda2e502c22c09` |
 | `f22a_lod2.glb` | 5,025 | `58c006c040f62ec238742fb1e906cb43f40c8fada117d942331a919c3ad7c7f0` |
 
 ## Materials

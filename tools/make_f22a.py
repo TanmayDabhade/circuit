@@ -565,12 +565,12 @@ def build(detail, report):
     leg += rod(add(axle, (-0.17, 0.34, 0)), add(axle, (0.17, 0.34, 0)), 0.035, "white", sides)
     leg += rod(add(axle, (-0.17, 0, 0)), add(axle, (0.17, 0, 0)), 0.026, "metal", sides)
     if detail < 2:
-        leg += rod(mix(pivot, axle, 0.45), add(pivot, (0, 0.02, -0.62)), 0.03, "white", sides)
+        leg += rod(mix(pivot, axle, 0.45), add(pivot, (0, -0.06, -0.20)), 0.03, "white", sides)
         for x in (-0.09, 0.09):
             leg += rod(add(mix(pivot, axle, 0.42), (x, 0, -0.05)), add(mix(pivot, axle, 0.42), (x, 0, -0.12)), 0.055, "metal", sides)
     parts["Gear_Nose"] = leg
     parts["Wheel_Nose"] = af.wheel(axle, (1.0, 0.0, 0.0), 0.30, 0.22, detail)
-    gear.append(("Gear_Nose", pivot, turn_about((1, 0, 0), math.radians(-97.0))))
+    gear.append(("Gear_Nose", pivot, turn_about((1, 0, 0), math.radians(97.0))))
     gear.append(("Wheel_Nose", axle, (0, 0, 0, 1)))
     # Main: swings forward and turns, so that the wheel lies along the side wall.
     pivot = at(1.33, 1.62, 12.28)

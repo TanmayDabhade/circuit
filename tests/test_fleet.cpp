@@ -2,6 +2,7 @@
 // The F-16C came from elsewhere and has its own tests, on which these are modelled.
 
 #include "aircraft/aircraft_definition.h"
+#include "aircraft/model_pose.h"
 #include "aircraft/stores.h"
 #include "engine/core/file.h"
 #include "engine/core/sha256.h"
@@ -157,6 +158,24 @@ TEST_CASE("Each airframe has its parts at every level of detail", "[fleet]") {
             CHECK_THAT(std::string(document.begin(), document.end()),
                        ContainsSubstring(core::sha256_hex(bytes)));
         }
+    }
+}
+
+TEST_CASE("Each nose leg folds forward into its bay", "[fleet]") {
+    for (const Known& known : kFleet) {
+        CAPTURE(known.id);
+        const auto model = definition(known.id).model;
+        const auto leg = std::ranges::find(model.gear, "Gear_Nose", &aircraft::GearPart::node);
+        const auto wheel = std::ranges::find(model.gear, "Wheel_Nose", &aircraft::GearPart::node);
+        REQUIRE(leg != model.gear.end());
+        REQUIRE(wheel != model.gear.end());
+        simulation::AircraftState state;
+        state.gear_extension = 0.0;
+        const glm::dvec3 stowed(aircraft::gear_rotation(*leg, state) * glm::dvec4(wheel->pivot, 1.0));
+        // The wind helps a leg that fell forward to lock, so both retract that way. The nose is along -Z.
+        const double length_m = glm::distance(leg->pivot, wheel->pivot);
+        CHECK(stowed.z < leg->pivot.z - 0.9 * length_m);
+        CHECK(stowed.y > leg->pivot.y - 0.1);
     }
 }
 
