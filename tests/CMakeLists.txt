@@ -30,3 +30,4 @@ add_test(NAME "Simulation includes only the standard library and glm"
 if(CIRCUIT_BUILD_APP)
     include(ApplicationTests.cmake)
 endif()
+target_sources(circuit_tests PRIVATE test_cockpit.cpp)

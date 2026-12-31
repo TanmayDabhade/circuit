@@ -1,0 +1,86 @@
+#pragma once
+
+#include "engine/core/mesh_data.h"
+#include "game/cockpit_layout.h"
+#include "game/cockpit_readings.h"
+
+#include <cstddef>
+#include <cstdint>
+#include <glm/mat4x4.hpp>
+#include <optional>
+#include <vector>
+
+namespace circuit::game {
+
+// The solid cockpit, without graphics. All meshes are in body axes, in metres, for shaders/cockpit.mat.
+
+/// Everything that never moves: tub, seat, consoles, panels and their lettering.
+core::MeshData cockpit_structure();
+
+/// Where the switches, knobs and buttons are: how often each was clicked, in the order of cockpit_items(),
+/// and which one is held down.
+struct SwitchPositions {
+    std::vector<int> clicks = std::vector<int>(cockpit_items().size());
+    std::optional<std::size_t> held;
+};
+core::MeshData cockpit_switches(const SwitchPositions& positions);
+/// 1 up, 0 centre, -1 down. Each click goes to the other end.
+int toggle_position(const CockpitItem& toggle, int clicks);
+
+/// What moves with the aircraft and the controls. Everything is modelled at rest: stick and pedals neutral,
+/// throttle in the middle, gear handle down, instruments at zero.
+enum class CockpitPart : std::uint8_t {
+    kStick,
+    kThrottle,
+    kGearHandle,
+    kGearHandleLight, ///< Lit while the gear moves.
+    kGearLights,      ///< Three green ones: down and locked.
+    kPedalLeft,
+    kPedalRight,
+    kAttitudeBall,
+    kStandbyBall,
+    kCompassCard, ///< Of the horizontal situation indicator.
+    kMagneticCompass,
+    kIndexerHigh, ///< Angle of attack lights beside the head-up display.
+    kIndexerOnSpeed,
+    kIndexerLow,
+    kNoseWheelLight,
+    kAirspeedNeedle,
+    kAltimeterNeedle,
+    kOilNeedle,
+    kNozzleNeedle,
+    kRpmNeedle,
+    kTemperatureNeedle,
+    kFuelNeedle,
+    kHydraulicNeedleA,
+    kHydraulicNeedleB,
+    kEpuFuelNeedle,
+    kCabinNeedle,
+    kHourHand,
+    kMinuteHand,
+    kCount
+};
+inline constexpr std::size_t kCockpitPartCount = static_cast<std::size_t>(CockpitPart::kCount);
+
+core::MeshData cockpit_part(CockpitPart part);
+
+struct PartPose {
+    glm::dmat4 motion{1.0}; ///< From rest, in body axes.
+    bool visible = true;
+};
+/// `local_time_h` is for the clock.
+PartPose cockpit_part_pose(CockpitPart part, const CockpitReadings& readings, double local_time_h);
+
+/// The scale of a round instrument: degrees clockwise from the top.
+double needle_angle_deg(CockpitPart needle, double value);
+
+/// What a click meets.
+struct CockpitTarget {
+    bool gear_handle = false;
+    std::size_t item = 0; ///< In cockpit_items(), unless it is the gear handle.
+};
+/// The first control along a ray in body axes. `direction` has unit length.
+std::optional<CockpitTarget> cockpit_target(const glm::dvec3& eye_m, const glm::dvec3& direction,
+                                            double gear_handle);
+
+} // namespace circuit::game

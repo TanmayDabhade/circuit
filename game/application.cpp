@@ -9,6 +9,7 @@
 #include "engine/platform/window.h"
 #include "engine/rendering/renderer.h"
 #include "game/airfield_scene.h"
+#include "game/cockpit.h"
 #include "game/control_source.h"
 #include "game/flight_cameras.h"
 #include "game/flight_plan.h"
@@ -22,7 +23,10 @@
 #include <chrono>
 #include <cmath>
 #include <format>
+#include <glm/ext/matrix_transform.hpp>
+#include <glm/gtc/quaternion.hpp>
 #include <optional>
+#include <ratio>
 #include <span>
 #include <string>
 #include <string_view>
@@ -82,6 +86,21 @@ std::string outcome(const Flight& flight) {
 
 /// Draws a fixed number of frames as fast as possible, with the simulation advancing one step per frame, so
 /// the result does not depend on the speed of the machine.
+double hours(std::chrono::minutes since_midnight) {
+    return std::chrono::duration<double, std::ratio<3600>>(since_midnight).count();
+}
+
+/// Moves the solid cockpit to where the aircraft and its controls are, and shows it if the aircraft is near.
+void update_cockpit(Cockpit& cockpit, const AirfieldScene& scene, const HandPositions& hands,
+                    const FlightCameras& camera, double local_time_h, double elapsed_s) {
+    const AircraftPose& pose = scene.aircraft_pose();
+    cockpit.set_visible(scene.in_full_detail());
+    cockpit.update(glm::translate(glm::dmat4(1.0), pose.position_m) * glm::mat4_cast(pose.render_from_body),
+                   cockpit_readings(scene.configuration(), scene.displayed_state(), hands), local_time_h,
+                   camera.pilot() != nullptr ? std::optional(camera.pilot()->eye_body_m()) : std::nullopt,
+                   elapsed_s);
+}
+
 core::Result<void> run_headless(const CommandLine& options, const FlightPlan& plan,
                                 rendering::GraphicsQuality quality, const core::ResourceStore& resources) {
     auto renderer = rendering::Renderer::create({nullptr, options.size.value_or(kHeadlessSize)}, quality);
@@ -101,10 +120,15 @@ core::Result<void> run_headless(const CommandLine& options, const FlightPlan& pl
     if (!controls) {
         return controls.error();
     }
+    auto cockpit = Cockpit::load(renderer.value(), resources);
+    if (!cockpit) {
+        return cockpit.error();
+    }
     const input::InputState no_keys;
     const int frames = options.frames.value_or(1);
     for (int frame = 1; frame <= frames; ++frame) {
-        scene.value().step(controls.value().next(no_keys));
+        const simulation::AircraftControls commands = controls.value().next(no_keys);
+        scene.value().step(commands);
         if (const auto moved = scene.value().present(1.0)) {
             camera.carry(*moved);
         }
@@ -114,6 +138,8 @@ core::Result<void> run_headless(const CommandLine& options, const FlightPlan& pl
         camera.update(no_keys, simulation::kStepSeconds, scene.value().aircraft_pose());
         renderer.value().set_camera(camera.view());
         scene.value().choose_detail();
+        update_cockpit(cockpit.value(), scene.value(), HandPositions::at(commands), camera,
+                       hours(plan.local_time), simulation::kStepSeconds);
         const bool last = frame == frames;
         if (last && options.screenshot) {
             if (const auto saved = save_frame(renderer.value(), *options.screenshot); !saved) {
@@ -275,6 +301,11 @@ core::Result<Next> WindowedGame::fly() {
     if (close_requested) {
         return Next::kQuit;
     }
+    auto loaded_cockpit = Cockpit::load(renderer, *resources_);
+    if (!loaded_cockpit) {
+        return loaded_cockpit.error();
+    }
+    Cockpit& cockpit = loaded_cockpit.value();
     menu.close();
     AirfieldScene& scene = loaded_scene.value();
     core::log_info("{} at {}, start: {}; loaded in {:.1f} s", scene.configuration().name, plan.airport.name,
@@ -320,13 +351,16 @@ core::Result<Next> WindowedGame::fly() {
         core::log_info("Back to the start");
     };
     const input::InputState no_input;
+    simulation::AircraftControls commands = scene.initial_levers();
+    HandPositions hands = HandPositions::at(commands);
+    double local_time_h = hours(plan.local_time);
     bool show_statistics = false;
     std::string shown_outcome;
     std::string announcement; ///< Shown until announced_until.
     Clock::time_point announced_until = Clock::now();
     Clock::time_point next_message = Clock::now();
     Clock::time_point next_readout = Clock::now();
-    bool show_panel = options.view == "cockpit";
+    bool show_panel = false;
     auto next_panel = Clock::now();
     int frames_drawn = 0;
     const Clock::time_point started = Clock::now();
@@ -377,8 +411,6 @@ core::Result<Next> WindowedGame::fly() {
             hud.show_message({}, false);
         }
         const input::InputState& flight_input = in_menu ? no_input : input;
-        if (flight_input.pressed(input::Key::k9))
-            show_panel = true;
         if (flight_input.pressed(input::Key::kH))
             show_panel = !show_panel;
         if (events.panel_closed)
@@ -413,6 +445,26 @@ core::Result<Next> WindowedGame::fly() {
             core::log_info("Tower: {}", announcement);
         }
 
+        // A click on a switch works it, one on the gear handle moves the gear. Anywhere else it only turns
+        // the head, which is up to the camera.
+        if (!input.orbit_button()) {
+            if (const auto released = cockpit.release(); !released) {
+                return released.error();
+            }
+        }
+        if (const PilotHead* const pilot = camera.pilot(); pilot != nullptr && flight_input.clicked()) {
+            const auto target = cockpit_target(pilot->eye_body_m(),
+                                               pilot->direction_body(input.pointer_px(), window.pixel_size()),
+                                               hands.gear_handle);
+            if (target && target->gear_handle) {
+                controls.value().toggle_gear();
+            } else if (target) {
+                if (const auto pressed = cockpit.press(target->item); !pressed) {
+                    return pressed.error();
+                }
+            }
+        }
+
         const auto frame = scheduler.advance(in_menu ? std::chrono::nanoseconds(0) : elapsed);
         if (frame.dropped.count() > 0) {
             core::log_debug("Simulation skipped {} ms to catch up",
@@ -422,7 +474,8 @@ core::Result<Next> WindowedGame::fly() {
         for (int step = 0; step < frame.steps; ++step) {
             const input::InputState& keys =
                 step_input.advance_to(input_time - scheduler.step_age(frame, step));
-            scene.step(controls.value().next(keys));
+            commands = controls.value().next(keys);
+            scene.step(commands);
         }
         const double volume = in_menu || scene.flight().crash() ? 0.0 : menu.settings().volume;
         sound.set(sound_state(scene.configuration(), scene.flight().simulation().state(), volume));
@@ -469,6 +522,10 @@ core::Result<Next> WindowedGame::fly() {
         camera.update(flight_input, std::chrono::duration<double>(elapsed).count(), scene.aircraft_pose());
         renderer.set_camera(camera.view());
         scene.choose_detail();
+        const double elapsed_s = in_menu ? 0.0 : std::chrono::duration<double>(elapsed).count();
+        hands.follow(commands, elapsed_s);
+        local_time_h += elapsed_s / 3600.0;
+        update_cockpit(cockpit, scene, hands, camera, local_time_h, elapsed_s);
 
         const bool last = options.frames && frames_drawn + 1 >= *options.frames;
         if (last && options.screenshot) {

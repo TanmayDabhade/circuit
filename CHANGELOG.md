@@ -6,6 +6,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions fol
 
 ### Added
 
+- A solid F-16C cockpit, built in code from published sizes and a drawing of the Block 50/52: 943 plates, switches, knobs and
+  legends, working round instruments, displays and a head-up display that lies on the world. Stick, throttle, pedals, toe
+  brakes and gear handle move with the controls. Click a switch to work it, or the gear handle to move the gear.
+- The pilot's head turns with the mouse, leans with W A S D Q E, looks closer with the wheel and recentres with R.
+- The canopy no longer throws a shadow like a solid body.
 - A launch screen of its own: choose one of 22 airports, the aircraft, the start, the time of day, graphics and sound, and
   only Fly loads the airport and the world. Graphics now apply to the next flight, not the next launch. Esc in a flight
   offers to start again or to leave the flight for the launch screen. `--airport IDENT` chooses an airport too.

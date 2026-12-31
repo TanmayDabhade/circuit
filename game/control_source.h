@@ -26,6 +26,9 @@ public:
     /// The commands for the next simulation step. Call exactly once per step.
     simulation::AircraftControls next(const input::InputState& step_keys);
 
+    /// Moves the gear handle, as its key does. Without effect while something else flies.
+    void toggle_gear() { keyboard_.toggle_gear(); }
+
     /// A recording is one flight from its start, so there is no restart while one is made or played.
     bool may_restart() const { return !replay_ && !recording_; }
     /// Puts the levers to the first positions of a new flight. Needs may_restart().

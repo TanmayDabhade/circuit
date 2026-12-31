@@ -39,11 +39,11 @@ each control, right-handed about that line. `trailing_flap` and `leading_flap` a
 
 | | |
 | --- | --- |
-| Source | [`F16C/F16C_Refined_LOD0.glb`](https://github.com/TanmayDabhade/flightsim/tree/42b3ad228dd80cccdd7b221553d5266519fce96e/F16C) of the Rust simulator, with its lettering corrected |
+| Source | [`F16C/F16C_Refined_LOD0.glb`](https://github.com/TanmayDabhade/flightsim/tree/42b3ad228dd80cccdd7b221553d5266519fce96e/F16C) of the Rust simulator, with its lettering corrected and without its simple cockpit |
 | SHA-256, original | `7504b333216ae6b6db922ad2718a97842cfd46b8c1e4c419a5d251515f931c69` |
-| SHA-256, shipped | `06cc6f8a01572b61544ffeedf30036370e170e486204dff8f3f1124aacc882ac` |
+| SHA-256, shipped | `eb8854b8130429518f11bdbc11a1d833fefaa0cc697594d2c5726cf4069df587` |
 | Size | 15.06 m long, 4.88 m high, 9.96 m clean span |
-| Contents | 93,636 triangles, 32 meshes, 20 materials, 1 skin, 13 embedded PNGs, 4 animation clips |
+| Contents | 91,776 triangles, 32 meshes, 20 materials, 1 skin, 13 embedded PNGs, 4 animation clips |
 | Axes | nose -X, +Y up, left wing +Z, wheels touch y = 0 |
 
 Joints, gear poses and materials: `docs/reference/F16C_MODEL.md`. Not used yet: the collision proxies and the animation clips.
@@ -60,7 +60,8 @@ Only lettering and insignia are turned. Geometry, stripe, panel lines and paint 
 
 ```sh
 cmake -P tools/fetch_aircraft_sources.cmake
-python3 tools/fix_f16c_lettering.py .deps/aircraft-sources/F16C_Refined_LOD0.glb assets/aircraft/f16c/f16c_lod0.glb
+python3 tools/fix_f16c_lettering.py .deps/aircraft-sources/F16C_Refined_LOD0.glb build/lod0.glb
+python3 tools/open_f16c_cockpit.py build/lod0.glb assets/aircraft/f16c/f16c_lod0.glb
 ```
 
 Another version of Python's zlib may pack the pictures differently and so change the checksum, but not the pictures. A test
@@ -68,6 +69,12 @@ compares the checksums in this document with the files. The other levels have th
 
 The words on the underside of tanks and missiles read from the left of the aircraft on both sides. They share one small picture,
 and seen from below neither way is up.
+
+### Cockpit
+
+The original has a cockpit of 1,860 triangles: boxes for panels, consoles, stick, throttle and seat.
+`tools/open_f16c_cockpit.py` leaves these pieces out of the most detailed level, and `game/cockpit_*.cpp` builds the cockpit
+in code instead: `docs/reference/F16C_COCKPIT.md`. The other levels keep the boxes, which nobody sees from that far.
 
 ### Levels of detail
 
@@ -88,8 +95,8 @@ now come from LOD0. The pictures are smaller than the originals because at these
 for level in 1 2; do
   python3 tools/fix_f16c_lettering.py .deps/aircraft-sources/F16C_Refined_LOD$level.glb build/lod$level.glb
 done
-python3 tools/make_f16c_level.py build/lod1.glb assets/aircraft/f16c/f16c_lod0.glb 1024 assets/aircraft/f16c/f16c_lod1.glb
-python3 tools/make_f16c_level.py build/lod2.glb assets/aircraft/f16c/f16c_lod0.glb 512 assets/aircraft/f16c/f16c_lod2.glb
+python3 tools/make_f16c_level.py build/lod1.glb build/lod0.glb 1024 assets/aircraft/f16c/f16c_lod1.glb
+python3 tools/make_f16c_level.py build/lod2.glb build/lod0.glb 512 assets/aircraft/f16c/f16c_lod2.glb
 ```
 
 ## Materials

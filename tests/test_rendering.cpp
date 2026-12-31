@@ -321,6 +321,64 @@ TEST_CASE("The PAPI is red from below the glide path and white from above", "[re
     CHECK((right.x > 0 && right.y > 0));
 }
 
+TEST_CASE("A picture on a mesh shows the right way up and can change", "[rendering]") {
+    auto renderer = make_renderer();
+    const core::ResourceStore store = resources();
+    const auto material = renderer.load_material(store.path("shaders/display.filamat"));
+    REQUIRE(material);
+    core::Image picture{2, 2, {}};
+    // Red above green.
+    for (const std::uint8_t row : {0, 1}) {
+        for (int column = 0; column < 2; ++column) {
+            picture.rgba.insert(picture.rgba.end(), {static_cast<std::uint8_t>(row == 0 ? 255 : 0),
+                                                     static_cast<std::uint8_t>(row == 0 ? 0 : 255), 0, 255});
+        }
+    }
+    renderer.set_picture(material.value(), picture);
+    core::MeshData mesh;
+    mesh.positions = {{-9.0F, 9.0F, -5.0F}, {9.0F, 9.0F, -5.0F}, {9.0F, -9.0F, -5.0F}, {-9.0F, -9.0F, -5.0F}};
+    mesh.normals.assign(4, {0.0F, 0.0F, 1.0F});
+    mesh.uvs = {{0.0F, 0.0F}, {1.0F, 0.0F}, {1.0F, 1.0F}, {0.0F, 1.0F}};
+    mesh.indices = {0, 3, 2, 0, 2, 1};
+    REQUIRE(renderer.add_ground_mesh(mesh, material.value()));
+    renderer.set_camera({glm::dmat4(1.0), 1.0});
+    const auto half = [&](bool upper) {
+        const core::Image image = renderer.draw_and_capture().value();
+        return mean_color(image, {0, upper ? 0 : kSize.y - 20}, {kSize.x, upper ? 20 : kSize.y});
+    };
+    CHECK(half(true).x > half(true).y + 100.0F);
+    CHECK(half(false).y > half(false).x + 100.0F);
+    std::ranges::fill(picture.rgba, std::uint8_t{255});
+    renderer.set_picture(material.value(), picture);
+    CHECK(half(true).z > 150.0F);
+}
+
+TEST_CASE("The sun shines through the canopy into the cockpit", "[rendering]") {
+    auto renderer = make_renderer(rendering::GraphicsQuality::kHigh);
+    const core::ResourceStore store = resources();
+    renderer.set_sun({0.0F, 1.0F, 0.0F});
+    const auto material = renderer.load_material(store.path("shaders/cockpit.filamat"));
+    REQUIRE(material);
+    // A grey plate under the canopy, in the axes of the model, seen from under the glass.
+    core::MeshData mesh;
+    mesh.positions = {{-3.0F, 2.5F, -0.2F}, {-2.6F, 2.5F, -0.2F}, {-2.6F, 2.5F, 0.2F}, {-3.0F, 2.5F, 0.2F}};
+    mesh.normals.assign(4, {0.0F, 1.0F, 0.0F});
+    mesh.uvs.assign(4, {0.0F, 0.0F});
+    mesh.uvs[1] = {1.0F, 0.0F};
+    mesh.uvs[2] = {1.0F, 1.0F};
+    mesh.uvs[3] = {0.0F, 1.0F};
+    mesh.colors.assign(4, {60, 60, 60, 0});
+    mesh.indices = {0, 3, 2, 0, 2, 1};
+    REQUIRE(renderer.add_ground_mesh(mesh, material.value()));
+    const glm::dmat4 above = glm::rotate(glm::translate(glm::dmat4(1.0), glm::dvec3(-2.8, 2.9, 0.0)),
+                                         glm::radians(-90.0), glm::dvec3(1.0, 0.0, 0.0));
+    renderer.set_camera({above, glm::radians(20.0), 0.02});
+    const float open = mean_color(renderer.draw_and_capture().value(), {0, 0}, kSize).y;
+    REQUIRE(renderer.load_model(store.path("assets/aircraft/f16c/f16c_lod0.glb")));
+    const float under_glass = mean_color(renderer.draw_and_capture().value(), {0, 0}, kSize).y;
+    CHECK(under_glass > 0.9F * open); // The glass is above the camera; its shadow would halve this at least.
+}
+
 TEST_CASE("Resizing changes the size of the picture", "[rendering]") {
     rendering::Renderer renderer = make_renderer();
     renderer.set_sun({0.0F, 1.0F, 0.0F});

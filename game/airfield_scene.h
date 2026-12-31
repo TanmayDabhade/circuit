@@ -61,6 +61,8 @@ public:
     core::Result<void> update_landscape(Landscape::Wait wait);
     /// Draws the aircraft as detailed as its size on the screen asks for. After the camera is set.
     void choose_detail();
+    /// Whether the most detailed model is drawn, the one whose cockpit can be seen into.
+    bool in_full_detail() const { return shown_model_ == 0; }
     /// Height of the ground in the render frame, above or below a place in it.
     double ground_height_m(const glm::dvec3& render_position_m) const;
 

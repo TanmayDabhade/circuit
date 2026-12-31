@@ -67,6 +67,8 @@ public:
 
     core::Result<MaterialId> load_material(const std::filesystem::path& file,
                                            std::span<const MaterialTexture> textures = {});
+    /// Shows a picture on everything with this material, which needs a parameter 'picture'. Copies it.
+    void set_picture(MaterialId material, const core::Image& picture);
     /// Adds ground and shows it with the mesh's origin and axes those of the render frame. It receives
     /// shadows but casts none. The mesh needs colours if the material reads them.
     core::Result<GroundMeshId> add_ground_mesh(const core::MeshData& mesh, MaterialId material);

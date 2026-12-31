@@ -109,9 +109,48 @@ struct MaterialProviderDeleter {
     }
 };
 
+/// A picture that changes, for a material's parameter 'picture'.
+struct Picture {
+    FilamentPtr<Texture> texture;
+    glm::uvec2 size_px{0};
+
+    void show(Engine& engine, filament::MaterialInstance& instance, const core::Image& image, bool in_scene) {
+        const glm::uvec2 size(image.width, image.height);
+        if (size != size_px) {
+            // Pictures in the scene are seen from any distance and need smaller copies; those on the screen
+            // do not.
+            Texture::Builder builder;
+            builder.width(size.x).height(size.y).format(Texture::InternalFormat::RGBA8);
+            if (in_scene) {
+                builder.levels(static_cast<std::uint8_t>(std::bit_width(std::max(size.x, size.y))));
+                builder.usage(Texture::Usage::DEFAULT | Texture::Usage::BLIT_SRC | Texture::Usage::BLIT_DST |
+                              Texture::Usage::GEN_MIPMAPPABLE);
+            }
+            FilamentPtr<Texture> larger = own(engine, builder.build(engine));
+            filament::TextureSampler sampler(filament::TextureSampler::MinFilter::NEAREST,
+                                             filament::TextureSampler::MagFilter::NEAREST);
+            if (in_scene) {
+                sampler = filament::TextureSampler(filament::TextureSampler::MinFilter::LINEAR_MIPMAP_LINEAR,
+                                                   filament::TextureSampler::MagFilter::LINEAR);
+                sampler.setAnisotropy(4.0F);
+            }
+            instance.setParameter("picture", larger.get(), sampler);
+            texture = std::move(larger); // Only now is the previous one unused.
+            size_px = size;
+        }
+        texture->setImage(engine, 0,
+                          buffer_from<Texture::PixelBufferDescriptor>(image.rgba, Texture::Format::RGBA,
+                                                                      Texture::Type::UBYTE));
+        if (in_scene) {
+            texture->generateMipmaps(engine);
+        }
+    }
+};
+
 struct LoadedMaterial {
     FilamentPtr<filament::Material> material;
     std::vector<FilamentPtr<Texture>> textures;
+    Picture picture;
     FilamentPtr<filament::MaterialInstance> instance; ///< Destroyed first.
 };
 
@@ -123,10 +162,9 @@ struct GroundMesh {
 };
 
 struct Overlay {
-    FilamentPtr<Texture> texture;
+    Picture picture;
     FilamentPtr<filament::MaterialInstance> instance;
     ScopedEntity entity; ///< Destroyed first.
-    glm::uvec2 size_px{0};
 };
 
 struct ModelNode {
@@ -171,6 +209,7 @@ struct Renderer::Impl {
     bool headless = false;
     glm::uvec2 size_px{0};
     double vertical_fov_rad = 0.8;
+    double near_m = CameraView{}.near_m;
 
     FilamentPtr<filament::SwapChain> swap_chain;
     FilamentPtr<filament::Renderer> renderer;
@@ -383,10 +422,9 @@ void Renderer::Impl::render_views() {
 }
 
 void Renderer::Impl::update_projection() {
-    constexpr double kNearM = 0.2;
     constexpr double kFarM = 1'000'000.0; // For culling only; the depth range itself is infinite.
     const double aspect = static_cast<double>(size_px.x) / static_cast<double>(size_px.y);
-    camera->setProjection(glm::degrees(vertical_fov_rad), aspect, kNearM, kFarM);
+    camera->setProjection(glm::degrees(vertical_fov_rad), aspect, near_m, kFarM);
     if (overlay_camera != nullptr) {
         overlay_camera->setProjection(filament::Camera::Projection::ORTHO, 0.0, size_px.x, size_px.y, 0.0,
                                       0.0, 1.0);
@@ -581,6 +619,11 @@ core::Result<MaterialId> Renderer::load_material(const std::filesystem::path& fi
     return MaterialId{r.materials.size() - 1};
 }
 
+void Renderer::set_picture(MaterialId material, const core::Image& picture) {
+    LoadedMaterial& target = impl_->materials.at(material.index);
+    target.picture.show(*impl_->engine, *target.instance, picture, true);
+}
+
 core::Result<GroundMeshId> Renderer::add_ground_mesh(const core::MeshData& mesh, MaterialId material) {
     Impl& r = *impl_;
     Engine& engine = *r.engine;
@@ -714,6 +757,12 @@ core::Result<ModelId> Renderer::load_model(const std::filesystem::path& file) {
     // Filament's stock material leaves absent clear-coat textures unbound and then warns about each one.
     filament::MaterialInstance* const* instances = asset->getInstance()->getMaterialInstances();
     for (std::size_t i = 0; i < asset->getInstance()->getMaterialInstanceCount(); ++i) {
+        // Glass would cast the shadow of a solid thing, and leave the cockpit in the dark at noon.
+        if (instances[i]->getMaterial()->getBlendingMode() != filament::BlendingMode::OPAQUE &&
+            instances[i]->getMaterial()->getBlendingMode() != filament::BlendingMode::MASKED) {
+            using Culling = filament::MaterialInstance::CullingMode;
+            instances[i]->setCullingMode(instances[i]->getCullingMode(), Culling::FRONT_AND_BACK);
+        }
         for (const auto& [map, uv_index] : {std::pair{"clearCoatMap", "clearCoatIndex"},
                                             std::pair{"clearCoatRoughnessMap", "clearCoatRoughnessIndex"},
                                             std::pair{"clearCoatNormalMap", "clearCoatNormalIndex"}}) {
@@ -805,7 +854,7 @@ core::Result<OverlayId> Renderer::add_overlay(MaterialId material) {
     if (!overlay.hasParameter("picture")) {
         return core::Error{std::format("The material '{}' cannot show overlays", overlay.getName())};
     }
-    Overlay added{nullptr, own(*r.engine, overlay.createInstance()), ScopedEntity(*r.engine)};
+    Overlay added{{}, own(*r.engine, overlay.createInstance()), ScopedEntity(*r.engine)};
     filament::RenderableManager::Builder(1)
         .boundingBox({{0.5F, 0.5F, 0.0F}, {0.5F, 0.5F, 0.5F}})
         .geometry(0, filament::RenderableManager::PrimitiveType::TRIANGLES, r.overlay_vertices.get(),
@@ -827,20 +876,7 @@ void Renderer::set_overlay(OverlayId overlay, const core::Image& picture, glm::i
     Engine& engine = *r.engine;
     Overlay& target = r.overlays.at(overlay.index);
     const glm::uvec2 size_px(picture.width, picture.height);
-    if (size_px != target.size_px) {
-        FilamentPtr<Texture> texture = own(engine, Texture::Builder()
-                                                       .width(size_px.x)
-                                                       .height(size_px.y)
-                                                       .format(Texture::InternalFormat::RGBA8)
-                                                       .build(engine));
-        const filament::TextureSampler nearest(filament::TextureSampler::MagFilter::NEAREST);
-        target.instance->setParameter("picture", texture.get(), nearest);
-        target.texture = std::move(texture); // Only now is the previous one unused.
-        target.size_px = size_px;
-    }
-    target.texture->setImage(engine, 0,
-                             buffer_from<Texture::PixelBufferDescriptor>(picture.rgba, Texture::Format::RGBA,
-                                                                         Texture::Type::UBYTE));
+    target.picture.show(engine, *target.instance, picture, false);
     const glm::dmat4 placed =
         glm::scale(glm::translate(glm::dmat4(1.0), glm::dvec3(left_top_px, 0.0)), glm::dvec3(size_px, 1.0));
     filament::TransformManager& transforms = engine.getTransformManager();
@@ -856,8 +892,9 @@ void Renderer::hide_overlay(OverlayId overlay) {
 
 void Renderer::set_camera(const CameraView& view) {
     impl_->camera->setModelMatrix(to_filament(view.render_from_camera));
-    if (view.vertical_fov_rad != impl_->vertical_fov_rad) {
+    if (view.vertical_fov_rad != impl_->vertical_fov_rad || view.near_m != impl_->near_m) {
         impl_->vertical_fov_rad = view.vertical_fov_rad;
+        impl_->near_m = view.near_m;
         impl_->update_projection();
     }
 }

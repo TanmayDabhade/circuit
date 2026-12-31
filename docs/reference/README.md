@@ -14,6 +14,7 @@ specifications are in `docs/specifications/`.
 | `AIRPORT_LIGHTS.md` | Lights of an airport, with sources |
 | `AIRPORT_SIGNS.md` | Signs and taxi markings, with sources |
 | `F16C_MODEL.md` | Joints, hinges, gear poses and materials of the aircraft model |
+| `F16C_COCKPIT.md` | Sizes, places and movements in the cockpit, with sources |
 | `KNOWN_DEFECTS.md` | Twenty defects, with input, remedy and regression test |
 | `ENGINEERING_DECISIONS.md` | What the assessments recommended, what was decided, and the lessons |
 

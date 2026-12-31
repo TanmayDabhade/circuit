@@ -29,10 +29,8 @@ constexpr double kFlyByFarthestLeadM = 900.0;
 constexpr double kFlyByFramedM = 24.0; ///< Height of the picture at the aircraft, until the zoom ends.
 constexpr double kFlyByNarrowestRad = glm::radians(3.0);
 
-/// `Socket_Camera` in f16c_lod0.glb, (-2.8, 2.98, 0) in model axes, seen from the origin (0, 1.6, 0) with the
-/// nose turned from -X to -Z. Only canopy glass lies in front of it.
-constexpr glm::dvec3 kPilotEyeBodyM{0.0, 1.38, -2.8};
-constexpr double kCockpitFieldOfViewRad = glm::radians(60.0);
+/// The pilot can lean to within a few centimetres of a panel.
+constexpr double kCockpitNearM = 0.02;
 
 /// The shortest turn from one unit vector to another. Opposite vectors turn about `spare_axis`.
 glm::dquat turn_between(const glm::dvec3& from, const glm::dvec3& to, const glm::dvec3& spare_axis,
@@ -161,14 +159,17 @@ rendering::CameraView FlyByCamera::view(const AircraftPose& aircraft) const {
     return look(position_m_, aircraft.position_m, kWorldUp, fov);
 }
 
-rendering::CameraView cockpit_view(const AircraftPose& aircraft, const GroundHeight& ground) {
-    glm::dvec3 eye = aircraft.position_m + aircraft.render_from_body * kPilotEyeBodyM;
+rendering::CameraView cockpit_view(const AircraftPose& aircraft, const PilotHead& head,
+                                   const GroundHeight& ground) {
+    glm::dvec3 eye = aircraft.position_m + aircraft.render_from_body * head.eye_body_m();
     // Only an aircraft that has hit the ground nose first or on its back can bring the eye this low.
     eye.y = std::max(eye.y, ground(eye) + kLowestCameraM);
     rendering::CameraView view;
-    view.render_from_camera =
-        glm::translate(glm::dmat4(1.0), eye) * glm::mat4_cast(aircraft.render_from_body);
-    view.vertical_fov_rad = kCockpitFieldOfViewRad;
+    view.render_from_camera = glm::translate(glm::dmat4(1.0), eye) *
+                              glm::mat4_cast(aircraft.render_from_body) *
+                              glm::dmat4(glm::dmat3(head.body_from_eye()));
+    view.vertical_fov_rad = head.vertical_fov_rad();
+    view.near_m = kCockpitNearM;
     return view;
 }
 
@@ -212,7 +213,7 @@ void FlightCameras::update(const input::InputState& input, double elapsed_s, con
         select_mode(Mode::kCockpit);
     } else if (input.pressed(Key::k0)) {
         select_mode(Mode::kFlyBy);
-    } else if (OrbitCamera::selects_view(input)) {
+    } else if (OrbitCamera::selects_view(input) && !(mode_ == Mode::kCockpit && input.pressed(Key::kR))) {
         select_mode(Mode::kInspection);
     }
     switch (mode_) {
@@ -226,6 +227,7 @@ void FlightCameras::update(const input::InputState& input, double elapsed_s, con
         fly_by_.update(aircraft, ground_);
         break;
     case Mode::kCockpit:
+        head_.update(input, elapsed_s);
         break;
     }
 }
@@ -247,7 +249,7 @@ rendering::CameraView FlightCameras::view() const {
     case Mode::kChase:
         return chase_.view(aircraft_, ground_);
     case Mode::kCockpit:
-        return cockpit_view(aircraft_, ground_);
+        return cockpit_view(aircraft_, head_, ground_);
     case Mode::kFlyBy:
         return fly_by_.view(aircraft_);
     case Mode::kInspection:

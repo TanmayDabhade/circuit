@@ -4,6 +4,7 @@
 #include "engine/rendering/camera_view.h"
 #include "game/aircraft_pose.h"
 #include "game/orbit_camera.h"
+#include "game/pilot_head.h"
 
 #include <glm/vec3.hpp>
 #include <string_view>
@@ -44,10 +45,11 @@ private:
 };
 
 /// The pilot's view.
-rendering::CameraView cockpit_view(const AircraftPose& aircraft, const GroundHeight& ground = flat_ground);
+rendering::CameraView cockpit_view(const AircraftPose& aircraft, const PilotHead& head = {},
+                                   const GroundHeight& ground = flat_ground);
 
 /// All cameras of the game and the keys that choose between them: 1 to 7 and R for the inspection camera, 8
-/// chase, 9 cockpit, 0 fly-by.
+/// chase, 9 cockpit, 0 fly-by. In the cockpit R recentres the pilot's head instead.
 class FlightCameras {
 public:
     explicit FlightCameras(const AircraftPose& aircraft, GroundHeight ground = flat_ground);
@@ -65,6 +67,8 @@ public:
     /// Call once per drawn frame, with the pose that is drawn.
     void update(const input::InputState& input, double elapsed_s, const AircraftPose& aircraft);
     rendering::CameraView view() const;
+    /// The pilot's head, if the view is from there.
+    const PilotHead* pilot() const { return mode_ == Mode::kCockpit ? &head_ : nullptr; }
 
 private:
     enum class Mode { kInspection, kChase, kCockpit, kFlyBy };
@@ -77,6 +81,7 @@ private:
     OrbitCamera inspection_;
     ChaseCamera chase_;
     FlyByCamera fly_by_;
+    PilotHead head_;
 };
 
 } // namespace circuit::game

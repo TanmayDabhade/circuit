@@ -50,12 +50,13 @@ Gatekeeper blocks a downloaded copy on other Macs.
 | Joystick | Stick, twist for the rudder, lever for the throttle; buttons 1 brakes, 2 gear, 3 and 4 flaps |
 | T | Call the tower: taxi, takeoff, landing |
 | Backspace | Start again, also after a crash |
-| Drag, wheel | Orbit, zoom |
-| W A S D, Q E | Move the point you look at; Shift moves faster |
+| Drag, wheel | Orbit, zoom. In the cockpit: turn the head, look closer |
+| W A S D, Q E | Move the point you look at; Shift moves faster. In the cockpit: lean the head |
+| Click in the cockpit | Work a switch, a key or a knob; the gear handle moves the gear |
 | 1 to 7 | Quarter, left, right, front, rear, top, runway view |
 | 8, 9, 0 | Chase (default), cockpit, fly-by view |
-| H or left stick click | Toggle the movable instrument panel. Cockpit view opens it automatically |
-| R | Reset the camera |
+| H or left stick click | Toggle the movable instrument panel |
+| R | Reset the camera, or the head in the cockpit |
 | F, F3, F12 | Fullscreen, frame times on the screen, screenshot |
 | Esc | Pause and open the menu, or continue. From there "Leave the flight" leads back to the launch screen |
 

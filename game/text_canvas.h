@@ -25,6 +25,8 @@ public:
     explicit TextCanvas(glm::uvec2 size_px);
 
     void fill(glm::vec2 from_px, glm::vec2 to_px, const TextColor& color);
+    /// Straight, with round ends.
+    void line(glm::vec2 from_px, glm::vec2 to_px, float width_px, const TextColor& color);
     /// `left_top_px` is the corner of the capitals, which are `capital_px` high. Descenders reach a third of
     /// that below them.
     void write(glm::vec2 left_top_px, float capital_px, std::string_view text, const TextColor& color);
