@@ -189,3 +189,47 @@ TEST_CASE("What counts as open sea has no land", "[world][terrain]") {
     CHECK(land > 100);
     CHECK(terrain().open_sea({5'000.0, 0.0}, {6'000.0, 800.0}));
 }
+
+TEST_CASE("Tiles say what covers the ground", "[world][terrain]") {
+    // The tile of the finest level around a place on the map, and the cover of its nearest vertex.
+    const auto cover_at = [](double x_km, double y_km) {
+        const auto place = world::geodetic_from_map({x_km, y_km}, 0.0);
+        const double size = world::TileKey{world::kFinestTileLevel, 0, 0}.size_rad();
+        const double column = (place.longitude_rad + std::numbers::pi) / size;
+        const double row = (std::numbers::pi / 2.0 - place.latitude_rad) / size;
+        const world::TileKey key{world::kFinestTileLevel, static_cast<int>(column), static_cast<int>(row)};
+        const auto tile = world::build_tile(terrain(), key);
+        REQUIRE(tile.mesh.colors.size() == tile.mesh.positions.size());
+        const auto across = std::lround((column - std::floor(column)) * world::kTileCells);
+        const auto down = std::lround((row - std::floor(row)) * world::kTileCells);
+        return tile.mesh.colors[static_cast<std::size_t>(down * (world::kTileCells + 1) + across)];
+    };
+    // Halden's runway: 45 m up, inland, and a little forest in the map's cell, 0.15 of 255.
+    const glm::u8vec4 runway = cover_at(440.0, 414.0);
+    CHECK(int{runway.r} == std::lround(255.0 * terrain().at({440.0, 414.0}).forest));
+    CHECK((runway.g == 0 && runway.b == 0 && runway.a == 0));
+    // Water, snow and forest where the function of the terrain has them.
+    int sea = 0;
+    int snow = 0;
+    int forest = 0;
+    for (double x_km = 100.0; x_km < 900.0; x_km += 40.0) {
+        for (double y_km = 100.0; y_km < 700.0; y_km += 40.0) {
+            const auto ground = terrain().at({x_km, y_km});
+            const glm::u8vec4 cover = cover_at(x_km, y_km);
+            CAPTURE(x_km, y_km, ground.height_m);
+            if (ground.water) {
+                ++sea;
+                CHECK(cover.a > 0);
+            } else if (ground.height_m > 1000.0 + 1.3 * y_km + 250.0) {
+                ++snow;
+                CHECK(cover.b > 200);
+            } else if (ground.forest > 0.9) {
+                ++forest;
+                CHECK(cover.r > 225); // Changes over kilometres, and the vertex is within 14 m.
+            }
+        }
+    }
+    CHECK(sea > 0);
+    CHECK(snow > 0);
+    CHECK(forest > 0);
+}

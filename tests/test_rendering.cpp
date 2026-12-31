@@ -2,8 +2,11 @@
 #include "engine/core/resource_store.h"
 #include "engine/rendering/renderer.h"
 #include "game/airfield_scene.h"
+#include "game/landscape.h"
 #include "game/orbit_camera.h"
+#include "game/render_anchor.h"
 
+#include <algorithm>
 #include <catch_amalgamated.hpp>
 #include <cmath>
 #include <cstdlib>
@@ -11,6 +14,7 @@
 #include <fstream>
 #include <glm/ext/matrix_transform.hpp>
 #include <glm/geometric.hpp>
+#include <glm/gtc/quaternion.hpp>
 #include <glm/trigonometric.hpp>
 
 using namespace circuit;
@@ -133,6 +137,49 @@ TEST_CASE("Control input moves the drawn control surfaces", "[rendering]") {
     CHECK(differing_pixels(neutral, deflected) > 150);
 }
 
+TEST_CASE("Moving the render frame does not change the picture", "[rendering]") {
+    rendering::Renderer renderer = make_renderer();
+    const core::ResourceStore store = resources();
+    const auto terrain = world::TerrainFunction::load(store.path("assets/world"));
+    REQUIRE(terrain);
+    auto landscape = game::Landscape::load(renderer, store, terrain.value());
+    REQUIRE(landscape);
+    renderer.set_sun(glm::normalize(glm::vec3(0.6F, 0.8F, 0.5F)));
+    // Near the first airport, and about 1,000 km from it.
+    for (const double x_km : {438.0, 1440.0}) {
+        CAPTURE(x_km);
+        const auto place = world::geodetic_from_map({x_km, 414.0}, 400.0);
+        const glm::dvec3 camera = simulation::ecef_from_geodetic(place);
+        const glm::dquat ecef_from_camera =
+            simulation::LocalFrame(place).ecef_from_local() *
+            glm::angleAxis(glm::radians(-90.0), glm::dvec3(0.0, 1.0, 0.0)) * // To the east,
+            glm::angleAxis(glm::radians(-15.0), glm::dvec3(1.0, 0.0, 0.0));  // a little down.
+        const auto picture_from = [&](const simulation::LocalFrame& frame) {
+            landscape.value().place(frame);
+            REQUIRE(landscape.value().update(camera, game::Landscape::Wait::kForAllTiles));
+            renderer.set_camera({glm::translate(glm::dmat4(1.0), frame.position_to_local(camera)) *
+                                     glm::mat4_cast(frame.local_from_ecef() * ecef_from_camera),
+                                 1.0});
+            return renderer.draw_and_capture().value();
+        };
+        game::RenderAnchor anchor(
+            simulation::ecef_from_geodetic(world::geodetic_from_map({x_km - 0.201, 414.0}, 400.0)));
+        const core::Image before = picture_from(anchor.frame());
+        REQUIRE(anchor.follow(camera));
+        const core::Image after = picture_from(anchor.frame());
+        int most = 0;
+        int changed = 0;
+        for (std::size_t i = 0; i < before.rgba.size(); ++i) {
+            const int difference = std::abs(int{before.rgba[i]} - int{after.rgba[i]});
+            most = std::max(most, difference);
+            changed += difference > 1 ? 1 : 0;
+        }
+        INFO("largest difference " << most << ", values off by more than 1: " << changed);
+        CHECK(most <= 3);
+        CHECK(changed <= static_cast<int>(before.rgba.size() / 1000));
+    }
+}
+
 TEST_CASE("Resizing changes the size of the picture", "[rendering]") {
     rendering::Renderer renderer = make_renderer();
     renderer.set_sun({0.0F, 1.0F, 0.0F});
@@ -154,7 +201,7 @@ TEST_CASE("Unreadable models and textures are errors, not crashes", "[rendering]
     CHECK_FALSE(renderer.load_model(bad));
     CHECK_FALSE(renderer.load_model(bad.parent_path() / "circuit_test_absent.glb"));
 
-    const auto material = store.path("shaders/ground.filamat");
+    const auto material = store.path("shaders/terrain.filamat");
     const rendering::MaterialTexture broken{"colorMap", bad, true};
     const rendering::MaterialTexture misnamed{"colourMap", store.path("assets/textures/ground_color.jpg"),
                                               true};

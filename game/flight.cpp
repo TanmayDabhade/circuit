@@ -18,7 +18,7 @@ constexpr double kBreakingLoad = 1.5;
 } // namespace
 
 core::Result<Flight> Flight::create(const simulation::AircraftConfiguration& aircraft,
-                                    const FlightStart& start, const simulation::LocalFrame& runway) {
+                                    const FlightStart& start, const world::FieldFrame& runway) {
     const auto limits = touchdown_limits(aircraft);
     if (!limits) {
         return limits.error();

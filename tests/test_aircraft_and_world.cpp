@@ -172,9 +172,8 @@ TEST_CASE("Gear parts reach the poses of the reference at both ends", "[aircraft
 
 TEST_CASE("Runway meshes have the stated dimensions and face up", "[world]") {
     const world::RunwayDefinition runway;
-    const world::AirfieldMeshes meshes = world::build_airfield(runway, 20000.0);
+    const world::AirfieldMeshes meshes = world::build_airfield(runway);
     CHECK_THAT(area_m2(meshes.pavement), WithinAbs(3000.0 * 60.0, 1.0));
-    CHECK_THAT(area_m2(meshes.ground), WithinAbs(1.6e9, 1e3));
     CHECK(area_m2(meshes.markings) > 5000.0F);
     for (const glm::vec3& position : meshes.markings.positions) {
         CHECK(std::abs(position.x) <= 22.5F);
@@ -183,7 +182,7 @@ TEST_CASE("Runway meshes have the stated dimensions and face up", "[world]") {
     }
 }
 
-TEST_CASE("The airfield surface is the plane the meshes are drawn on", "[world]") {
+TEST_CASE("The flat airfield surface is the plane through the runway", "[world]") {
     const simulation::GeodeticPosition centre{0.3, -2.6, 25.0};
     const world::FlatAirfieldSurface surface(centre, {});
     // Half a runway away the plane is about d^2 / 2R = 0.18 m above the ellipsoid-parallel surface.

@@ -41,12 +41,12 @@ std::string_view name_of(StartPlace start) {
 }
 
 core::Result<FlightStart> flight_start(StartPlace place, const simulation::AircraftConfiguration& aircraft,
-                                       const simulation::LocalFrame& airfield,
+                                       const world::FieldFrame& airfield,
                                        const simulation::SurfaceQuery& ground) {
     FlightStart start;
     if (place == StartPlace::kRunway) {
         const auto position = simulation::geodetic_from_ecef(airfield.position_to_ecef(kParkingLocalM));
-        start.state = simulation::parked_state(aircraft, position, 0.0, ground);
+        start.state = simulation::parked_state(aircraft, position, airfield.heading_rad(), ground);
         return start;
     }
     if (place == StartPlace::kStand) {
@@ -55,7 +55,8 @@ core::Result<FlightStart> flight_start(StartPlace place, const simulation::Aircr
         const world::FieldPositionM field_m = layout.nodes[static_cast<std::size_t>(stand)].position_m;
         const auto position =
             simulation::geodetic_from_ecef(airfield.position_to_ecef({field_m.x, 0.0, -field_m.y}));
-        start.state = simulation::parked_state(aircraft, position, layout.stand_heading_rad, ground);
+        start.state = simulation::parked_state(aircraft, position,
+                                               airfield.heading_rad() + layout.stand_heading_rad, ground);
         return start;
     }
     simulation::AircraftState& state = start.state;
@@ -71,8 +72,10 @@ core::Result<FlightStart> flight_start(StartPlace place, const simulation::Aircr
         return core::Error{std::format("The {} cannot fly level at {:.0f} m/s", aircraft.name, speed_m_s)};
     }
     const simulation::LocalFrame here(position);
-    state.velocity_ecef_m_s = here.vector_to_ecef({0.0, 0.0, -speed_m_s});
-    state.ecef_from_body = here.ecef_from_local() * simulation::local_from_body(0.0, trim->alpha_rad, 0.0);
+    state.velocity_ecef_m_s = here.vector_to_ecef(
+        simulation::local_from_body(airfield.heading_rad(), 0.0, 0.0) * glm::dvec3(0.0, 0.0, -speed_m_s));
+    state.ecef_from_body =
+        here.ecef_from_local() * simulation::local_from_body(airfield.heading_rad(), trim->alpha_rad, 0.0);
     state.angle_of_attack_rad = trim->alpha_rad;
     state.throttle = trim->throttle;
     start.levers.throttle = trim->throttle;

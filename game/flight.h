@@ -5,6 +5,7 @@
 #include "game/flight_start.h"
 #include "simulation/aircraft_simulation.h"
 #include "simulation/geodesy.h"
+#include "world/field_frame.h"
 
 #include <optional>
 
@@ -22,7 +23,7 @@ public:
     /// `runway` is the frame of the runway's middle, with -Z along the runway.
     /// Fails for an aircraft without known touchdown limits.
     static core::Result<Flight> create(const simulation::AircraftConfiguration& aircraft,
-                                       const FlightStart& start, const simulation::LocalFrame& runway);
+                                       const FlightStart& start, const world::FieldFrame& runway);
 
     /// Advances one simulation step in standard air. After a crash nothing moves until restart().
     void step(const simulation::AircraftControls& controls, const simulation::SurfaceQuery& ground);
@@ -39,13 +40,13 @@ public:
 
 private:
     Flight(const simulation::AircraftConfiguration& aircraft, const FlightStart& start,
-           const simulation::LocalFrame& runway, const TouchdownLimits& limits)
+           const world::FieldFrame& runway, const TouchdownLimits& limits)
         : start_(start), runway_(runway), limits_(limits), simulation_(aircraft, start.state) {}
 
     std::optional<CrashCause> judge_step(const simulation::SurfaceQuery& ground);
 
     FlightStart start_;
-    simulation::LocalFrame runway_;
+    world::FieldFrame runway_;
     TouchdownLimits limits_;
     simulation::AircraftSimulation simulation_;
     double airborne_s_ = 0.0;

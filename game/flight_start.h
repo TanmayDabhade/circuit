@@ -2,7 +2,7 @@
 
 #include "engine/core/result.h"
 #include "simulation/aircraft_simulation.h"
-#include "simulation/geodesy.h"
+#include "world/field_frame.h"
 
 #include <optional>
 #include <string_view>
@@ -10,9 +10,9 @@
 namespace circuit::game {
 
 enum class StartPlace {
-    kRunway, ///< Standing on the centreline at the south end, facing north.
+    kRunway, ///< Standing on the centreline at the near end, facing along the runway.
     kStand,  ///< Parked at the middle of the apron, facing the taxiway.
-    kAir,    ///< Level flight 600 m up, 6 km south of the runway's middle, towards it.
+    kAir,    ///< Level flight 600 m above the field, 6 km before the runway's middle, towards it.
 };
 
 /// "runway", "stand" or "air".
@@ -24,10 +24,9 @@ struct FlightStart {
     simulation::AircraftControls levers; ///< Throttle, flaps and gear that go with the state.
 };
 
-/// `airfield` is the frame of the runway's middle, with -Z along the runway to the north. Fails if the
-/// aircraft cannot fly level at the start's speed.
+/// `airfield` is the frame of the runway. Fails if the aircraft cannot fly level at the start's speed.
 core::Result<FlightStart> flight_start(StartPlace place, const simulation::AircraftConfiguration& aircraft,
-                                       const simulation::LocalFrame& airfield,
+                                       const world::FieldFrame& airfield,
                                        const simulation::SurfaceQuery& ground);
 
 } // namespace circuit::game

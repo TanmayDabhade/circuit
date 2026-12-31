@@ -17,7 +17,7 @@ struct FixedView {
     double distance_m;
 };
 
-// The aircraft faces north, so the camera at azimuth 0 sees its nose.
+// From the direction of the nose, so the camera at azimuth 0 sees it.
 constexpr std::array<FixedView, 7> kViews = {{
     {"quarter", input::Key::k1, -38.0, 12.0, 19.0},
     {"left", input::Key::k2, -90.0, 4.0, 21.0},
@@ -38,7 +38,8 @@ constexpr double kSteepestRad = glm::radians(89.0);
 
 } // namespace
 
-OrbitCamera::OrbitCamera(const glm::dvec3& subject) : subject_(subject), target_(subject) {
+OrbitCamera::OrbitCamera(const glm::dvec3& subject, double heading_rad)
+    : subject_(subject), heading_rad_(heading_rad), target_(subject) {
     select_view(kViews.front().name);
 }
 
@@ -50,7 +51,7 @@ void OrbitCamera::select_view(std::string_view name) {
     for (const FixedView& view : kViews) {
         if (view.name == name) {
             target_ = subject_;
-            azimuth_rad_ = glm::radians(view.azimuth_deg);
+            azimuth_rad_ = heading_rad_ + glm::radians(view.azimuth_deg);
             elevation_rad_ = glm::radians(view.elevation_deg);
             distance_m_ = view.distance_m;
         }
@@ -62,12 +63,18 @@ bool OrbitCamera::selects_view(const input::InputState& input) {
            std::ranges::any_of(kViews, [&](const FixedView& view) { return input.pressed(view.key); });
 }
 
-void OrbitCamera::follow(const glm::dvec3& subject) {
+void OrbitCamera::follow(const glm::dvec3& subject, double heading_rad) {
+    heading_rad_ = heading_rad;
     target_ += subject - subject_;
     subject_ = subject;
 }
 
-void OrbitCamera::update(const input::InputState& input, double elapsed_s) {
+void OrbitCamera::carry(const glm::dmat4& new_from_old) {
+    target_ = glm::dvec3(new_from_old * glm::dvec4(target_, 1.0));
+    subject_ = glm::dvec3(new_from_old * glm::dvec4(subject_, 1.0));
+}
+
+void OrbitCamera::update(const input::InputState& input, double elapsed_s, const GroundHeight& ground) {
     using input::Key;
     for (const FixedView& view : kViews) {
         if (input.pressed(view.key)) {
@@ -91,10 +98,12 @@ void OrbitCamera::update(const input::InputState& input, double elapsed_s) {
     target_ += forward * (static_cast<double>(input.axis(Key::kS, Key::kW)) * pan_m);
     target_ += right * (static_cast<double>(input.axis(Key::kA, Key::kD)) * pan_m);
     target_.y += static_cast<double>(input.axis(Key::kQ, Key::kE)) * pan_m;
-    target_.y = std::max(target_.y, 0.0);
+    target_.y = std::max(target_.y, ground(target_));
 
     // Keep the camera above the ground by limiting how far it can swing down.
-    const double lowest = std::asin(std::clamp((kLowestCameraM - target_.y) / distance_m_, -1.0, 1.0));
+    elevation_rad_ = std::clamp(elevation_rad_, -kSteepestRad, kSteepestRad);
+    const double floor_m = ground(position()) + kLowestCameraM;
+    const double lowest = std::asin(std::clamp((floor_m - target_.y) / distance_m_, -1.0, 1.0));
     elevation_rad_ = std::clamp(elevation_rad_, std::max(lowest, -kSteepestRad), kSteepestRad);
 }
 

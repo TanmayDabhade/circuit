@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <glm/gtc/type_precision.hpp>
 #include <glm/vec2.hpp>
 #include <glm/vec3.hpp>
 #include <vector>
@@ -13,6 +14,8 @@ struct MeshData {
     std::vector<glm::vec3> positions;
     std::vector<glm::vec3> normals;
     std::vector<glm::vec2> uvs;
+    /// None, or one for each vertex. What the channels mean is between the mesh and its material.
+    std::vector<glm::u8vec4> colors;
     std::vector<std::uint32_t> indices;
 };
 

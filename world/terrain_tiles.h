@@ -40,7 +40,8 @@ struct TerrainTile {
     /// Positions are ECEF axes relative to the centre. The grid comes first, row by row from the north-west;
     /// then a skirt that hangs from the edges and hides cracks to neighbours of other levels. UVs are metres
     /// east and south, less a multiple of 4,096 that keeps them small, so textures that repeat within that
-    /// continue across tiles.
+    /// continue across tiles. Colours say what covers the ground, each from none to all: forest (red), sand
+    /// (green), snow (blue), water (alpha).
     core::MeshData mesh;
 };
 

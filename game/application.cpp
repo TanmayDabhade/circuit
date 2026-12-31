@@ -86,7 +86,9 @@ core::Result<void> run_headless(const CommandLine& options, rendering::GraphicsQ
     if (!scene) {
         return scene.error();
     }
-    FlightCameras camera(scene.value().aircraft_pose());
+    FlightCameras camera(scene.value().aircraft_pose(), [&scene](const glm::dvec3& position_m) {
+        return scene.value().ground_height_m(position_m);
+    });
     camera.select_view(options.view);
 
     auto controls = create_controls(options, scene.value());
@@ -97,7 +99,12 @@ core::Result<void> run_headless(const CommandLine& options, rendering::GraphicsQ
     const int frames = options.frames.value_or(1);
     for (int frame = 1; frame <= frames; ++frame) {
         scene.value().step(controls.value().next(no_keys));
-        scene.value().present(1.0);
+        if (const auto moved = scene.value().present(1.0)) {
+            camera.carry(*moved);
+        }
+        if (const auto updated = scene.value().update_landscape(Landscape::Wait::kForAllTiles); !updated) {
+            return updated.error();
+        }
         camera.update(no_keys, simulation::kStepSeconds, scene.value().aircraft_pose());
         renderer.value().set_camera(camera.view());
         const bool last = frame == frames;
@@ -138,7 +145,9 @@ core::Result<void> run_windowed(const CommandLine& options, const Settings& sett
         return loaded_scene.error();
     }
     AirfieldScene& scene = loaded_scene.value();
-    FlightCameras camera(scene.aircraft_pose());
+    FlightCameras camera(scene.aircraft_pose(), [&scene](const glm::dvec3& position_m) {
+        return scene.ground_height_m(position_m);
+    });
     camera.select_view(options.view);
 
     core::FixedStepScheduler scheduler(simulation::kStepsPerSecond);
@@ -264,7 +273,12 @@ core::Result<void> run_windowed(const CommandLine& options, const Settings& sett
             std::this_thread::sleep_for(kHiddenPollInterval);
             continue;
         }
-        scene.present(frame.interpolation);
+        if (const auto moved = scene.present(frame.interpolation)) {
+            camera.carry(*moved);
+        }
+        if (const auto updated = scene.update_landscape(Landscape::Wait::kNo); !updated) {
+            return updated.error();
+        }
         if (show_panel && now >= next_panel) {
             show_panel = window.show_panel(instrument_panel(scene.displayed_state()));
             next_panel = now + std::chrono::milliseconds(50);

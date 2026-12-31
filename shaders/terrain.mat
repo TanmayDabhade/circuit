@@ -1,0 +1,83 @@
+// Land and sea. UV0 is metres east and south, less any multiple of 4,096: every pattern here must repeat within
+// that, or it breaks between tiles. The vertex colour is the cover: forest, sand, snow, water.
+material {
+    name : terrain,
+    apiLevel : 2,
+    shadingModel : lit,
+    blending : opaque,
+    flipUV : false,
+    requires : [ uv0, tangents, color ],
+    parameters : [
+        { type : sampler2d, name : colorMap },
+        { type : sampler2d, name : normalMap, format : float }
+    ]
+}
+
+fragment {
+#include "noise.glsl"
+
+    // Average linear luminance of ground_color.jpg.
+    const float kTextureMean = 0.28;
+
+    // Noise with cells of `size` metres, which must divide 4,096. Fades to its average once cells are smaller
+    // than a pixel.
+    float pattern(highp vec2 metres, float size) {
+        highp vec2 p = metres / size;
+        float footprint = max(length(dFdx(p)), length(dFdy(p)));
+        return mix(periodic_noise(p, 4096.0 / size), 0.5, smoothstep(0.4, 1.2, footprint));
+    }
+
+    void material(inout MaterialInputs material) {
+        highp vec2 metres = getUV0();
+        // One texture at two scales, one of them turned, so its repetition does not show. Larger shapes come from
+        // noise: a texture repeated every few dozen metres looks woven from the air.
+        highp vec2 near = metres / 4.0;
+        highp vec2 turned = vec2(0.8 * metres.x - 0.6 * metres.y, 0.6 * metres.x + 0.8 * metres.y) / 6.4;
+        vec3 color = 0.5 * (texture(materialParams_colorMap, near).rgb + texture(materialParams_colorMap, turned).rgb);
+        float patches = pattern(metres, 64.0) * 0.6 + pattern(metres, 256.0) * 0.4;
+
+        vec4 cover = getColor();
+        // Borders between covers wander, or they would show the mesh.
+        float wander = pattern(metres, 32.0) * 0.5 + pattern(metres, 128.0) * 0.5 - 0.5;
+        float forest = smoothstep(0.35, 0.65, cover.r + wander * 0.9);
+        float sand = smoothstep(0.3, 0.7, cover.g + wander * 0.5);
+        float snow = smoothstep(0.35, 0.65, cover.b + wander * 0.6);
+        float water = smoothstep(0.45, 0.55, cover.a);
+        // Rock where nothing holds on: slopes from 0.10 to 0.28, as in the reference simulator.
+        float level = clamp(getWorldGeometricNormalVector().y, 0.0, 1.0);
+        float rock = smoothstep(0.10, 0.28, 1.0 - level + wander * 0.06);
+
+        vec3 ground_normal = texture(materialParams_normalMap, near).xyz * 2.0 - 1.0;
+        // Ripples from the slope of two noises.
+        highp vec2 ripple = vec2(pattern(metres, 2.0) - pattern(metres + vec2(0.5, 0.0), 2.0),
+                                 pattern(metres, 2.0) - pattern(metres + vec2(0.0, 0.5), 2.0)) * 0.10 +
+                            vec2(pattern(metres, 16.0) - pattern(metres + vec2(4.0, 0.0), 16.0),
+                                 pattern(metres, 16.0) - pattern(metres + vec2(0.0, 4.0), 16.0)) * 0.05;
+        material.normal = normalize(mix(ground_normal, vec3(ripple, 1.0), max(water, snow * 0.7)));
+        prepareMaterial(material);
+
+        // The photograph supplies structure from close up; the colour is set here, by cover. From farther away only its
+        // repetition would show.
+        const vec3 luma = vec3(0.2126, 0.7152, 0.0722);
+        float distant = smoothstep(0.03, 0.25, max(length(dFdx(metres)), length(dFdy(metres))));
+        float structure = clamp(mix(dot(color, luma) / kTextureMean, 1.0, distant) * mix(0.75, 1.25, pattern(metres, 16.0) * 0.6 + pattern(metres, 128.0) * 0.4), 0.3, 2.5);
+        vec3 grass = mix(vec3(0.115, 0.105, 0.052), vec3(0.058, 0.082, 0.030), patches);
+        // Crowns of trees, dark between them.
+        float crowns = mix(pattern(metres, 8.0), pattern(metres, 32.0), 0.35);
+        vec3 trees = vec3(0.020, 0.036, 0.015) * mix(0.45, 1.6, crowns);
+        vec3 beach = mix(vec3(0.33, 0.26, 0.16), vec3(0.40, 0.32, 0.21), patches);
+        vec3 stone = mix(vec3(0.11, 0.10, 0.09), vec3(0.19, 0.175, 0.16), pattern(metres, 32.0) * 0.6 + pattern(metres, 8.0) * 0.4);
+
+        vec3 land = mix(grass, trees / structure, forest); // Trees bring their own structure.
+        land = mix(land, beach * mix(1.0 / structure, 1.0, 0.4), sand);
+        land = mix(land, stone, rock);
+        land *= structure;
+        land = mix(land, vec3(0.78, 0.80, 0.84), snow * (1.0 - smoothstep(0.35, 0.55, 1.0 - level)));
+
+        vec3 sea = mix(vec3(0.006, 0.022, 0.032), vec3(0.010, 0.030, 0.038), pattern(metres, 256.0));
+        material.baseColor.rgb = mix(land, sea, water);
+        // Ripples too small to draw still spread the reflection.
+        material.roughness = mix(1.0, 0.22, water);
+        material.reflectance = mix(0.3, 0.35, water);
+    }
+}

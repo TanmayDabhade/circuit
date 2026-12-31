@@ -44,6 +44,7 @@
 #include <gltfio/ResourceLoader.h>
 #include <gltfio/TextureProvider.h>
 #include <gltfio/materials/uberarchive.h>
+#include <map>
 #include <math/half.h>
 #include <math/mat4.h>
 #include <numbers>
@@ -115,6 +116,7 @@ struct GroundMesh {
     FilamentPtr<filament::VertexBuffer> vertices;
     FilamentPtr<filament::IndexBuffer> indices;
     ScopedEntity entity; ///< Destroyed first.
+    bool visible = true;
 };
 
 struct ModelNode {
@@ -179,7 +181,8 @@ struct Renderer::Impl {
     FilamentPtr<Texture>
         placeholder_texture; ///< One texel, for samplers that shaders declare but do not read.
     std::vector<LoadedMaterial> materials;
-    std::vector<GroundMesh> ground_meshes;
+    std::map<std::size_t, GroundMesh> ground_meshes;
+    std::size_t next_ground_mesh = 0;
 
     std::unique_ptr<gltfio::MaterialProvider, MaterialProviderDeleter> model_materials;
     std::unique_ptr<utils::NameComponentManager> names;
@@ -205,7 +208,9 @@ core::Result<Renderer> Renderer::create(const Target& target, GraphicsQuality qu
     constexpr const char* kRequirement =
         "Circuit needs a graphics processor and driver with Vulkan 1.1 support";
 #endif
-    Engine* engine = Engine::Builder().backend(kBackend).build();
+    Engine::Config config;
+    config.driverHandleArenaSizeMB = 32; // Each of up to 1,500 terrain tiles has several buffers.
+    Engine* engine = Engine::Builder().backend(kBackend).config(&config).build();
     if (engine == nullptr) {
         return core::Error{std::format("Could not start the graphics device. {}.", kRequirement)};
     }
@@ -302,7 +307,7 @@ void Renderer::Impl::configure_view(float refresh_rate_hz) {
 
 void Renderer::Impl::update_projection() {
     constexpr double kNearM = 0.2;
-    constexpr double kFarM = 100'000.0; // For culling only; the depth range itself is infinite.
+    constexpr double kFarM = 1'000'000.0; // For culling only; the depth range itself is infinite.
     const double aspect = static_cast<double>(size_px.x) / static_cast<double>(size_px.y);
     camera->setProjection(glm::degrees(vertical_fov_rad), aspect, kNearM, kFarM);
 }
@@ -403,10 +408,10 @@ void Renderer::set_sun(const glm::vec3& to_sun) {
                                                                Texture::Type::HALF));
     filament::FogOptions fog;
     fog.enabled = true;
-    fog.density = 1.5e-4F; // About 95% opaque at 20 km.
+    fog.density = 5e-5F; // A clear day: about 95% opaque at 60 km near the ground.
     fog.heightFalloff = 1.0F / 1200.0F;
     fog.skyColor = haze.get();
-    fog.cutOffDistance = 200'000.0F; // Excludes the sky, which already contains its own haze.
+    fog.cutOffDistance = 5e6F; // Excludes the sky, which already contains its own haze.
     r.view->setFogOptions(fog);
     r.haze = std::move(haze); // Only now is the previous one unused.
 
@@ -491,12 +496,12 @@ core::Result<MaterialId> Renderer::load_material(const std::filesystem::path& fi
     return MaterialId{r.materials.size() - 1};
 }
 
-core::Result<void> Renderer::add_ground_mesh(const core::MeshData& mesh, MaterialId material) {
+core::Result<GroundMeshId> Renderer::add_ground_mesh(const core::MeshData& mesh, MaterialId material) {
     Impl& r = *impl_;
     Engine& engine = *r.engine;
     const std::size_t count = mesh.positions.size();
     if (count == 0 || mesh.normals.size() != count || mesh.uvs.size() != count || mesh.indices.empty() ||
-        mesh.indices.size() % 3 != 0) {
+        mesh.indices.size() % 3 != 0 || (!mesh.colors.empty() && mesh.colors.size() != count)) {
         return core::Error{"A mesh is empty or its arrays disagree in length."};
     }
 
@@ -518,21 +523,28 @@ core::Result<void> Renderer::add_ground_mesh(const core::MeshData& mesh, Materia
 
     using filament::IndexBuffer;
     using filament::VertexBuffer;
-    GroundMesh result{
-        own(engine,
-            VertexBuffer::Builder()
-                .vertexCount(static_cast<std::uint32_t>(count))
-                .bufferCount(3)
-                .attribute(filament::VertexAttribute::POSITION, 0, VertexBuffer::AttributeType::FLOAT3)
-                .attribute(filament::VertexAttribute::TANGENTS, 1, VertexBuffer::AttributeType::SHORT4)
-                .normalized(filament::VertexAttribute::TANGENTS)
-                .attribute(filament::VertexAttribute::UV0, 2, VertexBuffer::AttributeType::FLOAT2)
-                .build(engine)),
-        own(engine, IndexBuffer::Builder()
-                        .indexCount(static_cast<std::uint32_t>(mesh.indices.size()))
-                        .bufferType(IndexBuffer::IndexType::UINT)
-                        .build(engine)),
-        ScopedEntity(engine)};
+    static_assert(sizeof(glm::u8vec4) == 4);
+    const bool colored = !mesh.colors.empty();
+    VertexBuffer::Builder vertices;
+    vertices.vertexCount(static_cast<std::uint32_t>(count))
+        .bufferCount(colored ? 4 : 3)
+        .attribute(filament::VertexAttribute::POSITION, 0, VertexBuffer::AttributeType::FLOAT3)
+        .attribute(filament::VertexAttribute::TANGENTS, 1, VertexBuffer::AttributeType::SHORT4)
+        .normalized(filament::VertexAttribute::TANGENTS)
+        .attribute(filament::VertexAttribute::UV0, 2, VertexBuffer::AttributeType::FLOAT2);
+    if (colored) {
+        vertices.attribute(filament::VertexAttribute::COLOR, 3, VertexBuffer::AttributeType::UBYTE4)
+            .normalized(filament::VertexAttribute::COLOR);
+    }
+    GroundMesh result{own(engine, vertices.build(engine)),
+                      own(engine, IndexBuffer::Builder()
+                                      .indexCount(static_cast<std::uint32_t>(mesh.indices.size()))
+                                      .bufferType(IndexBuffer::IndexType::UINT)
+                                      .build(engine)),
+                      ScopedEntity(engine)};
+    if (colored) {
+        result.vertices->setBufferAt(engine, 3, buffer_from<VertexBuffer::BufferDescriptor>(mesh.colors));
+    }
     result.vertices->setBufferAt(engine, 0, buffer_from<VertexBuffer::BufferDescriptor>(mesh.positions));
     result.vertices->setBufferAt(engine, 1, buffer_from<VertexBuffer::BufferDescriptor>(std::move(tangents)));
     result.vertices->setBufferAt(engine, 2, buffer_from<VertexBuffer::BufferDescriptor>(mesh.uvs));
@@ -554,9 +566,35 @@ core::Result<void> Renderer::add_ground_mesh(const core::MeshData& mesh, Materia
         .castShadows(false)
         .receiveShadows(true)
         .build(engine, result.entity.get());
+    engine.getTransformManager().create(result.entity.get());
     r.scene->addEntity(result.entity.get());
-    r.ground_meshes.push_back(std::move(result));
-    return {};
+    const GroundMeshId id{r.next_ground_mesh++};
+    r.ground_meshes.emplace(id.number, std::move(result));
+    return id;
+}
+
+void Renderer::set_ground_transform(GroundMeshId mesh, const glm::dmat4& render_from_mesh) {
+    filament::TransformManager& transforms = impl_->engine->getTransformManager();
+    transforms.setTransform(transforms.getInstance(impl_->ground_meshes.at(mesh.number).entity.get()),
+                            to_filament(render_from_mesh));
+}
+
+void Renderer::set_ground_visible(GroundMeshId mesh, bool visible) {
+    GroundMesh& target = impl_->ground_meshes.at(mesh.number);
+    if (target.visible == visible) {
+        return;
+    }
+    target.visible = visible;
+    if (visible) {
+        impl_->scene->addEntity(target.entity.get());
+    } else {
+        impl_->scene->remove(target.entity.get());
+    }
+}
+
+void Renderer::remove_ground_mesh(GroundMeshId mesh) {
+    impl_->scene->remove(impl_->ground_meshes.at(mesh.number).entity.get());
+    impl_->ground_meshes.erase(mesh.number);
 }
 
 core::Result<ModelId> Renderer::load_model(const std::filesystem::path& file) {
