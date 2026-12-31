@@ -30,7 +30,8 @@ core::Result<FlightPlan> flight_plan(const CommandLine& options, std::span<const
 struct AircraftChoice {
     std::string id;
     std::string name;
-    bool has_model = false; ///< Without a 3D model it cannot be flown in the game.
+    simulation::AircraftConfiguration configuration; ///< Without stores.
+    bool has_model = false;                          ///< Without a 3D model it cannot be flown in the game.
 };
 
 /// All aircraft in `folder`, which is assets/aircraft, the flyable ones first.

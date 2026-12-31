@@ -17,6 +17,8 @@ struct TextColor {
     float g = 1.0F;
     float b = 1.0F;
     float a = 1.0F;
+
+    bool operator==(const TextColor&) const = default;
 };
 
 /// A picture to write and draw on, transparent at first. Letters are lines of our own design, sharp at every

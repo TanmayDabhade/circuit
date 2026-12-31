@@ -1,0 +1,34 @@
+#include "game/key_list.h"
+
+#include <array>
+
+namespace circuit::game {
+namespace {
+
+constexpr std::array<std::pair<std::string_view, std::string_view>, 17> kKeys{{
+    {"Down, Up", "Nose up, nose down"},
+    {"Left, Right", "Roll"},
+    {"Z, X", "Rudder and nose wheel"},
+    {"= and -", "Throttle up and down"},
+    {"] and [", "Flaps down and up"},
+    {"G", "Landing gear"},
+    {"B", "Brakes"},
+    {"T", "Call the tower"},
+    {"M, Shift M", "Map, and its next page"},
+    {"1 to 0", "Views; 9 is the cockpit"},
+    {"Mouse, wheel", "Look around, closer or farther"},
+    {"W A S D Q E, R", "Lean the head in the cockpit, and back"},
+    {"Click", "Switches and gear handle in the cockpit"},
+    {"H", "Instruments"},
+    {"F", "Fullscreen"},
+    {"Backspace", "Start again"},
+    {"Esc", "Pause and menu"},
+}};
+
+} // namespace
+
+std::span<const std::pair<std::string_view, std::string_view>> key_list() {
+    return kKeys;
+}
+
+} // namespace circuit::game

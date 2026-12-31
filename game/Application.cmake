@@ -2,6 +2,8 @@
 # one, so resource lookup is the same code path in both.
 add_executable(circuit main.cpp application.cpp airfield_scene.cpp landscape.cpp hud_layer.cpp
     map_layer.cpp
+    panel_layer.cpp
+    hangar_scene.cpp
     cockpit.cpp)
 set_target_properties(circuit PROPERTIES OUTPUT_NAME Circuit)
 target_compile_definitions(circuit PRIVATE CIRCUIT_VERSION="${PROJECT_VERSION}")

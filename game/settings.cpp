@@ -6,10 +6,8 @@
 #include "game/command_line.h"
 
 #include <format>
-#include <fstream>
 #include <string>
 #include <string_view>
-#include <system_error>
 
 namespace circuit::game {
 namespace {
@@ -87,25 +85,7 @@ core::Result<Settings> load_settings(const std::filesystem::path& path) {
 }
 
 core::Result<void> save_settings(const Settings& settings, const std::filesystem::path& path) {
-    std::filesystem::path unfinished = path;
-    unfinished += ".new";
-    const auto failed = [&](const std::string& reason) {
-        std::error_code ignored;
-        std::filesystem::remove(unfinished, ignored);
-        return core::Error{std::format("Could not save {}: {}", core::to_utf8(path), reason)};
-    };
-    std::ofstream file(unfinished, std::ios::trunc);
-    file << file_text(settings);
-    file.close();
-    if (file.fail()) {
-        return failed("writing failed");
-    }
-    std::error_code error;
-    std::filesystem::rename(unfinished, path, error); // Replaces what is there, on Windows too.
-    if (error) {
-        return failed(error.message());
-    }
-    return {};
+    return core::replace_file(path, file_text(settings));
 }
 
 } // namespace circuit::game

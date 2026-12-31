@@ -49,7 +49,8 @@ core::Result<std::vector<AircraftChoice>> load_aircraft_choices(const std::files
         if (!configuration) {
             return configuration.error();
         }
-        choices.push_back({std::string(known.id), configuration.value().name, known.has_model});
+        choices.push_back(
+            {std::string(known.id), configuration.value().name, configuration.value(), known.has_model});
     }
     return choices;
 }
