@@ -97,6 +97,8 @@ std::string_view describe(platform::HeadTracker::State state) {
     switch (state) {
     case kUnsupported:
         break;
+    case kNotOffered:
+        return "THIS MAC DOES NOT OFFER THE SENSORS";
     case kOff:
         return "AIRPODS PRO, MAX, 3 AND LATER, SOME BEATS";
     case kNeedsFinder:
@@ -107,6 +109,27 @@ std::string_view describe(platform::HeadTracker::State state) {
         return "WAITING FOR HEADPHONES";
     case kTracking:
         return "TRACKING. R LOOKS AHEAD IN THE COCKPIT";
+    }
+    return {};
+}
+
+/// The same during a flight, when head tracking is switched on.
+std::string_view flight_message(platform::HeadTracker::State state) {
+    using enum platform::HeadTracker::State;
+    switch (state) {
+    case kUnsupported:
+    case kOff:
+        break;
+    case kNotOffered:
+        return "Head tracking: this Mac does not offer the sensors";
+    case kNeedsFinder:
+        return "Head tracking: open Circuit from the Finder, not from a terminal";
+    case kNotAllowed:
+        return "Head tracking: allow it in System Settings, Privacy, Motion";
+    case kNoHeadphones:
+        return "Head tracking: waiting for headphones";
+    case kTracking:
+        return "Head tracking works. 9 is the cockpit, R looks ahead";
     }
     return {};
 }
@@ -440,6 +463,7 @@ core::Result<Next> WindowedGame::fly() {
     std::string shown_outcome;
     std::string announcement; ///< Shown until announced_until.
     Clock::time_point announced_until = Clock::now();
+    auto head_state = platform::HeadTracker::State::kOff;
     Clock::time_point next_message = Clock::now();
     Clock::time_point next_readout = Clock::now();
     bool show_panel = false;
@@ -625,6 +649,14 @@ core::Result<Next> WindowedGame::fly() {
         hud.update(window.pixel_size(), menu);
         const double head_gain = menu.settings().head_tracking_gain;
         head_tracker_.listen(head_gain > 0.0);
+        if (const auto state = head_tracker_.state(); !in_menu && state != head_state) {
+            head_state = state;
+            if (const std::string_view message = flight_message(state); !message.empty()) {
+                announcement = message;
+                announced_until = now + kAnnouncementTime;
+                next_message = now;
+            }
+        }
         camera.track_head(head_gain > 0.0 ? head_tracker_.attitude() : std::nullopt, head_gain,
                           std::chrono::duration<double>(elapsed).count());
         camera.update(flight_input, std::chrono::duration<double>(elapsed).count(), scene.aircraft_pose());

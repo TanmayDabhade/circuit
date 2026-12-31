@@ -5,6 +5,7 @@
 #import <AvailabilityMacros.h>
 #import <CoreMotion/CoreMotion.h>
 #import <Foundation/Foundation.h>
+#include <algorithm>
 #include <chrono>
 #include <unistd.h>
 
@@ -19,10 +20,47 @@ using Clock = std::chrono::steady_clock;
 /// Samples come some 25 times per second; without one for this long the headphones are off or elsewhere.
 constexpr std::chrono::seconds kStale{2};
 
+/// The first sample can take more than ten seconds. After this long without one the connection is stuck, and
+/// only a new manager gets out of that.
+constexpr std::chrono::seconds kStuck{30};
+
 struct Sample {
     glm::dquat attitude{1.0, 0.0, 0.0, 0.0};
+    double timestamp_s = 0.0; ///< The system's, to tell a new one.
     std::optional<Clock::time_point> at;
+
+    void take(CMDeviceMotion* motion) {
+        if (motion == nil || motion.timestamp == timestamp_s) {
+            return;
+        }
+        // Apple's axes on the head are x right, y ahead, z up.
+        const CMQuaternion q = motion.attitude.quaternion;
+        attitude = glm::dquat(q.w, q.x, q.z, -q.y);
+        timestamp_s = motion.timestamp;
+        at = Clock::now();
+    }
 };
+
+const char* name_of(HeadTracker::State state) {
+    using enum HeadTracker::State;
+    switch (state) {
+    case kUnsupported:
+        return "this system is too old";
+    case kNotOffered:
+        return "this Mac does not offer the sensors";
+    case kOff:
+        return "off";
+    case kNeedsFinder:
+        return "started from a terminal, so macOS would end the program; open it from the Finder";
+    case kNotAllowed:
+        return "not allowed, or macOS is still asking";
+    case kNoHeadphones:
+        return "allowed, but no headphones send motion to this Mac";
+    case kTracking:
+        return "tracking";
+    }
+    return "";
+}
 
 bool may_ask() {
     // Opened by the Finder or the Dock the parent is launchd, process 1. From a terminal macOS looks for the
@@ -40,14 +78,34 @@ struct HeadTracker::Impl {
     bool on = false;
     bool running = false;
     bool was_authorized = false;
+    Clock::time_point began;
+    State logged = State::kOff;
+
+    void stop() API_AVAILABLE(macos(14.0)) {
+        [static_cast<CMHeadphoneMotionManager*>(manager) stopDeviceMotionUpdates];
+        manager = [[CMHeadphoneMotionManager alloc] init];
+        running = false;
+        sample->at.reset();
+    }
+    void start() API_AVAILABLE(macos(14.0)) {
+        running = true;
+        began = Clock::now();
+        const std::shared_ptr<Sample> shared = sample;
+        [static_cast<CMHeadphoneMotionManager*>(manager)
+            startDeviceMotionUpdatesToQueue:NSOperationQueue.mainQueue
+                                withHandler:^(CMDeviceMotion* motion, NSError* error) {
+                                  shared->take(motion);
+                                  if (error != nil) {
+                                      core::log_warning("Headphone motion: {}",
+                                                        error.localizedDescription.UTF8String);
+                                  }
+                                }];
+    }
 };
 
 HeadTracker::HeadTracker() : impl_(std::make_unique<Impl>()) {
     if (@available(macOS 14.0, *)) {
-        CMHeadphoneMotionManager* manager = [[CMHeadphoneMotionManager alloc] init];
-        if (manager.deviceMotionAvailable) {
-            impl_->manager = manager;
-        }
+        impl_->manager = [[CMHeadphoneMotionManager alloc] init];
     }
 }
 
@@ -57,48 +115,36 @@ HeadTracker::~HeadTracker() {
 
 void HeadTracker::listen(bool on) {
     if (@available(macOS 14.0, *)) {
-        CMHeadphoneMotionManager* manager = impl_->manager;
-        if (manager == nil) {
-            return;
-        }
-        impl_->on = on;
+        Impl& impl = *impl_;
+        impl.on = on;
         const CMAuthorizationStatus status = [CMHeadphoneMotionManager authorizationStatus];
         const bool authorized = status == CMAuthorizationStatusAuthorized;
-        // Updates that began before the player's answer do not deliver after it.
-        const bool answered = impl_->running && authorized && !impl_->was_authorized;
-        if (impl_->running && (!on || answered)) {
-            [manager stopDeviceMotionUpdates];
-            impl_->running = false;
-            impl_->sample->at.reset();
+        if (impl.running) {
+            // The latest one, should the window not have let the main queue run.
+            impl.sample->take(static_cast<CMHeadphoneMotionManager*>(impl.manager).deviceMotion);
+            // Updates that began before the player's answer do not deliver after it.
+            const bool answered = authorized && !impl.was_authorized;
+            const Clock::time_point heard = std::max(impl.began, impl.sample->at.value_or(impl.began));
+            const bool stuck = authorized && Clock::now() - heard > kStuck;
+            if (!on || answered || stuck) {
+                impl.stop();
+            }
         }
         const bool can_start = authorized || (status == CMAuthorizationStatusNotDetermined && may_ask());
-        if (on && !impl_->running && can_start) {
-            impl_->running = true;
-            impl_->was_authorized = authorized;
-            const std::shared_ptr<Sample> sample = impl_->sample;
-            [manager startDeviceMotionUpdatesToQueue:NSOperationQueue.mainQueue
-                                         withHandler:^(CMDeviceMotion* motion, NSError* error) {
-                                           if (motion == nil) {
-                                               if (error != nil) {
-                                                   core::log_warning("Headphone motion: {}",
-                                                                     error.localizedDescription.UTF8String);
-                                               }
-                                               return;
-                                           }
-                                           // Apple's axes on the head are x right, y ahead, z up.
-                                           const CMQuaternion q = motion.attitude.quaternion;
-                                           sample->attitude = glm::dquat(q.w, q.x, q.z, -q.y);
-                                           sample->at = Clock::now();
-                                         }];
+        if (on && !impl.running && can_start &&
+            static_cast<CMHeadphoneMotionManager*>(impl.manager).deviceMotionAvailable) {
+            impl.was_authorized = authorized;
+            impl.start();
+        }
+        if (const State now = state(); now != impl.logged) {
+            impl.logged = now;
+            core::log_info("Head tracking: {}", name_of(now));
         }
     }
 }
 
 HeadTracker::State HeadTracker::state() const {
     if (@available(macOS 14.0, *)) {
-        if (impl_->manager == nil) {
-            return State::kUnsupported;
-        }
         if (!impl_->on) {
             return State::kOff;
         }
@@ -106,6 +152,9 @@ HeadTracker::State HeadTracker::state() const {
             return State::kTracking;
         }
         const CMAuthorizationStatus status = [CMHeadphoneMotionManager authorizationStatus];
+        if (!static_cast<CMHeadphoneMotionManager*>(impl_->manager).deviceMotionAvailable) {
+            return State::kNotOffered;
+        }
         if (status == CMAuthorizationStatusAuthorized) {
             return State::kNoHeadphones;
         }
