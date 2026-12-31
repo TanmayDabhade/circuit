@@ -45,6 +45,7 @@ enum class Key {
     kComma,
     kPeriod,
     kH,
+    kM,
     kF3,
     kF12,
     kShift,
@@ -97,6 +98,10 @@ public:
     bool down(Key key) const { return down_[index(key)]; }
     /// True only in the frame the key went down.
     bool pressed(Key key) const { return pressed_[index(key)]; }
+    /// The same without buttons, motion and wheel of the mouse, for when something over the picture uses
+    /// them.
+    InputState without_mouse() const;
+
     /// What happened to the keys in this frame, in order. Key repeat is left out.
     std::span<const KeyChange> key_changes() const { return key_changes_; }
     /// -1, 0 or 1 from a pair of keys.

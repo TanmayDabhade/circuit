@@ -86,6 +86,78 @@ void TextCanvas::line(glm::vec2 from_px, glm::vec2 to_px, float width_px, const 
     }
 }
 
+void TextCanvas::set(std::uint32_t x, std::uint32_t y, const TextColor& color) {
+    std::uint8_t* const pixel = &image_.rgba[4 * (std::size_t{y} * image_.width + x)];
+    constexpr float kFull = 255.999F; // Truncates to 255 steps of the same width.
+    pixel[0] = static_cast<std::uint8_t>(color.r * kFull);
+    pixel[1] = static_cast<std::uint8_t>(color.g * kFull);
+    pixel[2] = static_cast<std::uint8_t>(color.b * kFull);
+    pixel[3] = 255;
+}
+
+void TextCanvas::polygon(std::span<const glm::vec2> corners_px, const TextColor& color) {
+    if (corners_px.size() < 3) {
+        return;
+    }
+    glm::vec2 low = corners_px.front();
+    glm::vec2 high = low;
+    float turn = 0.0F;
+    for (std::size_t i = 0; i < corners_px.size(); ++i) {
+        const glm::vec2 a = corners_px[i];
+        const glm::vec2 b = corners_px[(i + 1) % corners_px.size()];
+        low = glm::min(low, a);
+        high = glm::max(high, a);
+        turn += a.x * b.y - a.y * b.x;
+    }
+    const float inward = turn < 0.0F ? -1.0F : 1.0F;
+    const glm::vec2 size(image_.width, image_.height);
+    const glm::ivec2 from(glm::clamp(low - 1.0F, glm::vec2(0.0F), size));
+    const glm::ivec2 to(glm::ceil(glm::clamp(high + 1.0F, glm::vec2(0.0F), size)));
+    for (int y = from.y; y < to.y; ++y) {
+        for (int x = from.x; x < to.x; ++x) {
+            const glm::vec2 centre = glm::vec2(x, y) + 0.5F;
+            float inside = 1.0F; // Distance to the nearest edge, positive within.
+            for (std::size_t i = 0; i < corners_px.size() && inside > -0.5F; ++i) {
+                const glm::vec2 a = corners_px[i];
+                const glm::vec2 along = corners_px[(i + 1) % corners_px.size()] - a;
+                const float length = glm::length(along);
+                if (length > 0.0F) {
+                    const glm::vec2 off = centre - a;
+                    inside = std::min(inside, inward * (along.x * off.y - along.y * off.x) / length);
+                }
+            }
+            blend(x, y, color, 0.5F + inside);
+        }
+    }
+}
+
+void TextCanvas::circle(glm::vec2 centre_px, float radius_px, float width_px, const TextColor& color) {
+    const float reach = radius_px + width_px / 2.0F + 1.0F;
+    for (int y = static_cast<int>(centre_px.y - reach); y <= static_cast<int>(centre_px.y + reach); ++y) {
+        for (int x = static_cast<int>(centre_px.x - reach); x <= static_cast<int>(centre_px.x + reach); ++x) {
+            const float off = std::abs(glm::distance(glm::vec2(x, y) + 0.5F, centre_px) - radius_px);
+            blend(x, y, color, 0.5F + width_px / 2.0F - off);
+        }
+    }
+}
+
+void TextCanvas::disc(glm::vec2 centre_px, float radius_px, const TextColor& color) {
+    line(centre_px, centre_px, 2.0F * radius_px, color);
+}
+
+void TextCanvas::copy(const core::Image& picture, glm::ivec2 left_top_px) {
+    const auto left = static_cast<std::size_t>(left_top_px.x);
+    const auto top = static_cast<std::size_t>(left_top_px.y);
+    if (left + picture.width > image_.width || top + picture.height > image_.height) {
+        return;
+    }
+    const std::size_t row_bytes = std::size_t{4} * picture.width;
+    for (std::size_t row = 0; row < picture.height; ++row) {
+        std::memcpy(&image_.rgba[4 * ((top + row) * image_.width + left)], &picture.rgba[row * row_bytes],
+                    row_bytes);
+    }
+}
+
 void TextCanvas::write(glm::vec2 left_top_px, float capital_px, std::string_view text,
                        const TextColor& color) {
     // Thinner lines would fade.

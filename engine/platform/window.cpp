@@ -25,6 +25,8 @@ std::optional<input::Key> key_from_scancode(SDL_Scancode code) {
     switch (code) {
     case SDL_SCANCODE_H:
         return Key::kH;
+    case SDL_SCANCODE_M:
+        return Key::kM;
     case SDL_SCANCODE_W:
         return Key::kW;
     case SDL_SCANCODE_A:

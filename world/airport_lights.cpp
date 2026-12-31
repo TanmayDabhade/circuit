@@ -23,7 +23,6 @@ constexpr double kOutsideEdgeM = 1.5;
 constexpr double kThresholdSpacingM = 3.0;
 constexpr double kCautionZoneM = 600.0;
 constexpr double kCentrelineSpacingM = 30.0;
-constexpr double kCentrelineFromM = 2000.0; ///< Shorter runways have none.
 constexpr double kCentrelineCodedM = 900.0;
 constexpr double kCentrelineRedM = 300.0;
 constexpr double kTaxiwayOutsideM = 1.0;
@@ -72,7 +71,7 @@ void add_runway(std::vector<AirportLight>& lights, const Airfield& airfield) {
             lights.push_back({Color::kGreen, Beam::kOneWay, at(right, begin, 0.1), to_pilot, kThresholdCd});
             lights.push_back({Color::kRed, Beam::kOneWay, at(right, -begin, 0.1), to_pilot, kEndCd});
         }
-        if (airfield.length_m > kCentrelineFromM) {
+        if (airfield.length_m > kCentrelineLightsFromM) {
             const int count = steps(airfield.length_m, kCentrelineSpacingM);
             for (int i = 1; i < count; ++i) {
                 const double along = -half_length + airfield.length_m * i / count;

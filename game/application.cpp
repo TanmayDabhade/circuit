@@ -15,6 +15,8 @@
 #include "game/flight_plan.h"
 #include "game/frame_statistics.h"
 #include "game/hud_layer.h"
+#include "game/map_layer.h"
+#include "game/map_tablet.h"
 #include "game/menu.h"
 #include "game/panel.h"
 #include "game/step_input.h"
@@ -164,9 +166,10 @@ public:
     WindowedGame(const CommandLine& options, const Settings& settings, const core::ResourceStore& resources,
                  const std::filesystem::path& user_directory,
                  const std::optional<std::filesystem::path>& settings_file, platform::Window& window,
-                 Menu& menu)
+                 Menu& menu, const world::TerrainFunction& world)
         : options_(&options), resources_(&resources), user_directory_(&user_directory),
-          settings_file_(&settings_file), window_(&window), menu_(&menu), saved_settings_(settings) {}
+          settings_file_(&settings_file), window_(&window), menu_(&menu), world_(&world),
+          saved_settings_(settings) {}
 
     core::Result<void> run();
 
@@ -194,6 +197,7 @@ private:
     const std::optional<std::filesystem::path>* settings_file_;
     platform::Window* window_;
     Menu* menu_;
+    const world::TerrainFunction* world_;
     Settings saved_settings_;
     input::InputState input_;
 };
@@ -279,6 +283,10 @@ core::Result<Next> WindowedGame::fly() {
         return created_renderer.error();
     }
     rendering::Renderer& renderer = created_renderer.value();
+    auto map_layer = MapLayer::load(renderer, *resources_); // Before the menu, which covers it.
+    if (!map_layer) {
+        return map_layer.error();
+    }
     auto created_hud = HudLayer::load(renderer, *resources_);
     if (!created_hud) {
         return created_hud.error();
@@ -362,6 +370,8 @@ core::Result<Next> WindowedGame::fly() {
     Clock::time_point next_message = Clock::now();
     Clock::time_point next_readout = Clock::now();
     bool show_panel = false;
+    MapTablet map(*world_, plan.airport);
+    Clock::time_point next_map = Clock::now();
     auto next_panel = Clock::now();
     int frames_drawn = 0;
     const Clock::time_point started = Clock::now();
@@ -411,7 +421,14 @@ core::Result<Next> WindowedGame::fly() {
             menu.open_pause(controls.value().may_restart());
             hud.show_message({}, false);
         }
-        const input::InputState& flight_input = in_menu ? no_input : input;
+        if (!in_menu && input.pressed(input::Key::kM) && !(map.is_open() && input.down(input::Key::kShift))) {
+            map.toggle();
+            next_map = now;
+        }
+        const bool map_has_mouse = !in_menu && map.update(input, window.pixel_size());
+        const input::InputState flight_input = in_menu         ? no_input
+                                               : map_has_mouse ? input.without_mouse()
+                                                               : input;
         if (flight_input.pressed(input::Key::kH))
             show_panel = !show_panel;
         if (events.panel_closed)
@@ -519,6 +536,12 @@ core::Result<Next> WindowedGame::fly() {
             next_readout = now + std::chrono::milliseconds(100);
             hud.show_readout(instruments(scene.displayed_state()));
         }
+        const bool map_due = now >= next_map;
+        if (map_due) {
+            next_map = now + std::chrono::milliseconds(200);
+            map.show(ownship(scene.displayed_state()), {}); // Nobody else flies yet.
+        }
+        map_layer.value().update(window.pixel_size(), map, map_due);
         hud.update(window.pixel_size(), menu);
         camera.update(flight_input, std::chrono::duration<double>(elapsed).count(), scene.aircraft_pose());
         renderer.set_camera(camera.view());
@@ -568,7 +591,7 @@ core::Result<Next> WindowedGame::fly() {
 }
 
 core::Result<void> run_windowed(const CommandLine& options, const Settings& settings, const FlightPlan& plan,
-                                std::vector<world::Airfield> airports, const core::ResourceStore& resources,
+                                const world::TerrainFunction& world, const core::ResourceStore& resources,
                                 const std::filesystem::path& user_directory,
                                 const std::optional<std::filesystem::path>& settings_file) {
     auto aircraft = load_aircraft_choices(resources.path("assets/aircraft"));
@@ -586,8 +609,9 @@ core::Result<void> run_windowed(const CommandLine& options, const Settings& sett
     }
     Settings used = settings;
     used.quality = options.quality.value_or(settings.quality);
-    Menu menu(used, plan, std::move(airports), std::move(aircraft).value());
-    return WindowedGame(options, settings, resources, user_directory, settings_file, window.value(), menu)
+    Menu menu(used, plan, world.airfields(), std::move(aircraft).value());
+    return WindowedGame(options, settings, resources, user_directory, settings_file, window.value(), menu,
+                        world)
         .run();
 }
 
@@ -607,8 +631,8 @@ core::Result<void> run_application(const CommandLine& options, const Settings& s
     }
     return options.headless
                ? run_headless(options, plan.value(), options.quality.value_or(settings.quality), resources)
-               : run_windowed(options, settings, plan.value(), world.value().airfields(), resources,
-                              user_directory, settings_file);
+               : run_windowed(options, settings, plan.value(), world.value(), resources, user_directory,
+                              settings_file);
 }
 
 } // namespace circuit::game

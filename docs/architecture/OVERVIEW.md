@@ -61,6 +61,10 @@ exit code for automated runs. A damaged settings file is reported and defaults a
 - **Terrain** is drawn from the tiles `TerrainStreamer` delivers and the pavement of all airports, both owned by
   `game/landscape`. Vertex colours say what covers the ground; `shaders/terrain.mat` turns that into colour. Runways and
   wheels use the same heights: `world/field_frame` turns runway axes to the Earth, `TerrainSurface` answers the wheels.
+- **The map tablet** (`game/map_tablet`, `game/chart`) is painted on the processor too. The relief is computed for 3 ms per
+  frame until the fine picture is ready, with a coarse one of the whole world in the meantime. The case, the lines of text
+  and each aircraft are pictures of their own, so in steady flight only the small ones are painted, five times a second.
+  `MapContact` is where other players will come in; the game passes none yet.
 - **Text** is painted on the processor into small pictures (`game/text_canvas`, `game/hud`), only when it changes. The
   renderer lays them over the finished frame in a second view, pixel for pixel and with their colours unchanged.
 - **Shadows** use four cascades (two on the low preset) up to 500 m. Known defect: a thing outside the picture casts no

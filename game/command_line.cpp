@@ -191,6 +191,8 @@ Flight keys, by position on a US keyboard
   B                             Both wheel brakes while held
   , and .                       Left, right wheel brake while held
   T                             Call the tower
+  M                             Map on and off; Shift+M turns its pages. Drag it, zoom with the
+                                wheel, and click an airfield to choose it
   Backspace                     Start again
   Esc                           Pause and open the menu
 

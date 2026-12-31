@@ -16,6 +16,9 @@ struct FontStroke {
 /// How wide the lines are drawn.
 inline constexpr float kFontStrokeWidth = 0.125F;
 
+/// A zero with a stroke through it, as wide as the plain one: the character for text_strokes().
+inline constexpr char kSlashedZero = '\x0e';
+
 /// Letters that are lines of our own design: ASCII, with a box for anything else.
 std::vector<FontStroke> text_strokes(std::string_view text);
 
