@@ -42,14 +42,15 @@ run)
     preset=macos-release
     if [[ $# -gt 0 && "$1" != -* ]]; then preset="$1"; shift; fi
     build
-    exec "build/$preset/game/Circuit.app/Contents/MacOS/Circuit" "$@"
-    ;;
-open)
-    # As the Finder does it, not as a child of the terminal: macOS gives the headphone sensors only that way.
-    [[ "$(uname -s)" == "Darwin" ]] || { echo "The application runs on macOS and Windows only." >&2; exit 2; }
-    preset="${2:-macos-release}"
-    build
-    open -n "build/$preset/game/Circuit.app"
+    app="build/$preset/game/Circuit.app"
+    if [[ $# -eq 0 ]]; then
+        # As the Finder does it: macOS gives the headphone sensors to no child of a terminal.
+        output=()
+        if [[ -t 1 ]]; then output=(--stdout "$(tty)" --stderr "$(tty)"); fi
+        exec open -n -W ${output[@]+"${output[@]}"} "$app"
+    fi
+    # Options may name files relative to this folder, which only a child of the terminal knows.
+    exec "$app/Contents/MacOS/Circuit" "$@"
     ;;
 test)
     build
@@ -85,7 +86,6 @@ tools/dev setup                    one-time preparation (Intel Macs: builds Fila
 tools/dev configure [preset]
 tools/dev build     [preset]       configures first if needed
 tools/dev run       [preset] [options for Circuit]   default preset: macos-release
-tools/dev open      [preset]                       as from the Finder; needed for head tracking on a Mac
 tools/dev test      [preset]
 tools/dev package   [preset]       writes dist/ (default preset: macos-release)
 tools/dev format | check-format | lint [preset]

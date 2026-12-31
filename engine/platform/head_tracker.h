@@ -13,7 +13,8 @@ namespace circuit::platform {
 class HeadTracker {
 public:
     enum class State {
-        kUnsupported,
+        kUnsupported, ///< By this system or its version.
+        kNotOffered,  ///< By this Mac, at the moment.
         kOff,
         /// macOS ends a program that asks for the sensors without an application around it, such as one
         /// started from a terminal. It has to be opened from the Finder.
