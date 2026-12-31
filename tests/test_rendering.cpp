@@ -6,6 +6,7 @@
 #include "game/landscape.h"
 #include "game/orbit_camera.h"
 #include "game/render_anchor.h"
+#include "halden.h"
 #include "world/approach_guidance.h"
 #include "world/field_frame.h"
 
@@ -66,7 +67,7 @@ int differing_pixels(const core::Image& a, const core::Image& b) {
 TEST_CASE("The airfield scene draws sky above ground with the aircraft between", "[rendering]") {
     rendering::Renderer renderer = make_renderer();
     const core::ResourceStore store = resources();
-    auto scene = game::AirfieldScene::load(renderer, store);
+    auto scene = game::AirfieldScene::load(renderer, store, {halden()});
     REQUIRE(scene);
     game::OrbitCamera camera(scene.value().aircraft_pose().position_m);
     camera.select_view("left");
@@ -106,7 +107,7 @@ TEST_CASE("The picture darkens after sunset but does not go black", "[rendering]
 TEST_CASE("Distant ground does not glow against the dark side of the sky at dusk", "[rendering]") {
     auto renderer = make_renderer();
     const core::ResourceStore store = resources();
-    auto scene = game::AirfieldScene::load(renderer, store);
+    auto scene = game::AirfieldScene::load(renderer, store, {halden()});
     REQUIRE(scene);
     renderer.set_sun({std::cos(-0.1F), std::sin(-0.1F), 0.0F}); // Set in the east, 6 degrees down.
     // From 50 m up, looking level to the west.
@@ -125,7 +126,7 @@ TEST_CASE("Distant ground does not glow against the dark side of the sky at dusk
 TEST_CASE("Control input moves the drawn control surfaces", "[rendering]") {
     rendering::Renderer renderer = make_renderer();
     const core::ResourceStore store = resources();
-    auto scene = game::AirfieldScene::load(renderer, store);
+    auto scene = game::AirfieldScene::load(renderer, store, {halden()});
     REQUIRE(scene);
     game::OrbitCamera camera(scene.value().aircraft_pose().position_m);
     camera.select_view("rear");

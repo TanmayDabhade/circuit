@@ -5,8 +5,10 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstring>
 #include <glm/common.hpp>
 #include <glm/geometric.hpp>
+#include <optional>
 #include <utility>
 
 namespace circuit::game {
@@ -49,9 +51,23 @@ void TextCanvas::blend(int x, int y, const TextColor& color, float coverage) {
 void TextCanvas::fill(glm::vec2 from_px, glm::vec2 to_px, const TextColor& color) {
     const glm::ivec2 from = glm::max(glm::ivec2(glm::round(from_px)), glm::ivec2(0));
     const glm::ivec2 to = glm::min(glm::ivec2(glm::round(to_px)), glm::ivec2(image_.width, image_.height));
+    // Most neighbours are alike, and copying the last result is many times faster than mixing again.
+    using Pixel = std::array<std::uint8_t, 4>;
+    std::optional<Pixel> last_before;
+    Pixel last_after{};
     for (int y = from.y; y < to.y; ++y) {
         for (int x = from.x; x < to.x; ++x) {
-            blend(x, y, color, 1.0F);
+            std::uint8_t* const pixel =
+                &image_.rgba[4 * (static_cast<std::size_t>(y) * image_.width + static_cast<std::size_t>(x))];
+            Pixel before{};
+            std::memcpy(before.data(), pixel, before.size());
+            if (before != last_before) {
+                blend(x, y, color, 1.0F);
+                last_before = before;
+                std::memcpy(last_after.data(), pixel, last_after.size());
+            } else {
+                std::memcpy(pixel, last_after.data(), last_after.size());
+            }
         }
     }
 }

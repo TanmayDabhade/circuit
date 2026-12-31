@@ -7,6 +7,15 @@
 #include <utility>
 
 namespace circuit::game {
+namespace {
+
+/// "air" at the default airport, "air@BSTR" elsewhere.
+std::string start_name(const CommandLine& options) {
+    std::string name(name_of(options.start));
+    return options.airport == CommandLine{}.airport ? name : name + "@" + options.airport;
+}
+
+} // namespace
 
 core::Result<ControlSource> ControlSource::create(const CommandLine& options, const std::string& aircraft_id,
                                                   const std::string& aircraft_sha256, int flap_settings,
@@ -30,15 +39,17 @@ core::Result<ControlSource> ControlSource::create(const CommandLine& options, co
                             "would not repeat the flight",
                             core::to_utf8(*options.replay), replay.value().aircraft_id(), aircraft_id)};
         }
-        if (replay.value().start() != name_of(options.start)) {
-            return core::Error{std::format("{} starts elsewhere; add --start {}",
-                                           core::to_utf8(*options.replay), replay.value().start())};
+        if (replay.value().start() != start_name(options)) {
+            const std::string& start = replay.value().start();
+            const std::size_t at = start.find('@');
+            return core::Error{std::format(
+                "{} starts elsewhere; add --start {} --airport {}", core::to_utf8(*options.replay),
+                start.substr(0, at), at == std::string::npos ? CommandLine{}.airport : start.substr(at + 1))};
         }
         source.replay_ = std::move(replay).value();
     }
     if (options.record) {
-        source.recording_ =
-            ControlRecording(aircraft_id, aircraft_sha256, std::string(name_of(options.start)));
+        source.recording_ = ControlRecording(aircraft_id, aircraft_sha256, start_name(options));
         source.recording_path_ = *options.record;
         // Learn now, not after the flight, that the file cannot be written.
         if (const auto saved = source.finish(); !saved) {

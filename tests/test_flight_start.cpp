@@ -1,9 +1,14 @@
 #include "aircraft/aircraft_definition.h"
 #include "engine/input/input_state.h"
 #include "game/control_source.h"
+#include "game/flight_plan.h"
 #include "game/flight_start.h"
 #include "game/flight_step.h"
+#include "halden.h"
 #include "world/airfield.h"
+#include "world/airport_layout.h"
+#include "world/terrain_function.h"
+#include "world/terrain_surface.h"
 
 #include <algorithm>
 #include <catch_amalgamated.hpp>
@@ -28,7 +33,8 @@ const world::FlatAirfieldSurface& airfield() {
 }
 
 game::FlightStart start_in_air(const simulation::AircraftConfiguration& aircraft) {
-    return game::flight_start(game::StartPlace::kAir, aircraft, airfield().frame(), airfield()).value();
+    return game::flight_start(game::StartPlace::kAir, aircraft, halden(), airfield().frame(), airfield())
+        .value();
 }
 
 } // namespace
@@ -72,7 +78,7 @@ TEST_CASE("Every aircraft can start in the air, and fixed gear stays down", "[ga
         CAPTURE(id);
         const auto aircraft = configuration(id);
         const auto start =
-            game::flight_start(game::StartPlace::kAir, aircraft, airfield().frame(), airfield());
+            game::flight_start(game::StartPlace::kAir, aircraft, halden(), airfield().frame(), airfield());
         REQUIRE(start);
         CHECK(start.value().state.gear_extension == (aircraft.retractable_gear ? 0.0 : 1.0));
         CHECK(start.value().levers.throttle > 0.0);
@@ -83,7 +89,7 @@ TEST_CASE("Every aircraft can start in the air, and fixed gear stays down", "[ga
 TEST_CASE("An aircraft that cannot fly level is an error", "[game][start]") {
     auto heavy = configuration("c172s");
     heavy.payload_mass_kg = 50'000.0;
-    CHECK_FALSE(game::flight_start(game::StartPlace::kAir, heavy, airfield().frame(), airfield()));
+    CHECK_FALSE(game::flight_start(game::StartPlace::kAir, heavy, halden(), airfield().frame(), airfield()));
 }
 
 TEST_CASE("A recording made in the air is refused on the runway", "[game][replay]") {
@@ -103,6 +109,92 @@ TEST_CASE("A recording made in the air is refused on the runway", "[game][replay
     options.start = game::StartPlace::kRunway;
     const auto refused = game::ControlSource::create(options, "f16c", "abc", 1, {});
     REQUIRE_FALSE(refused);
-    CHECK_THAT(refused.error().message, Catch::Matchers::ContainsSubstring("--start air"));
+    CHECK_THAT(refused.error().message, Catch::Matchers::ContainsSubstring("--start air --airport BHAL"));
+    std::filesystem::remove(file);
+}
+
+TEST_CASE("A flight can start at every airport of the world", "[game][start][terrain]") {
+    const auto world =
+        world::TerrainFunction::load(std::filesystem::path(CIRCUIT_SOURCE_DIR) / "assets/world").value();
+    const world::TerrainSurface ground(world);
+    const auto f16 = configuration("f16c");
+    for (const world::Airfield& airport : world.airfields()) {
+        CAPTURE(airport.ident);
+        const world::FieldFrame field = game::field_frame(airport);
+        const world::AirportLayout layout = world::airport_layout(airport);
+        for (const game::StartPlace place : {game::StartPlace::kRunway, game::StartPlace::kStand}) {
+            const auto start = game::flight_start(place, f16, airport, field, ground).value();
+            CHECK(start.state.on_ground);
+            const glm::dvec3 local = field.position_to_local(start.state.position_ecef_m);
+            const glm::dvec3 nose =
+                field.vector_to_local(start.state.ecef_from_body * glm::dvec3(0.0, 0.0, -1.0));
+            const auto surface = layout.surface_at({local.x, -local.z});
+            if (place == game::StartPlace::kRunway) {
+                CHECK((surface == simulation::SurfaceKind::kRunway));
+                CHECK_THAT(local.x, WithinAbs(0.0, 1e-3));
+                CHECK_THAT(local.z, WithinAbs(airport.length_m / 2.0 - 120.0, 1e-3));
+                CHECK(nose.z < -0.99); // Along the runway.
+            } else {
+                CHECK((surface != simulation::SurfaceKind::kTerrain));
+                CHECK(local.x * airport.apron_side > 100.0);
+                CHECK(nose.x * airport.apron_side < -0.99); // To the taxiway.
+            }
+        }
+        const auto start = game::flight_start(game::StartPlace::kAir, f16, airport, field, ground).value();
+        // Hands off it flies straight and level over the runway's middle and beyond.
+        double lowest_m = 1e9;
+        for (double along_m = 6000.0; along_m > -6000.0; along_m -= 50.0) {
+            auto below = simulation::geodetic_from_ecef(field.position_to_ecef({0.0, 0.0, along_m}));
+            lowest_m = std::min(lowest_m, airport.elevation_m + 600.0 - ground.sample(below).height_m);
+        }
+        CHECK(lowest_m > 300.0); // The 1,000 ft that instrument procedures keep above obstacles.
+        CHECK_FALSE(start.state.on_ground);
+    }
+}
+
+TEST_CASE("Only known airports can be flown from", "[game][start]") {
+    const std::vector airports{halden()};
+    game::CommandLine options;
+    CHECK(game::flight_plan(options, airports).value().airport.ident == "BHAL");
+    options.airport = "XXXX";
+    const auto refused = game::flight_plan(options, airports);
+    REQUIRE_FALSE(refused);
+    CHECK_THAT(refused.error().message, Catch::Matchers::ContainsSubstring("BHAL  Halden Air Base"));
+}
+
+TEST_CASE("The aircraft that can be flown are those with a 3D model", "[game]") {
+    const auto folder = std::filesystem::path(CIRCUIT_SOURCE_DIR) / "assets/aircraft";
+    const auto choices = game::load_aircraft_choices(folder).value();
+    std::size_t folders = 0;
+    for (const auto& entry : std::filesystem::directory_iterator(folder)) {
+        folders += entry.is_directory() ? 1 : 0;
+    }
+    CHECK(choices.size() == folders);
+    CHECK(choices.front().name == "F-16C Fighting Falcon");
+    for (const auto& choice : choices) {
+        CAPTURE(choice.id);
+        CHECK(choice.has_model ==
+              bool(aircraft::load_aircraft_definition(folder / choice.id / "aircraft.cfg")));
+    }
+    CHECK_FALSE(game::load_aircraft_choices(folder / "nowhere"));
+}
+
+TEST_CASE("A recording made at another airport is refused", "[game][replay]") {
+    const auto file = std::filesystem::temp_directory_path() / "circuit_test_airport.txt";
+    game::CommandLine options;
+    options.airport = "BSTR";
+    options.record = file;
+    auto pilot = game::ControlSource::create(options, "f16c", "abc", 1, {});
+    REQUIRE(pilot);
+    pilot.value().next(input::InputState{});
+    REQUIRE(pilot.value().finish());
+
+    options.record.reset();
+    options.replay = file;
+    CHECK(game::ControlSource::create(options, "f16c", "abc", 1, {}));
+    options.airport = "BHAL";
+    const auto refused = game::ControlSource::create(options, "f16c", "abc", 1, {});
+    REQUIRE_FALSE(refused);
+    CHECK_THAT(refused.error().message, Catch::Matchers::ContainsSubstring("--start runway --airport BSTR"));
     std::filesystem::remove(file);
 }

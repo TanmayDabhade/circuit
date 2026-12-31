@@ -1,7 +1,7 @@
 // The frames in which the world is drawn: turned to a runway, and moving with the aircraft.
 #include "game/flight_cameras.h"
 #include "game/render_anchor.h"
-#include "game/starting_airfield.h"
+#include "halden.h"
 #include "world/airfield.h"
 #include "world/field_frame.h"
 #include "world/terrain_surface.h"
@@ -79,8 +79,8 @@ TEST_CASE("Pavement lies on the ground of every airport", "[world][terrain]") {
     }
 }
 
-TEST_CASE("Flights start at an airport of the world", "[game][terrain]") {
-    const world::Airfield start = game::starting_airfield();
+TEST_CASE("The airport of the tests is one of the world", "[game][terrain]") {
+    const world::Airfield start = halden();
     const auto& all = terrain().airfields();
     const auto found = std::ranges::find(all, start.ident, &world::Airfield::ident);
     REQUIRE(found != all.end());

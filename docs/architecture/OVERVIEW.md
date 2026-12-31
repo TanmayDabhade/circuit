@@ -72,6 +72,10 @@ exit code for automated runs. A damaged settings file is reported and defaults a
 `Renderer` owns every GPU object and hands out indices. Its members are declared in dependency order, so destruction needs
 no code. The window outlives the renderer, and the video session outlives the window.
 
+`WindowedGame` in `application.cpp` alternates between two loops, the launch screen and a flight. Each creates its own
+renderer and destroys it at its end, because a renderer never unloads anything and keeps one graphics quality. The launch
+screen loads no world: it draws text only.
+
 ## Deliberately absent
 
 An entity-component system, a scene graph beyond Filament's, a job system, an event bus, plug-ins, scripting and hot reload.

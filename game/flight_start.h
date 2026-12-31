@@ -3,6 +3,7 @@
 #include "engine/core/result.h"
 #include "simulation/aircraft_simulation.h"
 #include "world/field_frame.h"
+#include "world/terrain_function.h"
 
 #include <optional>
 #include <string_view>
@@ -24,9 +25,12 @@ struct FlightStart {
     simulation::AircraftControls levers; ///< Throttle, flaps and gear that go with the state.
 };
 
-/// `airfield` is the frame of the runway. Fails if the aircraft cannot fly level at the start's speed.
+/// The frame of the airport's runway in the world.
+world::FieldFrame field_frame(const world::Airfield& airport);
+
+/// `field` is the frame of the airport's runway. Fails if the aircraft cannot fly level at the start's speed.
 core::Result<FlightStart> flight_start(StartPlace place, const simulation::AircraftConfiguration& aircraft,
-                                       const world::FieldFrame& airfield,
+                                       const world::Airfield& airport, const world::FieldFrame& field,
                                        const simulation::SurfaceQuery& ground);
 
 } // namespace circuit::game

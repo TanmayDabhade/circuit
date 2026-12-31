@@ -3,6 +3,7 @@
 #include "game/control_source.h"
 #include "game/flight.h"
 #include "game/flight_rules.h"
+#include "halden.h"
 #include "world/airfield.h"
 
 #include <catch_amalgamated.hpp>
@@ -214,7 +215,7 @@ TEST_CASE("A wreck stays where it is until the restart", "[game][rules]") {
 TEST_CASE("A flight after a restart repeats the first one exactly", "[game][rules]") {
     const auto f16 = configuration("f16c");
     const auto start =
-        game::flight_start(game::StartPlace::kRunway, f16, airfield().frame(), airfield()).value();
+        game::flight_start(game::StartPlace::kRunway, f16, halden(), airfield().frame(), airfield()).value();
     auto flight = game::Flight::create(f16, start, airfield().frame()).value();
     const auto fly = [&flight] {
         simulation::AircraftControls controls;
@@ -244,7 +245,8 @@ TEST_CASE("Rolling down the runway and lifting off is no crash", "[game][rules]"
         CAPTURE(id);
         const auto aircraft = configuration(id);
         const auto start =
-            game::flight_start(game::StartPlace::kRunway, aircraft, airfield().frame(), airfield()).value();
+            game::flight_start(game::StartPlace::kRunway, aircraft, halden(), airfield().frame(), airfield())
+                .value();
         auto flight = game::Flight::create(aircraft, start, airfield().frame()).value();
         simulation::AircraftControls controls;
         controls.throttle = 1.0;
@@ -260,7 +262,7 @@ TEST_CASE("Rolling down the runway and lifting off is no crash", "[game][rules]"
 TEST_CASE("The pilot's levers go back with the aircraft", "[game][rules]") {
     const auto f16 = configuration("f16c");
     const auto start =
-        game::flight_start(game::StartPlace::kAir, f16, airfield().frame(), airfield()).value();
+        game::flight_start(game::StartPlace::kAir, f16, halden(), airfield().frame(), airfield()).value();
     auto pilot = game::ControlSource::create({}, "f16c", "abc", 1, start.levers).value();
     input::InputState keys;
     keys.set_key(input::Key::kEquals, true);
