@@ -8,7 +8,8 @@ namespace circuit::game {
 /// Turns the attitude of the player's head into that of the pilot's.
 ///
 /// The screen stays in front of the player, who can turn only some 30 degrees and still see it. A gain above
-/// 1 lets that reach the wing tips. What the player looked at when tracking began, or at recenter(), is
+/// 1 lets that reach the wing tips. It grows with the distance from the middle, and trembling is held back,
+/// so that instruments can be read. What the player looked at when tracking began, or at recenter(), is
 /// ahead.
 class HeadTracking {
 public:
@@ -29,6 +30,7 @@ public:
 private:
     std::optional<glm::dquat> latest_;
     std::optional<glm::dquat> ahead_;
+    Turn steady_; ///< The player's, without the trembling.
     Turn turn_;
 };
 

@@ -2,7 +2,10 @@
 #include "game/head_tracking.h"
 #include "game/pilot_head.h"
 
+#include <algorithm>
 #include <catch_amalgamated.hpp>
+#include <cmath>
+#include <glm/gtc/constants.hpp>
 #include <glm/gtc/quaternion.hpp>
 #include <glm/trigonometric.hpp>
 #include <optional>
@@ -48,6 +51,60 @@ TEST_CASE("The gain enlarges turning and nodding but not tilting", "[head]") {
     CHECK_THAT(glm::degrees(tracking.turn().right_rad), WithinAbs(60.0, 1e-6));
     CHECK_THAT(glm::degrees(tracking.turn().up_rad), WithinAbs(-30.0, 1e-6));
     CHECK_THAT(glm::degrees(tracking.turn().tilt_right_rad), WithinAbs(5.0, 1e-6));
+}
+
+TEST_CASE("In the middle the view follows one to one, whatever the gain", "[head]") {
+    game::HeadTracking tracking;
+    tracking.update(head(0.0, 0.0, 0.0), 2.0, kLongS);
+    double before = 0.0;
+    for (int degrees = 1; degrees <= 60; ++degrees) {
+        for (int i = 0; i < 30; ++i) {
+            tracking.update(head(degrees, 0.0, 0.0), 2.0, kLongS);
+        }
+        const double now = glm::degrees(tracking.turn().right_rad);
+        CAPTURE(degrees, now);
+        CHECK(now > before); // Never backwards.
+        if (degrees == 2) {
+            CHECK(now < 2.1);
+        }
+        if (degrees >= 20) {
+            CHECK_THAT(now, WithinAbs(2.0 * degrees, 1e-6));
+        }
+        before = now;
+    }
+}
+
+TEST_CASE("A trembling head does not shake the view, also when it is turned", "[head]") {
+    for (const double middle_deg : {0.0, 35.0}) {
+        CAPTURE(middle_deg);
+        game::HeadTracking tracking;
+        tracking.update(head(0.0, 0.0, 0.0), 2.0, kLongS);
+        tracking.update(head(middle_deg, 0.0, 0.0), 2.0, kLongS);
+        double lowest = 1e9;
+        double highest = -1e9;
+        for (int frame = 0; frame < 600; ++frame) {
+            // One degree to each side, three times a second.
+            const double shake_deg = std::sin(2.0 * glm::pi<double>() * 3.0 * frame / 60.0);
+            tracking.update(head(middle_deg + shake_deg, 0.0, 0.0), 2.0, 1.0 / 60.0);
+            lowest = std::min(lowest, glm::degrees(tracking.turn().right_rad));
+            highest = std::max(highest, glm::degrees(tracking.turn().right_rad));
+        }
+        CHECK(highest - lowest < 0.1 * 4.0); // With a gain of two alone it would be 4 degrees.
+    }
+}
+
+TEST_CASE("A deliberate turn is followed at once", "[head]") {
+    for (const int frames_per_s : {30, 60, 120}) {
+        CAPTURE(frames_per_s);
+        game::HeadTracking tracking;
+        tracking.update(head(0.0, 0.0, 0.0), 2.0, kLongS);
+        for (int frame = 0; frame < frames_per_s / 5; ++frame) {
+            tracking.update(head(30.0, -20.0, 0.0), 2.0, 1.0 / frames_per_s);
+        }
+        // After a fifth of a second only what counts as trembling may be missing.
+        CHECK(glm::degrees(tracking.turn().right_rad) > 52.0);
+        CHECK(glm::degrees(tracking.turn().up_rad) < -34.0);
+    }
 }
 
 TEST_CASE("Recentering makes the present direction ahead", "[head]") {
