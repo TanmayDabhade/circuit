@@ -23,6 +23,7 @@ add_library(circuit_game_logic STATIC
     menu.cpp
     orbit_camera.cpp
     panel.cpp
+    head_tracking.cpp
     pilot_head.cpp
     render_anchor.cpp
     settings.cpp

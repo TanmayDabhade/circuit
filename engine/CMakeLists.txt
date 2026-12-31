@@ -19,5 +19,12 @@ if(CIRCUIT_BUILD_APP)
         platform/platform.cpp
         platform/window.cpp
         rendering/renderer.cpp)
+    if(APPLE)
+        target_sources(circuit_engine PRIVATE platform/head_tracker_macos.mm)
+        set_source_files_properties(platform/head_tracker_macos.mm PROPERTIES COMPILE_OPTIONS -fobjc-arc)
+        target_link_libraries(circuit_engine PRIVATE "-framework CoreMotion" "-framework Foundation")
+    else()
+        target_sources(circuit_engine PRIVATE platform/head_tracker_none.cpp)
+    endif()
     target_link_libraries(circuit_engine PUBLIC circuit_core PRIVATE SDL3::SDL3-static Filament::gltfio)
 endif()

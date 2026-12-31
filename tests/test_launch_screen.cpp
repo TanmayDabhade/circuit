@@ -326,3 +326,23 @@ TEST_CASE("The photo of an airfield shows all of its runway", "[launch]") {
         CHECK(photo.image()->rgba.at(i) < 120);
     }
 }
+
+TEST_CASE("Following the head is offered only where it can work", "[launch]") {
+    Player player;
+    player.press(Key::k4);
+    CHECK_FALSE(player.shows("HEADPHONES TURN HEAD"));
+    player.screen.offer_head_tracking("WAITING FOR HEADPHONES");
+    player.frame();
+    CHECK(player.shows("HEADPHONES TURN HEAD"));
+    CHECK(player.shows("WAITING FOR HEADPHONES"));
+    for (int i = 0; i < 4; ++i) {
+        player.press(Key::kDown);
+    }
+    player.press(Key::kRight);
+    player.press(Key::kRight);
+    CHECK(player.screen.settings().head_tracking_gain == 2.0);
+    for (int i = 0; i < 3; ++i) {
+        player.press(Key::kRight);
+    }
+    CHECK(player.screen.settings().head_tracking_gain == 0.0);
+}

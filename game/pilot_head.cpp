@@ -47,7 +47,10 @@ void PilotHead::update(const input::InputState& input, double elapsed_s) {
 }
 
 void PilotHead::recenter() {
+    HeadTracking tracking = tracking_;
+    tracking.recenter();
     *this = PilotHead();
+    tracking_ = tracking;
 }
 
 glm::dvec3 PilotHead::eye_body_m() const {
@@ -62,8 +65,12 @@ glm::dvec3 PilotHead::direction_body(glm::dvec2 pixel, glm::dvec2 window_px) con
 
 glm::dmat4 PilotHead::body_from_eye() const {
     const glm::dmat4 placed = glm::translate(glm::dmat4(1.0), eye_body_m());
-    return glm::rotate(glm::rotate(placed, -right_rad_, glm::dvec3(0.0, 1.0, 0.0)), up_rad_,
-                       glm::dvec3(1.0, 0.0, 0.0));
+    const HeadTracking::Turn& tracked = tracking_.turn();
+    const double right = std::clamp(right_rad_ + tracked.right_rad, -kFarthestTurnRad, kFarthestTurnRad);
+    const double up = std::clamp(up_rad_ + tracked.up_rad, -kFarthestDownRad, kFarthestUpRad);
+    const glm::dmat4 turned = glm::rotate(placed, -right, glm::dvec3(0.0, 1.0, 0.0));
+    const glm::dmat4 nodded = glm::rotate(turned, up, glm::dvec3(1.0, 0.0, 0.0));
+    return glm::rotate(nodded, -tracked.tilt_right_rad, glm::dvec3(0.0, 0.0, 1.0));
 }
 
 } // namespace circuit::game

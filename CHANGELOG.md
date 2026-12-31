@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions fol
 
 ### Added
 
+- On a Mac with macOS 14 or later the pilot's head can follow the player's, by the motion sensors in AirPods Pro, AirPods Max,
+  AirPods 3 and later and some Beats. Switch it on under Setup, "Headphones turn head"; 1 to 4 says how much farther the
+  pilot turns. `R` in the cockpit makes the present direction ahead. Open Circuit from the Finder or with `tools/dev open`:
+  macOS does not give the sensors to a program started in a terminal.
 - A new launch screen over the whole window: a map of all airfields with a picture and the data of the chosen one; the
   F-16C as a 3D model that turns under the mouse, with eight mission loads and a choice for each station; the pilot's page
   with sorties, flight time, landings and a grade from Q-1 to Q-3; and the settings. It still loads no world. An aircraft

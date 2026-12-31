@@ -5,6 +5,7 @@
 #include "engine/core/fixed_step_scheduler.h"
 #include "engine/core/log.h"
 #include "engine/platform/audio_output.h"
+#include "engine/platform/head_tracker.h"
 #include "engine/platform/platform.h"
 #include "engine/platform/window.h"
 #include "engine/rendering/renderer.h"
@@ -86,6 +87,26 @@ std::string outcome(const Flight& flight) {
         return std::format("Landed: {}, {:.0f} ft/min, {:.0f} m from the centreline, {} points",
                            landing_quality(landing->sink_m_s), landing->sink_m_s * 60.0 / 0.3048,
                            std::abs(landing->centreline_offset_m), landing->score);
+    }
+    return {};
+}
+
+/// For the setup page; empty where no headphones can be followed.
+std::string_view describe(platform::HeadTracker::State state) {
+    using enum platform::HeadTracker::State;
+    switch (state) {
+    case kUnsupported:
+        break;
+    case kOff:
+        return "AIRPODS PRO, MAX, 3 AND LATER, SOME BEATS";
+    case kNeedsFinder:
+        return "OPEN CIRCUIT FROM THE FINDER TO USE THIS";
+    case kNotAllowed:
+        return "ALLOW IT IN SYSTEM SETTINGS, PRIVACY, MOTION";
+    case kNoHeadphones:
+        return "WAITING FOR HEADPHONES";
+    case kTracking:
+        return "TRACKING. R LOOKS AHEAD IN THE COCKPIT";
     }
     return {};
 }
@@ -209,6 +230,7 @@ private:
     const std::optional<std::filesystem::path>* logbook_file_;
     const world::TerrainFunction* world_;
     Menu menu_;
+    platform::HeadTracker head_tracker_; ///< Lives as long as the window, so macOS asks once.
     Settings saved_settings_;
     Logbook saved_logbook_;
     input::InputState input_;
@@ -265,6 +287,8 @@ core::Result<Next> WindowedGame::launch_screen() {
         if (events.close_requested) {
             return Next::kQuit;
         }
+        head_tracker_.listen(launch.settings().head_tracking_gain > 0.0);
+        launch.offer_head_tracking(describe(head_tracker_.state()));
         const LaunchScreen::Page page_before = launch.page();
         const auto action = launch.update(input_, window_->pixel_size());
         menu_.set_settings(launch.settings());
@@ -599,6 +623,10 @@ core::Result<Next> WindowedGame::fly() {
         }
         map_layer.value().update(window.pixel_size(), map, map_due);
         hud.update(window.pixel_size(), menu);
+        const double head_gain = menu.settings().head_tracking_gain;
+        head_tracker_.listen(head_gain > 0.0);
+        camera.track_head(head_gain > 0.0 ? head_tracker_.attitude() : std::nullopt, head_gain,
+                          std::chrono::duration<double>(elapsed).count());
         camera.update(flight_input, std::chrono::duration<double>(elapsed).count(), scene.aircraft_pose());
         renderer.set_camera(camera.view());
         scene.choose_detail();

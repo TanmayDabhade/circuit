@@ -24,9 +24,11 @@ window.fullscreen = {}
 graphics.quality = {}
 # 0 is silent, 1 is loudest
 sound.volume = {}
+# The pilot's head follows the headphones: 0 is off, 1 to 4 how much farther it turns
+head.tracking_gain = {}
 )",
                        settings.window_size.x, settings.window_size.y, settings.fullscreen, quality,
-                       settings.volume);
+                       settings.volume, settings.head_tracking_gain);
 }
 
 } // namespace
@@ -80,6 +82,16 @@ core::Result<Settings> load_settings(const std::filesystem::path& path) {
             return core::Error{std::format("{}: sound.volume must be 0 to 1", core::to_utf8(path))};
         }
         settings.volume = volume.value();
+    }
+    if (file.value().contains("head.tracking_gain")) { // Newer than the first files too.
+        const auto gain = file.value().number("head.tracking_gain");
+        if (!gain) {
+            return gain.error();
+        }
+        if (!(gain.value() >= 0.0 && gain.value() <= 4.0)) {
+            return core::Error{std::format("{}: head.tracking_gain must be 0 to 4", core::to_utf8(path))};
+        }
+        settings.head_tracking_gain = gain.value();
     }
     return settings;
 }

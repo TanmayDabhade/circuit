@@ -553,7 +553,16 @@ void LaunchScreen::describe_setup(const Layout& at) {
                       settings_.volume > 0.0 ? std::format("{:.0f}%", settings_.volume * 100.0) : "OFF") +
           0.2F * c;
     top = choice_line(setup, top, {Item::kFullscreen, 0}, "FULLSCREEN", settings_.fullscreen ? "ON" : "OFF") +
-          0.8F * c;
+          0.2F * c;
+    if (!head_status_.empty()) {
+        const double gain = settings_.head_tracking_gain;
+        top = choice_line(setup, top, {Item::kHeadTracking, 0}, "HEADPHONES TURN HEAD",
+                          gain > 0.0 ? std::format("{:.0f} X", gain) : "OFF") +
+              0.2F * c;
+        setup.text({c, top + 0.3F * c}, 0.75F * c, head_status_, kFaint);
+        top += 1.8F * c;
+    }
+    top += 0.6F * c;
     setup.text({c, top}, 0.75F * c, "GRAPHICS APPLY TO THE NEXT FLIGHT. LOW IS THE FASTEST.", kFaint);
     top += 2.4F * c;
     const glm::vec2 from(0.5F * c, top);
@@ -642,6 +651,7 @@ std::optional<LaunchScreen::Action> LaunchScreen::press(Choice choice) {
     case Item::kQuality:
     case Item::kVolume:
     case Item::kFullscreen:
+    case Item::kHeadTracking:
         return change(choice, 1);
     }
     return std::nullopt;
@@ -688,6 +698,11 @@ std::optional<LaunchScreen::Action> LaunchScreen::change(Choice choice, int dire
     case Item::kFullscreen:
         settings_.fullscreen = !settings_.fullscreen;
         return Action::kFullscreen;
+    case Item::kHeadTracking: {
+        const auto gain = static_cast<std::size_t>(std::lround(settings_.head_tracking_gain));
+        settings_.head_tracking_gain = static_cast<double>(next(gain, direction, 5));
+        break;
+    }
     case Item::kPage:
     case Item::kAircraft:
     case Item::kPreset:

@@ -17,7 +17,7 @@ constexpr std::array<std::pair<std::string_view, std::string_view>, 17> kKeys{{
     {"M, Shift M", "Map, and its next page"},
     {"1 to 0", "Views; 9 is the cockpit"},
     {"Mouse, wheel", "Look around, closer or farther"},
-    {"W A S D Q E, R", "Lean the head in the cockpit, and back"},
+    {"W A S D Q E, R", "Lean the head in the cockpit; R looks ahead"},
     {"Click", "Switches and gear handle in the cockpit"},
     {"H", "Instruments"},
     {"F", "Fullscreen"},
