@@ -1,0 +1,46 @@
+// The mown grass of an airfield, or gravel where the vertex colour says desert in red. Grass is lighter than the land around it, so that the field can be found from the air. UV0 is
+// the position in metres in the runway's axes, y along it.
+material {
+    name : mown_grass,
+    apiLevel : 2,
+    shadingModel : lit,
+    blending : opaque,
+    flipUV : false,
+    requires : [ uv0, tangents, color ],
+    parameters : [
+        { type : sampler2d, name : colorMap }
+    ]
+}
+
+fragment {
+#include "noise.glsl"
+
+    // Average linear luminance of ground_color.jpg.
+    const float kTextureMean = 0.28;
+
+    float pattern(highp vec2 metres, float size) {
+        highp vec2 p = metres / size;
+        float footprint = max(length(dFdx(p)), length(dFdy(p)));
+        return mix(noise(p + 512.0), 0.5, smoothstep(0.4, 1.2, footprint));
+    }
+
+    void material(inout MaterialInputs material) {
+        prepareMaterial(material);
+        highp vec2 metres = getUV0();
+        float footprint = max(length(dFdx(metres)), length(dFdy(metres)));
+        const vec3 luma = vec3(0.2126, 0.7152, 0.0722);
+        // The photograph from close up only: from farther away its repetition would show.
+        float structure = mix(dot(texture(materialParams_colorMap, metres / 4.0).rgb, luma) / kTextureMean, 1.0,
+                              smoothstep(0.03, 0.25, footprint));
+        structure *= mix(0.85, 1.15, pattern(metres, 40.0));
+        // Swaths of the mower, 12 m wide, along the runway.
+        highp float swath = metres.x / 24.0;
+        float stripe = mix(smoothstep(0.23, 0.27, abs(fract(swath) - 0.5)), 0.5, smoothstep(0.15, 0.5, fwidth(swath)));
+        vec3 grass = mix(vec3(0.135, 0.150, 0.060), vec3(0.155, 0.165, 0.070), stripe);
+        // Rolled gravel, darker than the sand around it.
+        grass = mix(grass, vec3(0.215, 0.180, 0.130), getColor().r);
+        material.baseColor.rgb = grass * clamp(structure, 0.4, 2.0);
+        material.roughness = 1.0;
+        material.reflectance = 0.3;
+    }
+}

@@ -38,6 +38,11 @@ vertex {
 
         // Luminance is intensity over area. The area seen is at least that of a dot the eye can just resolve, a
         // third of a pixel here, so lamps fade with the square of the distance as they do outside.
+        // Towers turn the lights up by day: here to ten times the setting for the night. The exposure tells how
+        // bright it is outside, 4e-5 at noon. The PAPI always has its full power.
+        float daylight = 1.0 - smoothstep(3.0, 8.0, log2(getExposure() / 4.2e-5));
+        candela *= beam > 2.5 ? 1.0 : mix(1.0, 10.0, daylight);
+
         highp float pixel_m = distance * 2.0 / (getClipFromViewMatrix()[1][1] * getResolution().y);
         highp float dot_m = max(pixel_m / 3.0, 0.1);
         float brightness = towards * candela / (dot_m * dot_m) * getExposure();

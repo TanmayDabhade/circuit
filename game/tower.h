@@ -47,6 +47,8 @@ public:
     std::string taxi_prompt(const TowerTraffic& pilot) const;
 
 private:
+    /// "at your 10 o'clock, 3 miles": the runway's middle, in nautical miles.
+    static std::string where_from(const TowerTraffic& pilot);
     bool on_runway(const TowerTraffic& aircraft) const;
     bool on_final(const TowerTraffic& aircraft) const;
     TowerReply taxi_to(int node, const TowerTraffic& pilot, Clearance clearance, std::string text);

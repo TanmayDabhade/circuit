@@ -34,8 +34,8 @@ AirfieldScene::AirfieldScene(rendering::Renderer& renderer, aircraft::AircraftDe
     : renderer_(&renderer), definition_(std::move(definition)), terrain_(std::move(terrain)),
       ground_(*terrain_), landscape_(std::move(landscape)), airfield_(airport),
       field_(field_frame(airfield_)), anchor_(start.state.position_ecef_m), flight_(std::move(flight)),
-      guide_(definition_.configuration, airfield_.length_m, airfield_.heading_rad), tower_(airfield_),
-      levers_(start.levers) {}
+      guide_(definition_.configuration, airfield_.length_m, airfield_.heading_rad, airfield_.elevation_m),
+      tower_(airfield_), levers_(start.levers) {}
 
 core::Result<AirfieldScene> AirfieldScene::load(rendering::Renderer& renderer,
                                                 const core::ResourceStore& resources, const FlightPlan& plan,
@@ -183,7 +183,8 @@ AirfieldScene::Advice AirfieldScene::advice() const {
 
 void AirfieldScene::restart() {
     flight_.restart();
-    guide_ = CircuitGuide(definition_.configuration, airfield_.length_m, airfield_.heading_rad);
+    guide_ = CircuitGuide(definition_.configuration, airfield_.length_m, airfield_.heading_rad,
+                          airfield_.elevation_m);
     tower_ = Tower(airfield_);
     present(1.0);
 }
@@ -212,6 +213,13 @@ std::optional<glm::dmat4> AirfieldScene::present(double fraction) {
              frame.vector_to_local(state.velocity_ecef_m_s)};
     pose_model();
     return moved;
+}
+
+RunwaySight AirfieldScene::runway_sight() const {
+    const auto threshold = world::geodetic_from_map(
+        world::map_from_field(airfield_, {0.0, -airfield_.length_m / 2.0}), airfield_.elevation_m);
+    return game::runway_sight(displayed_, threshold, airfield_.heading_rad, airfield_.length_m,
+                              airfield_.runway_width_m());
 }
 
 void AirfieldScene::set_canopy_glass(bool visible) {

@@ -28,8 +28,8 @@ struct AirportLight {
     double intensity_cd = 0.0;
 };
 
-/// Runway edges, thresholds and ends, the centreline of runways over 2 km, taxiway and apron edges, and a
-/// PAPI at both ends. Rules and their sources: docs/reference/AIRPORT_LIGHTS.md.
+/// Approach lights, runway edges, thresholds and ends, the centreline of runways over 2 km, taxiway and apron
+/// edges, and a PAPI at both ends. Rules and their sources: docs/reference/AIRPORT_LIGHTS.md.
 std::vector<AirportLight> airport_lights(const Airfield& airfield);
 
 /// Four vertices for each light, for shaders/light.mat, which turns them to the camera: normals are the

@@ -22,6 +22,7 @@ endif()
 
 set(noise "${PROJECT_SOURCE_DIR}/shaders/noise.glsl")
 circuit_add_material(material_files "${PROJECT_SOURCE_DIR}/shaders/terrain.mat" "${noise}")
+circuit_add_material(material_files "${PROJECT_SOURCE_DIR}/shaders/mown_grass.mat" "${noise}")
 circuit_add_material(material_files "${PROJECT_SOURCE_DIR}/shaders/pavement.mat" "${noise}")
 circuit_add_material(material_files "${PROJECT_SOURCE_DIR}/shaders/paint.mat" "${noise}")
 circuit_add_material(material_files "${PROJECT_SOURCE_DIR}/shaders/overlay.mat")

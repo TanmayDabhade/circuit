@@ -51,7 +51,7 @@ Gatekeeper blocks a downloaded copy on other Macs.
 | Gamepad | Left stick pitch and roll, right stick yaw, RT/LT throttle up/down, north gear, south brakes, D-pad up/down flaps |
 | Gamepad views | West chase, east cockpit, right stick click fly-by. Left/right shoulder brake the corresponding wheel |
 | Joystick | Stick, twist for the rudder, lever for the throttle; buttons 1 brakes, 2 gear, 3 and 4 flaps |
-| T | Call the tower: taxi, takeoff, landing |
+| T | Call the tower: taxi, takeoff, landing. In the air it says where the runway is |
 | M | Map on and off. Shift+M turns its pages; drag it, zoom with the wheel, click an airfield to choose it |
 | V | In the cockpit: visor of the helmet up or down. Down, it takes the reflections and the tint of the canopy away; choose a clear or tinted one under Setup |
 | Backspace | Start again, also after a crash |
@@ -74,6 +74,11 @@ allow it when macOS asks. In the cockpit (`9`) look at the middle of the screen 
 view follows one to one; farther out it turns the number of times that you chose, because the screen does not move with
 you. Small trembling is held back. Leaning stays on the keys, as the headphones do not measure position. After a
 rebuild macOS may ask again.
+
+**Finding the runway.** In the air the head-up display (`9`) marks the place to touch down with a diamond. The caret on the
+heading tape points to the runway, and the number on the right is its distance in nautical miles. On the way in, two bars
+show the runway's line and the glide path: fly towards them until they cross in the flight path marker. The four lights
+beside the runway say the same: two white and two red are right, more red is too low.
 
 `Circuit --help` lists command-line options, including off-screen screenshots. Settings, logbook, log and screenshots are kept in
 `~/Library/Application Support/Circuit Simulator` on macOS.

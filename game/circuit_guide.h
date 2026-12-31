@@ -30,9 +30,9 @@ class CircuitGuide {
 public:
     enum class Leg { kTakeoff, kClimb, kCrosswind, kDownwind, kBase, kFinal, kRollout, kDone };
 
-    /// `runway_heading_rad` is only used in the text.
+    /// `runway_heading_rad` and `elevation_m`, of the runway above the sea, are only used in the text.
     CircuitGuide(const simulation::AircraftConfiguration& aircraft, double runway_length_m,
-                 double runway_heading_rad);
+                 double runway_heading_rad, double elevation_m = 0.0);
 
     /// Moves on to the next leg when this one is flown. Any number of times per second.
     void update(const CircuitPosition& now);
@@ -52,6 +52,7 @@ private:
 
     double half_runway_m_;
     double runway_heading_rad_;
+    double elevation_m_;
     double approach_m_s_;
     double rotation_m_s_;
     bool jet_;

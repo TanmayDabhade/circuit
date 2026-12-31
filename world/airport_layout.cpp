@@ -150,6 +150,27 @@ core::MeshData taxiway_mesh(const AirportLayout& layout, double runway_shoulder_
     return mesh;
 }
 
+core::MeshData grounds_mesh(const AirportLayout& layout) {
+    // Our own choice, about as wide as the cleared strip of a large runway. The ground is level that far.
+    constexpr double kMarginM = 120.0;
+    constexpr double kApproachM = 930.0;
+    constexpr double kApproachHalfWidthM = 45.0;
+    FieldPositionM from = layout.pavements.front().from_m;
+    FieldPositionM to = layout.pavements.front().to_m;
+    const double end = to.y;
+    for (const Pavement& pavement : layout.pavements) {
+        from = glm::min(from, pavement.from_m);
+        to = glm::max(to, pavement.to_m);
+    }
+    core::MeshData mesh;
+    add_rectangle(mesh, {from.x - kMarginM, -(to.y + kMarginM)}, {to.x + kMarginM, -(from.y - kMarginM)},
+                  0.0);
+    const double begin = to.y + kMarginM;
+    add_rectangle(mesh, {-kApproachHalfWidthM, begin}, {kApproachHalfWidthM, end + kApproachM}, 0.0);
+    add_rectangle(mesh, {-kApproachHalfWidthM, -(end + kApproachM)}, {kApproachHalfWidthM, -begin}, 0.0);
+    return mesh;
+}
+
 PlacedMesh place_on_field(const core::MeshData& flat, const Airfield& airfield, double raised_m) {
     const auto place = [&](const glm::dvec3& position) {
         return simulation::ecef_from_geodetic(

@@ -146,9 +146,11 @@ void update_cockpit(Cockpit& cockpit, const AirfieldScene& scene, const HandPosi
                     const FlightCameras& camera, double local_time_h, double elapsed_s) {
     const AircraftPose& pose = scene.aircraft_pose();
     cockpit.set_visible(scene.in_full_detail());
+    CockpitReadings readings =
+        cockpit_readings(scene.configuration(), scene.displayed_state(), hands, scene.loadout());
+    readings.runway = scene.runway_sight();
     cockpit.update(glm::translate(glm::dmat4(1.0), pose.position_m) * glm::mat4_cast(pose.render_from_body),
-                   cockpit_readings(scene.configuration(), scene.displayed_state(), hands, scene.loadout()),
-                   local_time_h,
+                   readings, local_time_h,
                    camera.pilot() != nullptr ? std::optional(camera.pilot()->eye_body_m()) : std::nullopt,
                    elapsed_s);
 }

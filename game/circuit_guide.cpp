@@ -18,12 +18,20 @@ constexpr double kKnot = 1852.0 / 3600.0;
 constexpr double kTurnBankRad = glm::radians(25.0);
 /// Between the turns off the runway's line and back onto it.
 constexpr double kStraightM = 500.0;
+/// Level flight on the runway's line before the glide path comes down to the aircraft.
+constexpr double kLevelFinalS = 20.0;
+/// Until a turn has begun in earnest.
+constexpr double kRollInS = 1.0;
 /// Higher than any bounce.
 constexpr double kAirborneM = 15.0;
 
 double wrapped(double angle_rad) {
     constexpr double kTurn = 2.0 * std::numbers::pi;
     return angle_rad - kTurn * std::floor(angle_rad / kTurn);
+}
+
+double turn_radius_at(double speed_m_s) {
+    return speed_m_s * speed_m_s / (simulation::kStandardGravityM_s2 * std::tan(kTurnBankRad));
 }
 
 int rounded(double value, int step) {
@@ -33,22 +41,21 @@ int rounded(double value, int step) {
 } // namespace
 
 CircuitGuide::CircuitGuide(const simulation::AircraftConfiguration& aircraft, double runway_length_m,
-                           double runway_heading_rad)
+                           double runway_heading_rad, double elevation_m)
     : half_runway_m_(runway_length_m / 2.0), runway_heading_rad_(runway_heading_rad),
-      approach_m_s_(aircraft.response.approach_m_s),
+      elevation_m_(elevation_m), approach_m_s_(aircraft.response.approach_m_s),
       // About the speed at which the simulation lets the nose rise.
       rotation_m_s_(0.9 * aircraft.response.approach_m_s),
       jet_(std::holds_alternative<simulation::JetParameters>(aircraft.engine)),
       retractable_gear_(aircraft.retractable_gear),
       flap_lever_(!aircraft.flaps.automatic && aircraft.flaps.settings.size() > 1),
-      cruise_m_s_(1.3 * approach_m_s_),
-      turn_radius_m_(cruise_m_s_ * cruise_m_s_ / (simulation::kStandardGravityM_s2 * std::tan(kTurnBankRad))),
+      cruise_m_s_(1.3 * approach_m_s_), turn_radius_m_(turn_radius_at(cruise_m_s_)),
       width_m_(2.0 * turn_radius_m_ + kStraightM),
       // The usual heights: 1,000 ft above the field, 1,500 ft for large and turbine aircraft (FAA AIM 4-3-3).
       height_m_((jet_ ? 1500.0 : 1000.0) * kFoot),
-      // The glide path is met at 60% of that height, from below.
+      // The glide path is met at 60% of that height, from below, after some level flight to line up in.
       final_m_(0.6 * height_m_ / std::tan(glm::radians(world::ApproachGuidance::kGlidePathDeg)) -
-               world::ApproachGuidance::kAimPointM) {}
+               world::ApproachGuidance::kAimPointM + kLevelFinalS * approach_m_s_) {}
 
 void CircuitGuide::update(const CircuitPosition& now) {
     now_ = now;
@@ -83,7 +90,8 @@ void CircuitGuide::update(const CircuitPosition& now) {
         }
         break;
     case Leg::kBase:
-        if (now.field_m.x > -turn_radius_m_) {
+        // From the speed of the moment: whoever has slowed down turns in less room.
+        if (now.field_m.x > -(turn_radius_at(now.speed_m_s) + kRollInS * now.speed_m_s)) {
             leg_ = Leg::kFinal;
         }
         break;
@@ -132,10 +140,13 @@ CircuitTarget CircuitGuide::target() const {
 std::string CircuitGuide::prompt() const {
     const CircuitTarget aim = target();
     const auto heading = [&] {
-        const int degrees = rounded(glm::degrees(wrapped(runway_heading_rad_ + aim.heading_rad)), 10) % 360;
+        // On final a correction of a few degrees matters, and would be lost in larger steps.
+        const int step = leg_ == Leg::kFinal ? 1 : 5;
+        const int degrees = rounded(glm::degrees(wrapped(runway_heading_rad_ + aim.heading_rad)), step) % 360;
         return std::format("{:03}", degrees == 0 ? 360 : degrees);
     };
-    const int height_ft = rounded(aim.height_m / kFoot, 100);
+    // As the altimeter shows it: above the sea.
+    const int height_ft = rounded((aim.height_m + elevation_m_) / kFoot, 50);
     const int speed_kt = rounded(aim.speed_m_s / kKnot, 5);
     switch (leg_) {
     case Leg::kTakeoff:
@@ -162,14 +173,19 @@ std::string CircuitGuide::prompt() const {
             return "Lower the gear with G";
         }
         // Half of what the approach lights show as one light more or less, but never finer than 5 m.
-        const double tolerance_m = std::max(glide_path_m() * 0.1, 5.0);
-        const double off_m = now_.height_m - glide_path_m();
-        const std::string_view height = off_m > tolerance_m    ? "too high, less power"
-                                        : off_m < -tolerance_m ? "too low, more power"
-                                                               : "on the glide path";
-        const std::string_view side = now_.field_m.x > 40.0    ? "go left"
-                                      : now_.field_m.x < -40.0 ? "go right"
-                                                               : "lined up";
+        const double tolerance_m = std::max(aim.height_m * 0.1, 5.0);
+        const double off_m = now_.height_m - aim.height_m;
+        // Before the path comes down to the aircraft there is nothing to follow but the altimeter.
+        const bool before_path = glide_path_m() > aim.height_m;
+        const std::string height = off_m > tolerance_m    ? "too high, less power"
+                                   : off_m < -tolerance_m ? "too low, more power"
+                                   : before_path ? std::format("hold {} ft until the glide path", height_ft)
+                                                 : "on the glide path";
+        // Half a degree, seen from the middle of the runway, but never beside the runway.
+        const double beside_m = std::clamp(-now_.field_m.y * std::tan(glm::radians(0.5)), 12.0, 60.0);
+        const std::string_view side = now_.field_m.x > beside_m    ? "go left"
+                                      : now_.field_m.x < -beside_m ? "go right"
+                                                                   : "lined up";
         return std::format("Land: heading {}, {} kt, {}, {}", heading(), speed_kt, side, height);
     }
     case Leg::kRollout:
