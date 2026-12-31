@@ -1,4 +1,6 @@
 // These draw real frames off screen, so they need a GPU.
+#include "aircraft/aircraft_definition.h"
+#include "aircraft/model_pose.h"
 #include "engine/core/resource_store.h"
 #include "engine/rendering/renderer.h"
 #include "game/airfield_scene.h"
@@ -21,6 +23,7 @@
 #include <glm/geometric.hpp>
 #include <glm/gtc/quaternion.hpp>
 #include <glm/trigonometric.hpp>
+#include <string>
 #include <utility>
 #include <vector>
 
@@ -81,10 +84,13 @@ TEST_CASE("The airfield scene draws sky above ground with the aircraft between",
     CHECK(sky.z > ground.z + 20.0F);
     CHECK(ground.x > 10.0F);
 
-    // Moving the model out of view must change the picture by at least the aircraft's own size in it.
+    // Moving the model out of view must change the picture by at least the size of the fuselage in it: 15 m
+    // long and 1.3 m high on average. Fin and stores may have the colour of what is behind them.
+    const double length_px = renderer.model_size_px({0});
+    REQUIRE(length_px > 100.0);
     renderer.set_model_transform({0}, glm::dmat4(0.0) + glm::dmat4(1.0) * 1e-6);
     const core::Image empty = renderer.draw_and_capture().value();
-    CHECK(differing_pixels(image, empty) > 3000);
+    CHECK(differing_pixels(image, empty) > length_px * length_px * 1.3 / 15.0);
 }
 
 TEST_CASE("The picture darkens after sunset but does not go black", "[rendering]") {
@@ -319,6 +325,46 @@ TEST_CASE("The PAPI is red from below the glide path and white from above", "[re
     CHECK((low.x > 0 && low.y == 0));
     CHECK((high.y > 0 && high.x == 0));
     CHECK((right.x > 0 && right.y > 0));
+}
+
+TEST_CASE("Nothing of the landing gear shows when it is up", "[rendering]") {
+    rendering::Renderer renderer = make_renderer();
+    const core::ResourceStore store = resources();
+    renderer.set_sun(glm::normalize(glm::vec3(-0.4F, 0.5F, 0.6F)));
+    const auto definition =
+        aircraft::load_aircraft_definition(store.path("assets/aircraft/f16c/aircraft.cfg")).value();
+    for (const char* file : {"f16c_lod0.glb", "f16c_lod1.glb", "f16c_lod2.glb"}) {
+        CAPTURE(file);
+        const auto model =
+            renderer.load_model(store.path(std::string("assets/aircraft/f16c/") + file)).value();
+        // From below, a little ahead of the main wheels.
+        renderer.set_camera({glm::rotate(glm::translate(glm::dmat4(1.0), glm::dvec3(0.2, -8.0, 0.0)),
+                                         glm::radians(90.0), glm::dvec3(1.0, 0.0, 0.0)),
+                             0.5});
+        std::vector<rendering::NodeId> joints; // All of them before the first one moves.
+        for (const aircraft::GearPart& part : definition.model.gear) {
+            joints.push_back(renderer.find_node(model, part.node).value());
+        }
+        const auto draw = [&](double extension, const std::string& taken_away) {
+            simulation::AircraftState state;
+            state.gear_extension = extension;
+            for (std::size_t i = 0; i < joints.size(); ++i) {
+                const aircraft::GearPart& part = definition.model.gear[i];
+                glm::dmat4 turn = aircraft::gear_rotation(part, state);
+                if (!taken_away.empty() && part.node.starts_with(taken_away)) {
+                    turn = glm::translate(glm::dmat4(1.0), glm::dvec3(0.0, 500.0, 0.0)) * turn;
+                }
+                renderer.set_node_motion(joints[i], turn);
+            }
+            return renderer.draw_and_capture().value();
+        };
+        const core::Image up = draw(0.0, "");
+        // Wheels go with their legs. A picture without them is the same, so the doors hide them.
+        CHECK(differing_pixels(up, draw(0.0, "Gear")) == 0);
+        CHECK(differing_pixels(up, draw(0.0, "Door")) > 300); // They do cover something.
+        CHECK(differing_pixels(up, draw(1.0, "")) > 300);
+        renderer.set_model_visible(model, false);
+    }
 }
 
 TEST_CASE("A picture on a mesh shows the right way up and can change", "[rendering]") {

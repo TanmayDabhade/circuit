@@ -39,11 +39,11 @@ each control, right-handed about that line. `trailing_flap` and `leading_flap` a
 
 | | |
 | --- | --- |
-| Source | [`F16C/F16C_Refined_LOD0.glb`](https://github.com/TanmayDabhade/flightsim/tree/42b3ad228dd80cccdd7b221553d5266519fce96e/F16C) of the Rust simulator, with its lettering corrected and without its simple cockpit |
+| Source | [`F16C/F16C_Refined_LOD0.glb`](https://github.com/TanmayDabhade/flightsim/tree/42b3ad228dd80cccdd7b221553d5266519fce96e/F16C) of the Rust simulator, with its lettering corrected without its simple cockpit and with new gear, bays and tail |
 | SHA-256, original | `7504b333216ae6b6db922ad2718a97842cfd46b8c1e4c419a5d251515f931c69` |
-| SHA-256, shipped | `eb8854b8130429518f11bdbc11a1d833fefaa0cc697594d2c5726cf4069df587` |
+| SHA-256, shipped | `0a612b78a10ca77988b34a269638445fdb0f6b6718b4b730eebb1382ee3b0968` |
 | Size | 15.06 m long, 4.88 m high, 9.96 m clean span |
-| Contents | 91,776 triangles, 32 meshes, 20 materials, 1 skin, 13 embedded PNGs, 4 animation clips |
+| Contents | 97,434 triangles, 32 meshes, 20 materials, 1 skin, 13 embedded PNGs, 3 animation clips |
 | Axes | nose -X, +Y up, left wing +Z, wheels touch y = 0 |
 
 Joints, gear poses and materials: `docs/reference/F16C_MODEL.md`. Not used yet: the collision proxies and the animation clips.
@@ -61,7 +61,8 @@ Only lettering and insignia are turned. Geometry, stripe, panel lines and paint 
 ```sh
 cmake -P tools/fetch_aircraft_sources.cmake
 python3 tools/fix_f16c_lettering.py .deps/aircraft-sources/F16C_Refined_LOD0.glb build/lod0.glb
-python3 tools/open_f16c_cockpit.py build/lod0.glb assets/aircraft/f16c/f16c_lod0.glb
+python3 tools/open_f16c_cockpit.py build/lod0.glb build/open0.glb
+python3 tools/refine_f16c.py build/open0.glb 0 assets/aircraft/f16c/f16c_lod0.glb
 ```
 
 Another version of Python's zlib may pack the pictures differently and so change the checksum, but not the pictures. A test
@@ -76,6 +77,18 @@ The original has a cockpit of 1,860 triangles: boxes for panels, consoles, stick
 `tools/open_f16c_cockpit.py` leaves these pieces out of the most detailed level, and `game/cockpit_*.cpp` builds the cockpit
 in code instead: `docs/reference/F16C_COCKPIT.md`. The other levels keep the boxes, which nobody sees from that far.
 
+### Gear, bays and tail
+
+In the original, black plates in front of a closed skin stood for the gear bays, doors and legs could not close or disappear, and tail,
+ventral fins and pylons were boards with square edges. `tools/refine_f16c.py` replaces these parts in every level and leaves the
+rest of the body, its pictures and its paint alone:
+
+- The bays are cut out of the skin, and the piece that is cut out is the door. Closed, it cannot be told from the skin.
+- Legs, braces and hinges are new. The main gear swings forward and the nose gear back, with its wheel turned flat. The tool prints the pivots and
+  turns for `aircraft.cfg` and stops if a stowed part would come closer than 14 mm to a closed door.
+- Stabilators, fin, rudder, ventral fins and pylons have a lens-shaped section, the speedbrakes a sharp rear edge.
+- The air duct is raised over the nose bay, and the belly that hung into it is gone.
+
 ### Levels of detail
 
 `game/detail_level` replaces `f16c_lod0.glb` by `f16c_lod1.glb` below 400 pixels of length on the screen and by `f16c_lod2.glb` below 150,
@@ -84,8 +97,8 @@ by half a pixel. Any model whose file name ends in `_lod0` needs both others bes
 
 | File | Triangles | Widest picture | SHA-256 |
 | --- | --- | --- | --- |
-| `f16c_lod1.glb` | 44,985 | 1024 | `8f5289b2300cb9cbeb65043f9f63d54bf15bb8db0a0b79718f97e4abdaa207b8` |
-| `f16c_lod2.glb` | 20,343 | 512 | `fc5f816649d7fbd6b40bdcdea533b8e65aef0cd4c01daeaf6ad35e8b1fca2bea` |
+| `f16c_lod1.glb` | 48,223 | 1024 | `c7b59f5dc8be3f53ec2f74973156006cabc83c5fbcc97027073b5df5f0d3ebce` |
+| `f16c_lod2.glb` | 22,304 | 512 | `427ef97ff563d6a5acf8baaff94537ccfbb4867afacc0023763e2ea6bf266ccc` |
 
 `tools/make_f16c_level.py` derives them from the originals, which had 42,145 and 15,933 triangles. In those, wings, tail and
 pylons were shaded as if bent, visibly when the level changed, and the tailplane of LOD2 had the wrong paint. These parts
@@ -95,8 +108,11 @@ now come from LOD0. The pictures are smaller than the originals because at these
 for level in 1 2; do
   python3 tools/fix_f16c_lettering.py .deps/aircraft-sources/F16C_Refined_LOD$level.glb build/lod$level.glb
 done
-python3 tools/make_f16c_level.py build/lod1.glb build/lod0.glb 1024 assets/aircraft/f16c/f16c_lod1.glb
-python3 tools/make_f16c_level.py build/lod2.glb build/lod0.glb 512 assets/aircraft/f16c/f16c_lod2.glb
+python3 tools/make_f16c_level.py build/lod1.glb build/lod0.glb 1024 build/open1.glb
+python3 tools/make_f16c_level.py build/lod2.glb build/lod0.glb 512 build/open2.glb
+for level in 1 2; do
+  python3 tools/refine_f16c.py build/open$level.glb $level assets/aircraft/f16c/f16c_lod$level.glb
+done
 ```
 
 ## Materials

@@ -6,6 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions fol
 
 ### Added
 
+- F-16C: gear bays cut into the fuselage, doors that open first and close flush, new legs that disappear completely, a nose
+  wheel that turns flat, and tail surfaces, ventral fins and pylons with a real section instead of boards.
 - A solid F-16C cockpit, built in code from published sizes and a drawing of the Block 50/52: 943 plates, switches, knobs and
   legends, working round instruments, displays and a head-up display that lies on the world. Stick, throttle, pedals, toe
   brakes and gear handle move with the controls. Click a switch to work it, or the gear handle to move the gear.

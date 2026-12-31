@@ -29,6 +29,8 @@ struct GearPart {
     std::string node;
     glm::dvec3 pivot{0.0};                 ///< The joint, in the model file's axes, with the gear down.
     glm::dquat stowed{1.0, 0.0, 0.0, 0.0}; ///< Turn from gear down to gear up, before the turn of its parent.
+    double moves_from = 0.0;               ///< Gear extension at which it begins to leave the stowed place.
+    double moves_to = 1.0;                 ///< Gear extension at which it is down.
 };
 
 struct ModelDefinition {

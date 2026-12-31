@@ -19,27 +19,19 @@ so the factor 0.75 is not used.
 
 ## Landing gear
 
-Joints rest with the gear down (identity). Slerp from identity to this rotation as the gear comes up; it is the last frame of the file's
-`Gear_Retract` clip. Circuit reads the same rotations from `aircraft.cfg`.
+**Not transcribed.** The gear, its bays and doors were rebuilt by `tools/refine_f16c.py`, because those of the original could not be stowed: the legs turned
+about points outside the skin. The values are in `aircraft.cfg` and come from that tool. The proportions are estimated from photographs.
 
-| Joint | Rotation when up |
-| --- | --- |
-| `Gear_Nose` | (0, 0, 0.92427, 0.38173) |
-| `Gear_Main_L` | (-0.16966, 0.26936, 0.52123, 0.79182) |
-| `Gear_Main_R` | (0.16966, -0.26936, 0.52123, 0.79182) |
-| `Wheel_Main_L` | (-0.43994, 0.17810, -0.55903, 0.67987) |
-| `Wheel_Main_R` | (0.43994, -0.17810, -0.55903, 0.67987) |
-| `Door_Nose`, `Door_Main_R` | -90° about X |
-| `Door_Main_L` | +90° about X |
+Joints rest with the gear down (identity). Each part turns between `moves_from` and `moves_to` of the way down: doors in the first 30 %,
+legs and wheels from 25 % on. `Wheel_Nose` turns its wheel and the arm that holds it by 90 degrees about the leg.
 
-In the last pose a bar of each main leg still reaches below the fuselage and the main doors do not close the bays. Seen in a drawing of
-the mesh in December 2026. The clip in the file does the same, so this needs a correction of the model, not of the code.
+In the middle of the swing a main tyre brushes past the front corner of its door.
 
 ## Other
 
 - Exhaust: the nozzle ends at (6.98, 1.8, 0). Flame cones of radius 0.42 and 0.27 m were added in code.
 - Canopy: the file asks for transmission. The old game replaced it with tinted glass, colour (0.10, 0.12, 0.10), opacity 0.42, roughness 0.04.
 - Navigation lights are materials named `Port navigation` and `Starboard navigation`, made emissive in code.
-- Detail levels: LOD0 93,636 triangles, LOD1 42,145, LOD2 15,933, same skeleton. The old game went from LOD0 to LOD2 at 400 m, visibly.
+- Detail levels: of the originals: LOD0 93,636 triangles, LOD1 42,145, LOD2 15,933, same skeleton. The old game went from LOD0 to LOD2 at 400 m, visibly.
   Circuit ships corrected levels: `docs/engineering/ASSET_PIPELINE.md`.
 - How to get LOD1, LOD2, the collision boxes and the Blender file: `docs/engineering/ASSET_PIPELINE.md`.
