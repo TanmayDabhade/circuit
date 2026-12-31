@@ -41,4 +41,5 @@ the mesh in December 2026. The clip in the file does the same, so this needs a c
 - Canopy: the file asks for transmission. The old game replaced it with tinted glass, colour (0.10, 0.12, 0.10), opacity 0.42, roughness 0.04.
 - Navigation lights are materials named `Port navigation` and `Starboard navigation`, made emissive in code.
 - Detail levels: LOD0 93,636 triangles, LOD1 42,145, LOD2 15,933, same skeleton. The old game went from LOD0 to LOD2 at 400 m, visibly.
+  Circuit ships corrected levels: `docs/engineering/ASSET_PIPELINE.md`.
 - How to get LOD1, LOD2, the collision boxes and the Blender file: `docs/engineering/ASSET_PIPELINE.md`.

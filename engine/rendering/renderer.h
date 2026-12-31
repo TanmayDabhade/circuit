@@ -77,6 +77,10 @@ public:
     /// Loads a self-contained binary glTF file (.glb) and shows it.
     core::Result<ModelId> load_model(const std::filesystem::path& file);
     void set_model_transform(ModelId model, const glm::dmat4& render_from_model);
+    void set_model_visible(ModelId model, bool visible);
+    /// Length on the screen, in pixels, of the longest side of the model's box if it is seen square on, from
+    /// where the camera and the model now are. Infinite from inside the box.
+    double model_size_px(ModelId model) const;
     /// Finds a node, such as a joint, by its name in the file. Call before moving any of the model's nodes.
     core::Result<NodeId> find_node(ModelId model, const std::string& name);
     /// Moves a node from its resting place by `motion`, given in the model's coordinates. Children follow.

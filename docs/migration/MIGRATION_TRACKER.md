@@ -29,7 +29,7 @@ Source: [`game/src`](https://github.com/TanmayDabhade/flightsim/tree/42b3ad228dd
 | F-16C stabilators, flaperons, rudder | `viper.rs` `joint` | Done | Hinges and angles in `aircraft.cfg`; directions tested |
 | F-16C flaps and landing gear | `viper.rs` | Done | Poses tested; the application itself not yet looked at |
 | F-16C canopy, speedbrakes | `viper.rs` | Planned v0.0.2 | Need fields in the simulation contract |
-| F-16C LOD1, LOD2 | `F16C/` | Planned v0.0.2 | |
+| F-16C LOD1, LOD2 | `F16C/` | Done | `game/detail_level`. Switched by size on the screen instead of distance |
 | F-16C performance data | `aircraft.rs` | Partial | Flight parameters, forces and rate response tested. Ground motion pending |
 | F/A-18C, C172S, DA40NG data | `aircraft.rs` | Done | Physics-only profiles under `assets/aircraft` |
 | F/A-18C, C172S, DA40NG models | `jet.rs`, `craft.rs` | Planned v0.1.0 | Were built from code; new models needed |

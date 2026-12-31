@@ -12,6 +12,7 @@ add_library(circuit_game_logic STATIC
     flight_start.cpp
     flight_step.cpp
     hud.cpp
+    detail_level.cpp
     menu.cpp
     orbit_camera.cpp
     panel.cpp

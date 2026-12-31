@@ -27,6 +27,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions fol
 - `--time HH:MM` sets the time of day, with dawn, dusk and night. Away from airports nights are very dark.
 - Engine, wind and wheels can be heard, computed from the flight. `sound.volume` in the settings file sets the loudness.
 - A tower on T: taxi, takeoff, landing and the way back to a stand, turn by turn. `--start stand` begins on the apron.
+- The F-16C is drawn with fewer triangles when it is small on the screen, without a visible change.
 - The stencils and the star on the right side of the F-16C's fuselage are the right way up, and "NO STEP" on its wings is
   no longer mirrored.
 - A menu at the start and on Esc, for keyboard and mouse: where and when to fly, the keys, sound, graphics and fullscreen.

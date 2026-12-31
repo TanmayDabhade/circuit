@@ -109,6 +109,7 @@ core::Result<void> run_headless(const CommandLine& options, rendering::GraphicsQ
         }
         camera.update(no_keys, simulation::kStepSeconds, scene.value().aircraft_pose());
         renderer.value().set_camera(camera.view());
+        scene.value().choose_detail();
         const bool last = frame == frames;
         if (last && options.screenshot) {
             if (const auto saved = save_frame(renderer.value(), *options.screenshot); !saved) {
@@ -353,6 +354,7 @@ core::Result<void> run_windowed(const CommandLine& options, const Settings& sett
         hud.update(window.pixel_size(), menu);
         camera.update(flight_input, std::chrono::duration<double>(elapsed).count(), scene.aircraft_pose());
         renderer.set_camera(camera.view());
+        scene.choose_detail();
 
         const bool last = options.frames && frames_drawn + 1 >= *options.frames;
         if (last && options.screenshot) {

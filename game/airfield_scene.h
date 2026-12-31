@@ -6,6 +6,7 @@
 #include "engine/rendering/renderer.h"
 #include "game/aircraft_pose.h"
 #include "game/circuit_guide.h"
+#include "game/detail_level.h"
 #include "game/flight.h"
 #include "game/flight_start.h"
 #include "game/landscape.h"
@@ -17,6 +18,8 @@
 #include "world/terrain_surface.h"
 
 #include <chrono>
+#include <cstddef>
+#include <filesystem>
 #include <memory>
 #include <optional>
 #include <string>
@@ -56,6 +59,8 @@ public:
     std::optional<glm::dmat4> present(double fraction);
     /// Brings the ground around the aircraft up to date, after present().
     core::Result<void> update_landscape(Landscape::Wait wait);
+    /// Draws the aircraft as detailed as its size on the screen asks for. After the camera is set.
+    void choose_detail();
     /// Height of the ground in the render frame, above or below a place in it.
     double ground_height_m(const glm::dvec3& render_position_m) const;
 
@@ -70,20 +75,20 @@ public:
     const AircraftPose& aircraft_pose() const { return pose_; }
 
 private:
-    struct MovingSurface {
-        aircraft::ControlSurface definition;
-        rendering::NodeId node;
-    };
-
-    struct MovingGear {
-        aircraft::GearPart definition;
-        rendering::NodeId node;
+    /// The aircraft at one level of detail. The nodes are in the order of the definition.
+    struct Model {
+        rendering::ModelId id;
+        std::vector<rendering::NodeId> surfaces;
+        std::vector<rendering::NodeId> gear;
     };
 
     AirfieldScene(rendering::Renderer& renderer, aircraft::AircraftDefinition definition,
                   std::unique_ptr<const world::TerrainFunction> terrain, Landscape landscape,
                   const FlightStart& start, Flight flight);
 
+    core::Result<void> load_models(const std::filesystem::path& folder);
+    /// Brings the model that is shown to where the last present() placed the aircraft.
+    void pose_model();
     TowerTraffic pilot_as_traffic() const;
 
     rendering::Renderer* renderer_;
@@ -101,9 +106,9 @@ private:
     simulation::AircraftControls levers_;
     AircraftPose pose_;
     simulation::AircraftState displayed_;
-    rendering::ModelId model_{0};
-    std::vector<MovingSurface> surfaces_;
-    std::vector<MovingGear> gear_;
+    std::vector<Model> models_; ///< From the most detailed to the coarsest. One is shown.
+    std::size_t shown_model_ = 0;
+    DetailLevel detail_{0};
 };
 
 } // namespace circuit::game
