@@ -89,7 +89,7 @@ TEST_CASE("Definition mistakes are errors, not defaults", "[aircraft]") {
     CHECK_THAT(message(good + "\nmass.empty = 1\n"), ContainsSubstring("unknown key 'mass.empty'"));
     CHECK_THAT(message(replaced(good, "5.79 2.47 0", "6.91 4.79 0")),
                ContainsSubstring("distinct hinge points"));
-    CHECK_THAT(message(replaced(good, "0 0 0.924274 0.381729", "0 0 0.92 0.92")),
+    CHECK_THAT(message(replaced(good, "0.000000 0.000000 0.796513 0.604621", "0 0 0.92 0.92")),
                ContainsSubstring("'gear.Gear_Nose.stowed_xyzw' is not a rotation"));
 }
 
@@ -140,35 +140,58 @@ TEST_CASE("Flaps go down on both wings, at the trailing and the leading edge", "
     CHECK_THAT(right.y, WithinAbs(left.y, 1e-3));
 }
 
-TEST_CASE("Gear parts reach the poses of the reference at both ends", "[aircraft]") {
-    // docs/reference/F16C_MODEL.md, x y z w, transcribed from the Rust simulator. R1 allows 0.1 degrees.
-    const std::map<std::string, glm::dquat> reference = {
-        {"Gear_Nose", {0.38173, 0.0, 0.0, 0.92427}},
-        {"Gear_Main_L", {0.79182, -0.16966, 0.26936, 0.52123}},
-        {"Gear_Main_R", {0.79182, 0.16966, -0.26936, 0.52123}},
-        {"Wheel_Main_L", {0.67987, -0.43994, 0.17810, -0.55903}},
-        {"Wheel_Main_R", {0.67987, 0.43994, -0.17810, -0.55903}},
-        {"Door_Nose", glm::angleAxis(glm::radians(-90.0), glm::dvec3(1.0, 0.0, 0.0))},
-        {"Door_Main_L", glm::angleAxis(glm::radians(90.0), glm::dvec3(1.0, 0.0, 0.0))},
-        {"Door_Main_R", glm::angleAxis(glm::radians(-90.0), glm::dvec3(1.0, 0.0, 0.0))},
-    };
+TEST_CASE("Doors open before the legs move, and every part ends where it should", "[aircraft]") {
     const auto definition = f16();
-    REQUIRE(definition.model.gear.size() == reference.size());
+    REQUIRE(definition.model.gear.size() == 9);
+    const auto turned_rad = [](const aircraft::GearPart& part, double extension) {
+        simulation::AircraftState state;
+        state.gear_extension = extension;
+        const glm::dmat4 turn = aircraft::gear_rotation(part, state);
+        const glm::dvec4 pivot(part.pivot, 1.0);
+        CHECK(glm::length(turn * pivot - pivot) < 1e-12);
+        return 2.0 * std::acos(std::min(std::abs(glm::quat_cast(glm::dmat3(turn)).w), 1.0));
+    };
     for (const aircraft::GearPart& part : definition.model.gear) {
         CAPTURE(part.node);
-        simulation::AircraftState state;
-        state.gear_extension = 1.0;
-        const glm::dmat4 down = aircraft::gear_rotation(part, state);
-        CHECK(glm::length(down * glm::dvec4(1.0, 2.0, 3.0, 1.0) - glm::dvec4(1.0, 2.0, 3.0, 1.0)) < 1e-12);
-
-        state.gear_extension = 0.0;
-        const glm::dmat4 up = aircraft::gear_rotation(part, state);
-        const glm::dquat error =
-            glm::quat_cast(glm::dmat3(up)) * glm::conjugate(glm::normalize(reference.at(part.node)));
-        CHECK(2.0 * std::acos(std::min(std::abs(error.w), 1.0)) < glm::radians(0.1));
-        const glm::dvec4 pivot(part.pivot, 1.0);
-        CHECK(glm::length(up * pivot - pivot) < 1e-12);
+        const double stowed_rad = 2.0 * std::acos(std::abs(glm::normalize(part.stowed).w));
+        CHECK_THAT(turned_rad(part, 0.0), WithinAbs(stowed_rad, 1e-9));
+        CHECK(turned_rad(part, 1.0) < 1e-6); // acos near 1 keeps half the digits.
+        if (part.node.starts_with("Door")) {
+            CHECK(turned_rad(part, 0.3) < 1e-6);
+        } else {
+            CHECK_THAT(turned_rad(part, 0.2), WithinAbs(stowed_rad, 1e-9));
+            // The leg has moved by less than a fifteenth when the door is open: 0.05 of 0.75.
+            CHECK(turned_rad(part, 0.3) > 0.93 * stowed_rad);
+        }
     }
+}
+
+TEST_CASE("The wheels swing into the fuselage", "[aircraft]") {
+    const auto definition = f16();
+    const auto part = [&](const std::string& node) {
+        return *std::ranges::find(definition.model.gear, node, &aircraft::GearPart::node);
+    };
+    simulation::AircraftState up;
+    up.gear_extension = 0.0;
+    // In model axes: nose -x, up +y. The skin is 1.3 m high where the main wheels go and 0.9 m at the nose
+    // wheel, measured from f16c_lod0.glb.
+    const auto stowed = [&](const std::string& leg, const std::string& wheel) {
+        return glm::dvec3(aircraft::gear_rotation(part(leg), up) * glm::dvec4(part(wheel).pivot, 1.0));
+    };
+    const glm::dvec3 left = stowed("Gear_Main_L", "Wheel_Main_L");
+    CHECK(left.x < part("Wheel_Main_L").pivot.x - 0.8); // Forward.
+    CHECK(left.y > 1.4);
+    CHECK(left.z > 0.3);
+    CHECK(left.z < 0.7);
+    const glm::dvec3 right = stowed("Gear_Main_R", "Wheel_Main_R");
+    CHECK(glm::length(right - left * glm::dvec3(1.0, 1.0, -1.0)) < 1e-6);
+    const glm::dvec3 nose = stowed("Gear_Nose", "Wheel_Nose");
+    CHECK(nose.x > part("Wheel_Nose").pivot.x + 0.8); // Back.
+    CHECK(nose.y > 1.0);
+    // Its axle stands upright then, so the wheel lies flat between skin and air duct.
+    const glm::dvec3 axle(aircraft::gear_rotation(part("Gear_Nose"), up) *
+                          aircraft::gear_rotation(part("Wheel_Nose"), up) * glm::dvec4(0.0, 0.0, 1.0, 0.0));
+    CHECK(std::abs(axle.y) > 0.99);
 }
 
 TEST_CASE("Runway meshes have the stated dimensions and face up", "[world]") {

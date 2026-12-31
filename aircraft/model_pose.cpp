@@ -25,8 +25,9 @@ glm::dmat4 surface_rotation(const ControlSurface& surface, const simulation::Air
 }
 
 glm::dmat4 gear_rotation(const GearPart& part, const simulation::AircraftState& state) {
-    const glm::dquat turn =
-        glm::slerp(part.stowed, glm::dquat(1.0, 0.0, 0.0, 0.0), std::clamp(state.gear_extension, 0.0, 1.0));
+    const double share =
+        std::clamp((state.gear_extension - part.moves_from) / (part.moves_to - part.moves_from), 0.0, 1.0);
+    const glm::dquat turn = glm::slerp(part.stowed, glm::dquat(1.0, 0.0, 0.0, 0.0), share);
     return glm::translate(glm::translate(glm::dmat4(1.0), part.pivot) * glm::mat4_cast(turn), -part.pivot);
 }
 

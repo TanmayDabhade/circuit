@@ -252,6 +252,11 @@ core::Result<AircraftDefinition> read_definition(const core::KeyValueFile& file,
             part.node = node;
             part.pivot = read.vector(prefix + "pivot_m");
             part.stowed = read.rotation(prefix + "stowed_xyzw");
+            part.moves_from = read.number(prefix + "moves_from", 0.0, 1.0);
+            part.moves_to = read.number(prefix + "moves_to", 0.0, 1.0);
+            if (part.moves_to <= part.moves_from) {
+                read.fail(std::format("gear part '{}' needs moves_from below moves_to", node));
+            }
             model.gear.push_back(std::move(part));
         }
     }
