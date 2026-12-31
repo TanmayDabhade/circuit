@@ -1,0 +1,25 @@
+// The cockpit: a colour at each vertex, and in alpha the light the surface gives itself.
+material {
+    name : cockpit,
+    apiLevel : 2,
+    shadingModel : lit,
+    blending : opaque,
+    culling : none,
+    doubleSided : true,
+    flipUV : false,
+    requires : [ uv0, tangents, color ]
+}
+
+fragment {
+    void material(inout MaterialInputs material) {
+        prepareMaterial(material);
+        vec4 paint = getColor();
+        material.baseColor.rgb = paint.rgb;
+        material.roughness = 0.62;
+        material.reflectance = 0.35;
+        // Up to one half, lettering lit from behind: seen in the dark, drowned by day, as on taxiway signs
+        // (painted.mat). Above, a lamp, as bright in the picture at any hour. w = 0: already exposed.
+        float glow = paint.a > 0.5 ? 1.2 * paint.a : paint.a * min(200.0 * getExposure(), 0.7);
+        material.emissive = vec4(paint.rgb * glow, 0.0);
+    }
+}

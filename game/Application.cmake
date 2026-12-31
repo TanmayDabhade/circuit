@@ -1,6 +1,7 @@
 # The Circuit application and the data files staged beside it. A development build has the layout of an installed
 # one, so resource lookup is the same code path in both.
-add_executable(circuit main.cpp application.cpp airfield_scene.cpp landscape.cpp hud_layer.cpp)
+add_executable(circuit main.cpp application.cpp airfield_scene.cpp landscape.cpp hud_layer.cpp
+    cockpit.cpp)
 set_target_properties(circuit PROPERTIES OUTPUT_NAME Circuit)
 target_compile_definitions(circuit PRIVATE CIRCUIT_VERSION="${PROJECT_VERSION}")
 target_link_libraries(circuit PRIVATE
@@ -23,6 +24,8 @@ circuit_add_material(material_files "${PROJECT_SOURCE_DIR}/shaders/paint.mat" "$
 circuit_add_material(material_files "${PROJECT_SOURCE_DIR}/shaders/overlay.mat")
 circuit_add_material(material_files "${PROJECT_SOURCE_DIR}/shaders/light.mat")
 circuit_add_material(material_files "${PROJECT_SOURCE_DIR}/shaders/painted.mat")
+circuit_add_material(material_files "${PROJECT_SOURCE_DIR}/shaders/cockpit.mat")
+circuit_add_material(material_files "${PROJECT_SOURCE_DIR}/shaders/display.mat")
 
 file(GLOB_RECURSE asset_files CONFIGURE_DEPENDS
     "${PROJECT_SOURCE_DIR}/assets/*.cfg" "${PROJECT_SOURCE_DIR}/assets/*.glb" "${PROJECT_SOURCE_DIR}/assets/*.jpg"

@@ -28,7 +28,7 @@ simulation::AircraftControls FlightControls::step(const input::InputState& keys)
         levers_.flap_setting = std::min(levers_.flap_setting + 1, last_flap_setting_);
     }
     if (keys.pressed(Key::kG)) {
-        levers_.gear_down = !levers_.gear_down;
+        toggle_gear();
     }
     const double throttle_direction =
         std::clamp(static_cast<double>(keys.axis(Key::kMinus, Key::kEquals)) +

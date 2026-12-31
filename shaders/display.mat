@@ -1,0 +1,22 @@
+// Pictures on things in the scene: the screens of the cockpit and its head-up display. As bright at any hour.
+material {
+    name : display,
+    apiLevel : 2,
+    shadingModel : unlit,
+    blending : transparent,
+    culling : none,
+    depthWrite : false,
+    flipUV : false,
+    requires : [ uv0 ],
+    parameters : [
+        { type : sampler2d, name : picture }
+    ]
+}
+
+fragment {
+    void material(inout MaterialInputs material) {
+        prepareMaterial(material);
+        vec4 color = texture(materialParams_picture, getUV0());
+        material.baseColor = vec4(pow(color.rgb, vec3(2.2)) * color.a, color.a);
+    }
+}

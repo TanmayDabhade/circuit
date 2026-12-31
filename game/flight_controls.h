@@ -16,6 +16,9 @@ public:
     explicit FlightControls(int flap_settings, const simulation::AircraftControls& levers = {})
         : last_flap_setting_(flap_settings - 1), levers_(levers) {}
 
+    /// The same as a press of its key, for a click on the handle.
+    void toggle_gear() { levers_.gear_down = !levers_.gear_down; }
+
     /// Moves the levers by one simulation step and returns the commands for that step. `keys` are the keys of
     /// that step, from StepInput.
     simulation::AircraftControls step(const input::InputState& keys);

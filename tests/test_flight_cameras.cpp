@@ -190,8 +190,11 @@ TEST_CASE("The cockpit view is the pilot's", "[camera]") {
     game::AircraftPose p;
     p.position_m = {10.0, 500.0, 20.0};
     const auto level = game::cockpit_view(p);
-    CHECK(glm::length(position(level) - glm::dvec3(10.0, 501.38, 17.2)) < 1e-9);
-    CHECK(glm::length(forward(level) - glm::dvec3(0.0, 0.0, -1.0)) < 1e-9);
+    CHECK(glm::length(position(level) - glm::dvec3(10.0, 501.25, 17.25)) < 1e-9);
+    // Ahead, and a little down to the instruments.
+    CHECK(std::abs(forward(level).x) < 1e-9);
+    CHECK(forward(level).z < -0.99);
+    CHECK(forward(level).y < 0.0);
     p.render_from_body =
         attitude(0.0, 0.0, glm::radians(90.0)); // Right wing down: the ground is on the right.
     CHECK(seen(game::cockpit_view(p), {10.0, 0.0, 17.0}).x > 400.0);
@@ -235,11 +238,11 @@ TEST_CASE("View keys and names choose the camera", "[camera]") {
         return position(cameras.view());
     };
     CHECK(press(Key::k8).z > 15.0);
-    CHECK_THAT(press(Key::k9).z, WithinAbs(-2.8, 1e-9));
+    CHECK_THAT(press(Key::k9).z, WithinAbs(-2.75, 1e-9));
     CHECK(press(Key::k0).z < -250.0);
     CHECK(press(Key::k2).x < -15.0); // Left of the aircraft.
     cameras.select_view("cockpit");
-    CHECK_THAT(position(cameras.view()).z, WithinAbs(-2.8, 1e-9));
+    CHECK_THAT(position(cameras.view()).z, WithinAbs(-2.75, 1e-9));
 }
 
 TEST_CASE("The inspection camera travels with the aircraft", "[camera]") {

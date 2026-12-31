@@ -184,6 +184,9 @@ Flight keys, by position on a US keyboard
   T                             Call the tower
   Backspace                     Start again
   Esc                           Pause and open the menu
+
+In the cockpit (9), drag to turn the head, W A S D Q E to lean, wheel to look closer, R to recentre,
+and click to work switches or the gear handle.
 )";
 }
 

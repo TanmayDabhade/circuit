@@ -1,0 +1,120 @@
+#include "game/cockpit.h"
+
+#include "game/cockpit_displays.h"
+
+namespace circuit::game {
+namespace {
+
+/// Twelve times a second, like the real ones, is as often as anybody reads them.
+constexpr double kDisplayPeriodS = 1.0 / 12.0;
+
+} // namespace
+
+core::Result<Cockpit> Cockpit::load(rendering::Renderer& renderer, const core::ResourceStore& resources) {
+    Cockpit cockpit(renderer);
+    // The displays need a material each: a picture belongs to a material.
+    for (const auto& [material, file] : {std::pair{&cockpit.paint_, "shaders/cockpit.filamat"},
+                                         std::pair{&cockpit.screens_, "shaders/display.filamat"},
+                                         std::pair{&cockpit.glass_, "shaders/display.filamat"}}) {
+        const auto loaded = renderer.load_material(resources.path(file));
+        if (!loaded) {
+            return loaded.error();
+        }
+        *material = loaded.value();
+    }
+    const auto add = [&](const core::MeshData& mesh, rendering::MaterialId material,
+                         rendering::GroundMeshId& id) -> core::Result<void> {
+        const auto added = renderer.add_ground_mesh(mesh, material);
+        if (!added) {
+            return added.error();
+        }
+        id = added.value();
+        return {};
+    };
+    if (const auto added = add(cockpit_structure(), cockpit.paint_, cockpit.structure_); !added) {
+        return added.error();
+    }
+    for (std::size_t i = 0; i < kCockpitPartCount; ++i) {
+        if (const auto added =
+                add(cockpit_part(static_cast<CockpitPart>(i)), cockpit.paint_, cockpit.parts_.at(i));
+            !added) {
+            return added.error();
+        }
+    }
+    if (const auto added = add(cockpit_display_faces(), cockpit.screens_, cockpit.screen_faces_); !added) {
+        return added.error();
+    }
+    if (const auto added = add(head_up_display_face(), cockpit.glass_, cockpit.hud_face_); !added) {
+        return added.error();
+    }
+    // Before the first update() there must be some picture.
+    renderer.set_picture(cockpit.screens_, cockpit_displays({}, 0.0));
+    renderer.set_picture(cockpit.glass_, head_up_display({}, kPilotEyeBodyM));
+    if (const auto built = cockpit.rebuild_switches(); !built) {
+        return built.error();
+    }
+    return cockpit;
+}
+
+core::Result<void> Cockpit::rebuild_switches() {
+    const auto added = renderer_->add_ground_mesh(cockpit_switches(positions_), paint_);
+    if (!added) {
+        return added.error();
+    }
+    if (switches_) {
+        renderer_->remove_ground_mesh(*switches_);
+    }
+    switches_ = added.value();
+    renderer_->set_ground_visible(*switches_, visible_);
+    return {};
+}
+
+core::Result<void> Cockpit::press(std::size_t item) {
+    ++positions_.clicks.at(item);
+    positions_.held = item;
+    return rebuild_switches();
+}
+
+core::Result<void> Cockpit::release() {
+    if (!positions_.held) {
+        return {};
+    }
+    positions_.held.reset();
+    return rebuild_switches();
+}
+
+void Cockpit::set_visible(bool visible) {
+    visible_ = visible;
+    renderer_->set_ground_visible(structure_, visible);
+    renderer_->set_ground_visible(*switches_, visible);
+    renderer_->set_ground_visible(screen_faces_, visible);
+}
+
+void Cockpit::update(const glm::dmat4& render_from_body, const CockpitReadings& readings, double local_time_h,
+                     const std::optional<glm::dvec3>& eye_body_m, double elapsed_s) {
+    for (std::size_t i = 0; i < kCockpitPartCount; ++i) {
+        const PartPose pose = cockpit_part_pose(static_cast<CockpitPart>(i), readings, local_time_h);
+        renderer_->set_ground_visible(parts_.at(i), visible_ && pose.visible);
+        if (visible_) {
+            renderer_->set_ground_transform(parts_.at(i), render_from_body * pose.motion);
+        }
+    }
+    renderer_->set_ground_visible(hud_face_, visible_ && eye_body_m.has_value());
+    if (!visible_) {
+        return;
+    }
+    for (const rendering::GroundMeshId mesh : {structure_, *switches_, screen_faces_, hud_face_}) {
+        renderer_->set_ground_transform(mesh, render_from_body);
+    }
+    if (!eye_body_m) {
+        return; // Nobody reads them from outside.
+    }
+    renderer_->set_picture(glass_, head_up_display(readings, *eye_body_m));
+    until_displays_s_ -= elapsed_s;
+    if (until_displays_s_ <= 0.0) {
+        until_displays_s_ = kDisplayPeriodS;
+        renderer_->set_picture(screens_, cockpit_displays(readings, local_time_h));
+    }
+}
+
+} // namespace circuit::game

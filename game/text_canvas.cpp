@@ -72,6 +72,20 @@ void TextCanvas::fill(glm::vec2 from_px, glm::vec2 to_px, const TextColor& color
     }
 }
 
+void TextCanvas::line(glm::vec2 from_px, glm::vec2 to_px, float width_px, const TextColor& color) {
+    const float reach = width_px / 2.0F + 1.0F;
+    // Pictures are thousands of pixels wide at most, so the limits fit an int.
+    const glm::vec2 size(image_.width, image_.height);
+    const glm::vec2 low = glm::clamp(glm::min(from_px, to_px) - reach, glm::vec2(0.0F), size);
+    const glm::vec2 high = glm::clamp(glm::max(from_px, to_px) + reach, glm::vec2(0.0F), size);
+    const core::FontStroke segment{from_px, to_px};
+    for (int y = static_cast<int>(low.y); y < static_cast<int>(std::ceil(high.y)); ++y) {
+        for (int x = static_cast<int>(low.x); x < static_cast<int>(std::ceil(high.x)); ++x) {
+            blend(x, y, color, 0.5F + width_px / 2.0F - distance(glm::vec2(x, y) + 0.5F, segment));
+        }
+    }
+}
+
 void TextCanvas::write(glm::vec2 left_top_px, float capital_px, std::string_view text,
                        const TextColor& color) {
     // Thinner lines would fade.
