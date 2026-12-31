@@ -27,8 +27,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions fol
 - `--time HH:MM` sets the time of day, with dawn, dusk and night. There are no lights yet, so nights are very dark.
 - Engine, wind and wheels can be heard, computed from the flight. `sound.volume` in the settings file sets the loudness.
 - A tower on T: taxi, takeoff, landing and the way back to a stand, turn by turn. `--start stand` begins on the apron.
-- Warnings and the next step of a circuit, in the title bar until there is text on the screen.
-- Landings are scored and bad ones are crashes, with the reason in the title bar. Backspace starts again.
+- Text on the screen: speed, height and heading, and with F3 the frame times.
+- Warnings and the next step of a circuit, at the top of the screen.
+- Landings are scored and bad ones are crashes, with the reason on the screen. Backspace starts again.
 - Body rate response, angle and load limiters, and a clean level flight trim solver.
 - F-16C, F/A-18C, C172S and DA40NG physics profiles, with 22 legacy replay tests. Only the F-16C has a visual model.
 - Taxiways, an apron and 16 stands beside the runway, with paved grip. No lines or signs yet.

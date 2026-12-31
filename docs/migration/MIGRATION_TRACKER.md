@@ -55,11 +55,11 @@ Source: [`game/src`](https://github.com/TanmayDabhade/flightsim/tree/42b3ad228dd
 | Frame pacing | `pacing.rs` | Done | |
 | Inspection camera | `camera.rs` | Done | |
 | Chase, cockpit, fly-by cameras | `camera.rs` | Partial | `game/flight_cameras.*`; tested without graphics, not yet looked at. A tower camera needs an airport |
-| Head-up display, on-screen text | `hud.rs`, `canvas.rs`, `ui.rs` | Planned v0.0.2 | |
+| Head-up display, on-screen text | `hud.rs`, `canvas.rs`, `ui.rs` | Partial | `game/hud`: speed, height, heading, messages, frame times. Letters are our own, in `game/text_canvas`. No flight path or horizon symbols |
 | Menu | `menu.rs` | Planned v0.0.6 | |
 | Gamepad and joystick | `input.rs` | Partial | Tested with virtual devices; real ones not tried. The mapping is fixed |
 | Sound | `sound.rs` | Written anew | Decision 0008; tested as numbers, nobody has listened to it yet |
-| Warnings, hints | `game.rs` | Logic done | `game/warnings`, `game/circuit_guide`; shown in the title bar until R3. TRAFFIC waits for other aircraft |
+| Warnings, hints | `game.rs` | Logic done | `game/warnings`, `game/circuit_guide`; shown at the top of the screen. TRAFFIC waits for other aircraft |
 | Tower, taxi routes | `game.rs`, `taxi.rs` | Logic done | `game/tower`, `world/taxi_route`; other aircraft are only simulated in tests, the green lights are not drawn |
 | Flight bag, flight plan | `efb.rs`, `plan.rs` | Planned after v0.1.0 | |
 | Challenges and best times | `game.rs` | Planned after v0.1.0 | |

@@ -40,8 +40,12 @@ public:
     void restart();
     /// Whether it crashed or landed.
     const Flight& flight() const { return flight_; }
+    struct Advice {
+        std::string text;
+        bool urgent = false; ///< A warning.
+    };
     /// The most urgent warning, or else what to do next to fly a circuit.
-    std::string advice() const;
+    Advice advice() const;
     /// Calls the tower and returns its answer.
     std::string call_tower();
 

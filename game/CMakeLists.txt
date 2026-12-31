@@ -11,11 +11,13 @@ add_library(circuit_game_logic STATIC
     flight_sound.cpp
     flight_start.cpp
     flight_step.cpp
+    hud.cpp
     orbit_camera.cpp
     panel.cpp
     render_anchor.cpp
     settings.cpp
     step_input.cpp
+    text_canvas.cpp
     tower.cpp
     warnings.cpp)
 target_link_libraries(circuit_game_logic PUBLIC circuit_core circuit_simulation circuit_world)

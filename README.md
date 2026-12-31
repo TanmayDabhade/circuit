@@ -55,7 +55,7 @@ Gatekeeper blocks a downloaded copy on other Macs.
 | 8, 9, 0 | Chase (default), cockpit, fly-by view |
 | H or left stick click | Toggle the movable instrument panel. Cockpit view opens it automatically |
 | R | Reset the camera |
-| F, F3, F12 | Fullscreen, frame rate in the title bar, screenshot |
+| F, F3, F12 | Fullscreen, frame times on the screen, screenshot |
 | Esc | Quit |
 
 `Circuit --help` lists command-line options, including off-screen screenshots. Settings, log and screenshots are kept in
@@ -76,7 +76,7 @@ precision, Catch2 for tests. The simulation runs at a fixed 60 Hz and does not k
 ## Known limitations
 
 - Takeoff distance and rotation speed still need comparison with published performance.
-- The generated world is bare: no buildings, trees, roads or lights yet, and no names on the screen.
+- The generated world is bare: no buildings, trees, roads or lights yet.
 - With the gear up, a bar of each main leg still shows below the fuselage. The defect is in the model.
 - Canopy and speedbrakes do not move, and only the most detailed aircraft model is used.
 - No rolling wheels or menu. Nobody has judged the sound by ear yet; `sound.volume = 0` in the settings turns it off.

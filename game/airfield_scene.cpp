@@ -132,17 +132,17 @@ std::string AirfieldScene::call_tower() {
     return tower_.call(pilot_as_traffic(), {}).text; // Nobody else flies yet.
 }
 
-std::string AirfieldScene::advice() const {
+AirfieldScene::Advice AirfieldScene::advice() const {
     if (const auto urgent = warning(situation(flight_.simulation(), ground_, flight_.has_flown()))) {
-        return std::string(describe(*urgent));
+        return {std::string(describe(*urgent)), true};
     }
     const TowerTraffic pilot = pilot_as_traffic();
     const bool off_runway = std::abs(pilot.position_m.x) > airfield_.runway_width_m() / 2.0;
     if (pilot.on_ground &&
         (off_runway || !tower_.route().points.empty() || guide_.leg() == CircuitGuide::Leg::kDone)) {
-        return tower_.taxi_prompt(pilot);
+        return {tower_.taxi_prompt(pilot)};
     }
-    return guide_.prompt();
+    return {guide_.prompt()};
 }
 
 void AirfieldScene::restart() {
