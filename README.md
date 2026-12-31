@@ -70,9 +70,10 @@ Gatekeeper blocks a downloaded copy on other Macs.
 On macOS 14 or later the pilot's head follows yours, by the sensors that AirPods Pro, AirPods Max, AirPods 3 and later
 and some Beats have for spatial audio. Start with `tools/dev run` without options, or from the Finder; with options it
 runs inside the terminal, where macOS keeps the sensors back. Under **Setup** set "Headphones turn head" to 2 X and
-allow it when macOS asks. In the cockpit (`9`) look at the middle of the screen and press `R`. Turning and nodding are
-enlarged, because the screen does not move with you; leaning stays on the keys, as the headphones do not measure
-position. After a rebuild macOS may ask again.
+allow it when macOS asks. In the cockpit (`9`) look at the middle of the screen and press `R`. Around the middle the
+view follows one to one; farther out it turns the number of times that you chose, because the screen does not move with
+you. Small trembling is held back. Leaning stays on the keys, as the headphones do not measure position. After a
+rebuild macOS may ask again.
 
 `Circuit --help` lists command-line options, including off-screen screenshots. Settings, logbook, log and screenshots are kept in
 `~/Library/Application Support/Circuit Simulator` on macOS.

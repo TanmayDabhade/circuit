@@ -76,6 +76,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions fol
 Version 0.0.1 is not tagged or released. It waits for validation on Windows.
 
 ### Changed
+- Head tracking holds back small trembling of the head and follows one to one around the middle. The chosen gain applies in full
+  from 20 degrees on, so that 2 X reaches the throttle without shaking the instruments.
 - The F-16C carries four AIM-120C and two AIM-9X unless told otherwise. Recordings of it have to be made again.
 - `tools/dev run` starts the optimized release build unless another preset is named. Debug reached a sixth of its frame
   rate.
@@ -84,6 +86,10 @@ Version 0.0.1 is not tagged or released. It waits for validation on Windows.
 
 - Key presses act in the simulation step in which they happened, so handling no longer depends on the frame rate (N01).
 - Simulation contract v2 requires flight parameters in aircraft files and exposes flap angles, angle of attack, sideslip and load factor in snapshots.
+
+### Fixed
+
+- The canopy of the F-16C drew a ragged bright line along the top of the picture in the cockpit, best seen at dusk.
 
 ## 0.0.1 (in validation)
 
@@ -108,7 +114,6 @@ Version 0.0.1 is not tagged or released. It waits for validation on Windows.
 
 ### Fixed
 
-- The canopy of the F-16C drew a ragged bright line along the top of the picture in the cockpit, best seen at dusk.
 - The cockpit view on a Mac with an Apple processor showed nothing but sky.
 - The application links on Apple Silicon, where the OpenGL and Vulkan helper libraries were missing.
 - Data files are found on Windows, where the manifest was written with other line endings.
