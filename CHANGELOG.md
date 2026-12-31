@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions fol
 
 ### Added
 
+- A map tablet on the left side, on key M: an area chart with relief, airfields of both sides and the own aircraft, a
+  diagram of each airfield with its runway, taxiways, stands and hangars, and its data. Drag it, zoom with the wheel, click an
+  airfield for bearing, range and time to go; Shift+M turns the pages. Zeros have a stroke, as on military displays. Other
+  players will appear on it once the game has a multiplayer mode.
 - F-16C loadouts: missiles, laser and satellite-guided bombs, Maverick, HARM, external and conformal tanks and pods on eleven
   stations. `--loadout` takes a preset or a list of stations. Weight, drag, fuel and the CAT III limits change how it flies,
   and the left display in the cockpit lists what hangs where. Nothing can be released yet.

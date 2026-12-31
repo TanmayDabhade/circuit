@@ -25,6 +25,7 @@ struct Glyph {
 constexpr std::string_view kUnknown = "0e6e6q0q0e";
 constexpr std::array kGlyphs = std::to_array<Glyph>({
     {'0', "@0e7e7q0q"},
+    {kSlashedZero, "@0e7e7q0q 1g6o"},
     {'1', "1n4q4e"},
     {'2', "~0n0q7q7k0e 0e7e"},
     {'3', "~0o0q7q7k3k ~3k7k7e0e0g"},
@@ -118,7 +119,7 @@ float width_units(char character) {
     if (character == ' ') {
         return kSpaceUnits;
     }
-    if (character >= '0' && character <= '9') {
+    if ((character >= '0' && character <= '9') || character == kSlashedZero) {
         return kDigitUnits;
     }
     int widest = 0;

@@ -4,6 +4,7 @@
 
 #include <cstdint>
 #include <glm/vec2.hpp>
+#include <span>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -31,9 +32,26 @@ public:
     /// that below them.
     void write(glm::vec2 left_top_px, float capital_px, std::string_view text, const TextColor& color);
 
+    /// A convex shape with its corners in either order.
+    void polygon(std::span<const glm::vec2> corners_px, const TextColor& color);
+    /// The line of a circle, and a filled one.
+    void circle(glm::vec2 centre_px, float radius_px, float width_px, const TextColor& color);
+    void disc(glm::vec2 centre_px, float radius_px, const TextColor& color);
+    /// Another picture in place of what is there. It must fit.
+    void copy(const core::Image& picture, glm::ivec2 left_top_px);
+    /// Every pixel from a function of its centre, opaque.
+    template <typename ColorOf> void paint(ColorOf&& color_of) {
+        for (std::uint32_t y = 0; y < image_.height; ++y) {
+            for (std::uint32_t x = 0; x < image_.width; ++x) {
+                set(x, y, color_of(glm::vec2(x, y) + 0.5F));
+            }
+        }
+    }
+
     const core::Image& image() const { return image_; }
 
 private:
+    void set(std::uint32_t x, std::uint32_t y, const TextColor& color);
     void blend(int x, int y, const TextColor& color, float coverage);
 
     core::Image image_;

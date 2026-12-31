@@ -58,6 +58,7 @@ Source: [`game/src`](https://github.com/TanmayDabhade/flightsim/tree/42b3ad228dd
 | Cockpit, movable head | none | Written anew | `game/cockpit*`, `game/pilot_head`; `docs/reference/F16C_COCKPIT.md`. Switches move but have no systems behind them |
 | Weapons and tanks | none | Written anew | `aircraft/stores.*`, `game/store_meshes.*`; `docs/reference/F16C_STORES.md`. They change mass, drag, fuel and limits. Nothing can be released |
 | Head-up display, on-screen text | `hud.rs`, `canvas.rs`, `ui.rs` | Partial | `game/hud`: speed, height, heading, messages, frame times. Letters are our own, in `game/text_canvas`. Flight path and horizon symbols are in the cockpit |
+| Map in flight, other players on it | (new) | Partial | `game/map_tablet`, key M: area chart, airfield diagrams, airfield data. Other players: ready to be drawn, but there is no multiplayer mode |
 | Menu | `menu.rs` | Done | `game/menu`. A launch screen without a world, and a pause menu. Not usable with a gamepad |
 | Gamepad and joystick | `input.rs` | Partial | Tested with virtual devices; real ones not tried. The mapping is fixed |
 | Sound | `sound.rs` | Written anew | Decision 0008; tested as numbers, nobody has listened to it yet |

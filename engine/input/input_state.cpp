@@ -12,6 +12,14 @@ void InputState::begin_frame() {
     clicked_ = false;
 }
 
+InputState InputState::without_mouse() const {
+    InputState result = *this;
+    result.orbit_button_ = result.clicked_ = false;
+    result.mouse_motion_ = {};
+    result.wheel_ = 0.0F;
+    return result;
+}
+
 void InputState::set_key(Key key, bool down, std::chrono::nanoseconds time) {
     if (down == down_[index(key)]) {
         return;

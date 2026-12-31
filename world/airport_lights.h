@@ -8,6 +8,9 @@
 
 namespace circuit::world {
 
+/// Runways up to this length have no lights along the centreline.
+inline constexpr double kCentrelineLightsFromM = 2000.0;
+
 struct AirportLight {
     enum class Color { kWhite, kYellow, kRed, kGreen, kBlue };
     enum class Beam {

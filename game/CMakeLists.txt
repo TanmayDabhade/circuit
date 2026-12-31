@@ -26,6 +26,8 @@ add_library(circuit_game_logic STATIC
     pilot_head.cpp
     render_anchor.cpp
     settings.cpp
+    chart.cpp
+    map_tablet.cpp
     solid_builder.cpp
     store_meshes.cpp
     step_input.cpp

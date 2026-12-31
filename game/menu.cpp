@@ -47,7 +47,7 @@ constexpr std::array<TimeOfDay, 6> kTimes{{
     {"Night", std::chrono::minutes(21 * 60)},
 }};
 
-constexpr std::array<std::pair<std::string_view, std::string_view>, 16> kKeys{{
+constexpr std::array<std::pair<std::string_view, std::string_view>, 17> kKeys{{
     {"Down, Up", "Nose up, nose down"},
     {"Left, Right", "Roll"},
     {"Z, X", "Rudder and nose wheel"},
@@ -56,6 +56,7 @@ constexpr std::array<std::pair<std::string_view, std::string_view>, 16> kKeys{{
     {"G", "Landing gear"},
     {"B", "Brakes"},
     {"T", "Call the tower"},
+    {"M, Shift M", "Map, and its next page"},
     {"1 to 0", "Views; 9 is the cockpit"},
     {"Mouse, wheel", "Look around, closer or farther"},
     {"W A S D Q E, R", "Lean the head in the cockpit, and back"},

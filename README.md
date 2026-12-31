@@ -51,6 +51,7 @@ Gatekeeper blocks a downloaded copy on other Macs.
 | Gamepad views | West chase, east cockpit, right stick click fly-by. Left/right shoulder brake the corresponding wheel |
 | Joystick | Stick, twist for the rudder, lever for the throttle; buttons 1 brakes, 2 gear, 3 and 4 flaps |
 | T | Call the tower: taxi, takeoff, landing |
+| M | Map on and off. Shift+M turns its pages; drag it, zoom with the wheel, click an airfield to choose it |
 | Backspace | Start again, also after a crash |
 | Drag, wheel | Orbit, zoom. In the cockpit: turn the head, look closer |
 | W A S D, Q E | Move the point you look at; Shift moves faster. In the cockpit: lean the head |
