@@ -1,6 +1,7 @@
 #include "aircraft/aircraft_definition.h"
 #include "aircraft/model_pose.h"
 #include "engine/core/file.h"
+#include "engine/core/sha256.h"
 #include "world/airfield.h"
 
 #include <algorithm>
@@ -198,9 +199,17 @@ TEST_CASE("The flat airfield surface is the plane through the runway", "[world]"
 
 TEST_CASE("The right side of the tail has its own lettering", "[aircraft]") {
     // The original model shows one picture on both sides, which mirrors "SP 412" on the right.
-    // tools/fix_f16c_tail_lettering.py adds a second picture; this fails if the original is copied back.
+    // tools/fix_f16c_lettering.py adds a second picture; this fails if the original is copied back.
     const auto bytes = core::read_file(f16_path().parent_path() / "f16c_lod0.glb").value();
     const std::string model(bytes.begin(), bytes.end());
     CHECK_THAT(model, ContainsSubstring("\"Tail_BaseColor_Right\""));
     CHECK_THAT(model, ContainsSubstring("USAF markings right\""));
+}
+
+TEST_CASE("The aircraft model is the documented one", "[aircraft]") {
+    // Its pictures were corrected by tools/fix_f16c_lettering.py. Another export of the model needs that
+    // again.
+    const auto model = core::read_file(f16_path().parent_path() / "f16c_lod0.glb").value();
+    const auto document = core::read_file(CIRCUIT_SOURCE_DIR "/docs/engineering/ASSET_PIPELINE.md").value();
+    CHECK_THAT(std::string(document.begin(), document.end()), ContainsSubstring(core::sha256_hex(model)));
 }

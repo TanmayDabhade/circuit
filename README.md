@@ -80,7 +80,6 @@ precision, Catch2 for tests. The simulation runs at a fixed 60 Hz and does not k
 - With the gear up, a bar of each main leg still shows below the fuselage. The defect is in the model.
 - Canopy and speedbrakes do not move, and only the most detailed aircraft model is used.
 - No rolling wheels. Nobody has judged the sound by ear yet; `sound.volume = 0` in the settings turns it off.
-- Small stencils on the right side of the F-16C fuselage are upside down. The defect is in the model.
 - Weather is fixed, and the sun does not move during a flight. After dark only airports have lights; there are no moon or stars.
 - Nobody has seen the application run on Windows, with Vulkan, or on Apple Silicon. CI only compiles it and runs tests
   that need no graphics.

@@ -103,12 +103,12 @@
         {
           "task": "Tail lettering readable on both sides",
           "status": "Completed",
-          "evidence": "tools/fix_f16c_tail_lettering.py; both sides viewed; regression test"
+          "evidence": "tools/fix_f16c_lettering.py; both sides viewed; regression test"
         },
         {
           "task": "Upside-down stencils on the right of the fuselage",
-          "status": "Pending",
-          "evidence": "Defect in the model; v0.0.2"
+          "status": "Completed",
+          "evidence": "tools/fix_f16c_lettering.py; drawn from all sides and viewed"
         }
       ]
     },
