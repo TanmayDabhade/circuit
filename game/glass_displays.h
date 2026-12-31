@@ -28,6 +28,8 @@ enum class GlassPage : std::uint8_t {
     // Of small displays only.
     kCautions,
     kRadios,
+    kEngineFuel, ///< Both engines, fuel and the clock in digits.
+    kStandby,    ///< Airspeed, attitude and altitude as round instruments. Three times as wide as high.
 };
 /// Those that the keys under a display choose, with the word on the key.
 inline constexpr std::array<std::string_view, 5> kPageKeys{"ATT", "SIT", "SMS", "ENG", "FUEL"};

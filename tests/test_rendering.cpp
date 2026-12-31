@@ -204,7 +204,8 @@ TEST_CASE("Changing the level of detail changes less than half a pixel of moveme
     renderer.set_sun(glm::normalize(glm::vec3(-0.4F, 0.8F, 0.6F)));
     // docs/engineering/ASSET_PIPELINE.md and docs/reference/ have the lengths.
     const auto [id, length_m] =
-        GENERATE(std::pair{std::string("f16c"), 15.06}, std::pair{std::string("f22a"), 18.92});
+        GENERATE(std::pair{std::string("f16c"), 15.06}, std::pair{std::string("f22a"), 18.92},
+                 std::pair{std::string("f18c"), 17.07});
     CAPTURE(id);
     std::vector<rendering::ModelId> models;
     for (const auto& file :
@@ -340,19 +341,18 @@ TEST_CASE("The PAPI is red from below the glide path and white from above", "[re
 TEST_CASE("Nothing of the landing gear shows when it is up", "[rendering]") {
     rendering::Renderer renderer = make_renderer();
     const core::ResourceStore store = resources();
-    renderer.set_sun(glm::normalize(glm::vec3(-0.4F, 0.5F, 0.6F)));
+    // Just after sunset: light from the sky and no shadows. Those are fitted to what casts them, so without
+    // the gear the shadow of something else moves by a pixel.
+    renderer.set_sun(glm::normalize(glm::vec3(-0.4F, -0.03F, 0.6F)));
     for (const std::string file : {"f16c/f16c_lod0.glb", "f16c/f16c_lod1.glb", "f16c/f16c_lod2.glb",
-                                   "f22a/f22a_lod0.glb", "f22a/f22a_lod1.glb", "f22a/f22a_lod2.glb"}) {
+                                   "f22a/f22a_lod0.glb", "f22a/f22a_lod1.glb", "f22a/f22a_lod2.glb",
+                                   "f18c/f18c_lod0.glb", "f18c/f18c_lod1.glb", "f18c/f18c_lod2.glb"}) {
         CAPTURE(file);
         const auto definition =
             aircraft::load_aircraft_definition(
                 store.path("assets/aircraft/" + file.substr(0, file.find('/')) + "/aircraft.cfg"))
                 .value();
         const auto model = renderer.load_model(store.path("assets/aircraft/" + file)).value();
-        // From below, a little ahead of the main wheels.
-        renderer.set_camera({glm::rotate(glm::translate(glm::dmat4(1.0), glm::dvec3(0.2, -8.0, 0.0)),
-                                         glm::radians(90.0), glm::dvec3(1.0, 0.0, 0.0)),
-                             0.5});
         std::vector<rendering::NodeId> joints; // All of them before the first one moves.
         for (const aircraft::GearPart& part : definition.model.gear) {
             joints.push_back(renderer.find_node(model, part.node).value());
@@ -370,11 +370,20 @@ TEST_CASE("Nothing of the landing gear shows when it is up", "[rendering]") {
             }
             return renderer.draw_and_capture().value();
         };
-        const core::Image up = draw(0.0, "");
-        // Wheels go with their legs. A picture without them is the same, so the doors hide them.
-        CHECK(differing_pixels(up, draw(0.0, "Gear")) == 0);
-        CHECK(differing_pixels(up, draw(0.0, "Door")) > 300); // They do cover something.
-        CHECK(differing_pixels(up, draw(1.0, "")) > 300);
+        // From below: a little ahead of the main wheels, and at the nose wheel.
+        const auto nose = std::ranges::find(definition.model.gear, "Wheel_Nose", &aircraft::GearPart::node);
+        REQUIRE(nose != definition.model.gear.end());
+        for (const double z : {0.0, nose->pivot.z - 1.0}) {
+            CAPTURE(z);
+            renderer.set_camera({glm::rotate(glm::translate(glm::dmat4(1.0), glm::dvec3(0.2, -8.0, z)),
+                                             glm::radians(90.0), glm::dvec3(1.0, 0.0, 0.0)),
+                                 0.5});
+            const core::Image up = draw(0.0, "");
+            // Wheels go with their legs. A picture without them is the same, so the doors hide them.
+            CHECK(differing_pixels(up, draw(0.0, "Gear")) == 0);
+            CHECK(differing_pixels(up, draw(0.0, "Door")) > 300); // They do cover something.
+            CHECK(differing_pixels(up, draw(1.0, "")) > 300);
+        }
         renderer.set_model_visible(model, false);
     }
 }

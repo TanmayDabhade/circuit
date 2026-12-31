@@ -9,6 +9,7 @@
 #include <glm/common.hpp>
 #include <glm/geometric.hpp>
 #include <glm/trigonometric.hpp>
+#include <numbers>
 #include <numeric>
 #include <string>
 
@@ -396,6 +397,79 @@ void draw_radios(Pen& pen, const CockpitReadings& r, double local_time_h) {
     }
 }
 
+void draw_engine_fuel(Pen& pen, const CockpitReadings& r, int engines, double local_time_h) {
+    const float edge = pen.half_width();
+    const std::array<std::pair<std::string_view, double>, 5> rows{{
+        {"RPM", r.engine_rpm_percent},
+        {"TEMP", r.turbine_temperature_c},
+        {"FF X100", r.fuel_flow_pph / engines / 100.0},
+        {"NOZ", r.nozzle_percent},
+        {"OIL", r.oil_pressure_psi},
+    }};
+    const float names = -0.42F * edge;
+    for (std::size_t i = 0; i < rows.size(); ++i) {
+        const float y = -36.0F + 18.0F * static_cast<float>(i);
+        const std::string value = std::format("{:.0f}", rows.at(i).second);
+        pen.text({names, y}, 5.5F, rows.at(i).first, kInk);
+        pen.right({names - 14.0F, y}, 9.0F, value, kGreen);
+        if (engines > 1) {
+            pen.left({names + 14.0F, y}, 9.0F, value, kGreen);
+        }
+    }
+    pen.line({0.18F * edge, -46.0F}, {0.18F * edge, 46.0F}, kDim, 0.6F);
+    const auto pounds = [](double value) { return std::format("{:.0f}", std::round(value / 10.0) * 10.0); };
+    pen.left({0.24F * edge, -39.0F}, 5.5F, "FUEL LB", kInk);
+    const bool low = r.full_fuel_lb > 0.0 && r.fuel_lb < 0.12 * r.full_fuel_lb;
+    pen.right({edge - 4.0F, -23.0F}, 10.5F, pounds(r.fuel_lb), low ? kAlarm : kGreen);
+    pen.left({0.24F * edge, -5.0F}, 5.5F, "FULL", kInk);
+    pen.right({edge - 4.0F, 7.0F}, 8.0F, pounds(r.full_fuel_lb), kGreen);
+    const auto seconds = static_cast<long>(local_time_h * 3600.0) % 86'400;
+    pen.right({edge - 4.0F, 36.0F}, 8.0F,
+              std::format("{:02}:{:02}:{:02}", seconds / 3600, seconds / 60 % 60, seconds % 60), kGreen);
+}
+
+void draw_standby(Pen& pen, const CockpitReadings& r) {
+    constexpr float kRadius = 44.0F;
+    const float apart = pen.half_width() - kRadius - 3.0F;
+    // A needle and numbers around a dial. `part` of a turn from the top.
+    const auto dial = [&](float x, int marks, double part, const auto& name) {
+        const glm::vec2 middle(x, 0.0F);
+        pen.circle(middle, kRadius, kDim);
+        for (int i = 0; i < marks; ++i) {
+            const double angle = 2.0 * std::numbers::pi * i / marks;
+            pen.line(middle + on_rose(kRadius, angle), middle + on_rose(kRadius - 5.0F, angle), kInk, 1.4F);
+            pen.text(middle + on_rose(kRadius - 11.0F, angle), 6.5F, name(i), kInk);
+        }
+        const double turn = 2.0 * std::numbers::pi * part;
+        pen.line(middle - on_rose(7.0F, turn), middle + on_rose(kRadius - 17.0F, turn), kInk, 2.6F);
+    };
+    // Hundreds of knots; hundreds of feet with the whole height in digits.
+    dial(-apart, 9, std::clamp(r.airspeed_kt / 900.0, 0.0, 0.99), [](int i) { return std::format("{}", i); });
+    pen.text({-apart, 16.0F}, 5.5F, "KT", kDim);
+    dial(apart, 10, r.altitude_ft / 1000.0 - std::floor(r.altitude_ft / 1000.0),
+         [](int i) { return std::format("{}", i); });
+    pen.boxed({apart, 15.0F}, {15.0F, 5.5F}, 7.0F, std::format("{}", std::lround(r.altitude_ft / 10.0) * 10),
+              kInk);
+    // The ball, a row at a time.
+    const glm::vec2 up(-std::sin(r.bank_rad), -std::cos(r.bank_rad));
+    const auto pitch = static_cast<float>(glm::degrees(r.pitch_rad)) * 0.9F;
+    pen.rows(-kRadius, kRadius, [&](float y, float below) {
+        const float half = std::sqrt(std::max(kRadius * kRadius - y * y, 0.0F));
+        const auto height = [&](float x) { return x * up.x + y * up.y + pitch; };
+        const bool left = height(-half) >= 0.0F;
+        const bool right = height(half) >= 0.0F;
+        const float split =
+            left == right ? half : -half + 2.0F * half * height(-half) / (height(-half) - height(half));
+        pen.fill({-half, y}, {split, below}, left ? kSky : kEarth);
+        pen.fill({split, y}, {half, below}, right ? kSky : kEarth);
+    });
+    pen.circle({0.0F, 0.0F}, kRadius, kDim);
+    for (const float side : {-1.0F, 1.0F}) {
+        pen.line({side * 9.0F, 0.0F}, {side * 26.0F, 0.0F}, kAmber, 2.6F);
+    }
+    pen.fill({-1.5F, -1.5F}, {1.5F, 1.5F}, kAmber);
+}
+
 } // namespace
 
 void add_bezel(const GlassDisplay& display, std::size_t number, std::vector<CockpitItem>& items,
@@ -470,6 +544,12 @@ core::Image glass_pictures(std::span<const GlassDisplay> displays, glm::uvec2 sh
             break;
         case GlassPage::kRadios:
             draw_radios(pen, readings, local_time_h);
+            break;
+        case GlassPage::kEngineFuel:
+            draw_engine_fuel(pen, readings, engines, local_time_h);
+            break;
+        case GlassPage::kStandby:
+            draw_standby(pen, readings);
             break;
         }
     }

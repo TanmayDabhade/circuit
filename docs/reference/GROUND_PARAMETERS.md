@@ -20,12 +20,12 @@ Only numerical parameters were taken from the following public references. No ex
   aligning nose wheel with no pedal steering. Use differential braking. The source describes its
   yaw inertia as tuned for taxi behaviour.
 - **F/A-18C** uses the [FlightGear Hornet](https://github.com/SammySkycrafts/F-18C/blob/a26d89f456a37ca96e45aa3b830ce0f07884f9e9/F-18-yasim.xml)
-  for a 5.10 m wheelbase and 3.14 m track. Assume that model's origin is at the mass centre,
-  3 m behind the nose wheel. Use the diagonal inertias from the [NASA F-18 HARV model mirror](https://github.com/jmoriarty221B/Thesis/blob/1f6508b8b30affc626eec2dfa72ac3f8247efa03/F-18%20HARV/References/NASA%20F-18%20Model/90471main_HARV_model.m)
+  for its springs and dampers only. The wheels stand where they do in Circuit's 3D model: wheelbase 5.42 m and track 3.11 m are
+  published (`F18C.md`), and the mass centre, 0.80 m ahead of the main wheels, is estimated. Use the diagonal inertias from the [NASA F-18 HARV model mirror](https://github.com/jmoriarty221B/Thesis/blob/1f6508b8b30affc626eec2dfa72ac3f8247efa03/F-18%20HARV/References/NASA%20F-18%20Model/90471main_HARV_model.m)
   as a research-variant proxy. The Hornet reference provides relative spring and damping factors.
   For an initial SI estimate scale the F-16 coefficients by 16000/12000, the ratio of Circuit full
   masses, to preserve the vertical natural frequency and damping ratio of the combined springs.
-  Borrow its grip limits. Match the old low-speed steering gain using atan(5.10 × 0.65 / 4).
+  Borrow its grip limits. Match the old low-speed steering gain using atan(5.42 × 0.65 / 4).
   The mass-centre position, strut response, grip and steering need validation against F/A-18C data.
 
 ## Reproduction

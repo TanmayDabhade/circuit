@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions fol
 
 ### Added
 
+- The F/A-18C Hornet can be flown. Its model is made in code (`tools/make_f18c.py`). Its cockpit has three colour displays, the up-front
+  control with its keypad, digits for engines and fuel, round standby instruments and a stick between the knees that moves. Nine
+  stations take, among others, Harpoon, Sparrow, JSOW, HARM and the ATFLIR pod. Pick it on the launch screen or with
+  `--aircraft f18c`.
 - The F-22A Raptor. Its model is made in code (`tools/make_f22a.py`): moving surfaces and nozzles, gear with doors, and weapon bays that
   open and shut on `O`. It has its own cockpit with five colour displays whose keys choose the page, two throttles and a wide
   head-up display, and its own stores: AIM-120C, AIM-9, GBU-32 and GBU-39 inside, tanks and rails outside. Pick it on the

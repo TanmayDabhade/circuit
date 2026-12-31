@@ -10,6 +10,7 @@ Needs nothing beyond Python 3.
 import json
 import math
 import struct
+import sys
 import zlib
 
 # --- Vectors and curves ---------------------------------------------------------------------------------------------
@@ -650,3 +651,152 @@ def plain(color, metallic=0.0, roughness=0.6, alpha=1.0, double_sided=False):
     if double_sided:
         material["doubleSided"] = True
     return material
+
+
+def materials(glass):
+    """What aircraft are made of. `glass` is the colour of the canopy."""
+    return {
+        "skin": plain((1.0, 1.0, 1.0), 0.0, 0.52),
+        "metal": plain((0.42, 0.43, 0.44), 0.9, 0.35),
+        "white": plain((0.62, 0.62, 0.60), 0.0, 0.5),
+        "tyre": plain((0.022, 0.022, 0.024), 0.0, 0.9),
+        "dark": plain((0.012, 0.012, 0.014), 0.0, 0.9),
+        "duct": plain((0.10, 0.105, 0.11), 0.0, 0.7),
+        "nozzle": plain((0.10, 0.10, 0.105), 0.35, 0.55),
+        "hot": plain((0.040, 0.037, 0.035), 0.1, 0.8),
+        "frame": plain((0.13, 0.145, 0.16), 0.0, 0.5),
+        "red": plain((0.6, 0.02, 0.01), 0.0, 0.3),
+        "green": plain((0.01, 0.42, 0.10), 0.0, 0.3),
+        "glass": plain(glass, 0.0, 0.10, 0.20, True),
+    }
+
+
+def wrapped(sheets, detail, origin_s):
+    """How four sheets lie on the model: seen from above, from below, and from both sides. The nose points left, on the
+    right side to the right."""
+    for _ in range(detail):
+        sheets = {name: sheet.halved() for name, sheet in sheets.items()}
+    s = lambda p: p[2] + origin_s
+    return {
+        "top": (sheets["top"], lambda p: (s(p), p[0])),
+        "under": (sheets["under"], lambda p: (s(p), abs(p[0]))),
+        "left": (sheets["left"], lambda p: (s(p), -p[1])),
+        "right": (sheets["right"], lambda p: (-s(p), -p[1])),
+    }
+
+
+class Turned:
+    """Draws in (w, s) on a sheet that has s to the right and w down. Seen from above with the nose to the left, the
+    right wing is on the upper half: w grows downwards, so the picture is a mirror image that the model turns back."""
+
+    def __init__(self, sheet):
+        self.sheet = sheet
+
+    def fill(self, points, color):
+        self.sheet.fill([(s, w) for w, s in points], color)
+
+    def stroke(self, points, width, color, closed=False):
+        self.sheet.stroke([(s, w) for w, s in points], width, color, closed)
+
+    def saw(self, start, end, tooth, width, color):
+        self.sheet.saw(start[::-1], end[::-1], tooth, width, color)
+
+    def text(self, place, height, text, color):
+        # Read from behind: letters run to the right wing, their tops point forward.
+        self.sheet.text(place[::-1], height, text, color, (0.0, 1.0), (1.0, 0.0))
+
+    def star(self, centre, radius, dark, light):
+        self.sheet.star(centre[::-1], radius, dark, light, (-1.0, 0.0))
+
+
+class Assembly:
+    """An aircraft of which the right half is built: parts whose names end in _R get a copy on the left."""
+
+    def __init__(self, materials, sheets):
+        self.model = Model(materials, sheets)
+        self.parts = {}
+        # Name, pivot, and the turn as a quaternion from what the file shows to stowed gear or open bays.
+        self.gear, self.bays = [], []
+
+    def opening(self, skin, outlines, project, facing, inward, leaves, kind):
+        """Cuts one hole for all `outlines` and gives it a room. Each leaf has a name, the two ends of its hinge and the
+        angle to which it opens, right-handed about the first end to the second."""
+        corners = [p for outline in outlines for p in outline]
+        if len(outlines) > 1:
+            (u0, v0), (u1, v1) = (tuple(pick(p[i] for p in corners) for i in (0, 1)) for pick in (min, max))
+            corners = [(u0, v0), (u1, v0), (u1, v1), (u0, v1)]
+        cover = skin.cut(corners, project, facing)
+        skin.triangles += cover.bay(inward, "white").triangles
+        for outline, (name, hinge_a, hinge_b, open_deg) in zip(outlines, leaves):
+            piece = cover.cut(outline, project, facing) if len(outlines) > 1 else cover
+            plate = piece.thickened(0.03, "white")
+            turn = turn_about(sub(hinge_b, hinge_a), math.radians(open_deg))
+            if kind == "gear":  # The file shows the gear down and its doors open.
+                plate = plate.mapped(lambda p, turn=turn, hinge=hinge_a: turned(p, turn, hinge))
+                self.gear.append((name, hinge_a, (-turn[0], -turn[1], -turn[2], turn[3])))
+            else:
+                self.bays.append((name, hinge_a, turn))
+            self.parts[name] = plate
+
+    def finish(self, fixed, movers):
+        """The model of what does not move, the pairs of surfaces that do, and the parts."""
+        self.model.part("Airframe", fixed)
+        flip_turn = lambda q: (q[0], -q[1], -q[2], q[3])
+        flip = lambda p: (-p[0], p[1], p[2])
+        for name, shape in movers.items():
+            self.model.part(name + "_L", shape.mirrored())
+            self.model.part(name + "_R", shape)
+        for name in list(self.parts):
+            if name.endswith("_R") and name[:-2] + "_L" not in self.parts:
+                self.parts[name[:-2] + "_L"] = self.parts[name].mirrored()
+                for group in (self.gear, self.bays):
+                    group += [(name[:-2] + "_L", flip(p), flip_turn(q)) for n, p, q in group if n == name]
+        for name, shape in self.parts.items():
+            parent = name.replace("Wheel", "Gear") if name.startswith("Wheel") else None
+            self.model.part(name, shape, parent)
+        return self.model
+
+    def describe(self, hinges):
+        """Prints the moving parts for aircraft.cfg. A hinge has two ends, for the right side from the inside to the outside
+        or from the bottom to the top, and degrees at full elevator, aileron, rudder, trailing and leading flaps."""
+        number = lambda values, digits: " ".join(f"{v:.{digits}f}" for v in (round(v, digits) + 0.0 for v in values))
+        print("model.surfaces = " + " ".join(f"{name}_{side}" for name in hinges for side in "LR") + "\n")
+        for name, (a, b, (elevator, aileron, rudder, trailing, leading)) in hinges.items():
+            for side in "LR":
+                # From left to right on both sides, so that a positive angle lowers a rear edge; upwards for a rudder.
+                if side == "L":
+                    first, second = ((-b[0], *b[1:]), (-a[0], *a[1:])) if name != "Rudder" else ((-a[0], *a[1:]), (-b[0], *b[1:]))
+                    sign = 1
+                else:
+                    first, second, sign = a, b, -1
+                # Right-handed about +x a rear edge (+z) goes down.
+                values = {"elevator_deg": elevator, "aileron_deg": sign * aileron, "rudder_deg": rudder}
+                values.update({"trailing_flap": trailing, "leading_flap": -leading})
+                print(f"surface.{name}_{side}.hinge_a_m = {number(first, 4)}")
+                print(f"surface.{name}_{side}.hinge_b_m = {number(second, 4)}")
+                for key, value in values.items():
+                    print(f"surface.{name}_{side}.{key} = {value + 0:g}")
+                print()
+        for title, group in (("gear", self.gear), ("bay", self.bays)):
+            # Legs before their wheels.
+            group.sort(key=lambda part: ["Gear", "Whee", "Door", "Bay_"].index(part[0][:4]))
+            print(f"model.{title}_parts = " + " ".join(name for name, _, _ in group) + "\n")
+            for name, pivot, q in group:
+                size = math.sqrt(sum(v * v for v in q))
+                print(f"{title}.{name}.pivot_m = {number(pivot, 4)}")
+                door = name.startswith("Door")
+                turn = "open" if title == "bay" else "stowed"
+                print(f"{title}.{name}.{turn}_xyzw = {number([v / size for v in q], 6)}")
+                if title == "gear":
+                    print(f"gear.{name}.moves_from = {0 if door else 0.25}")
+                    print(f"gear.{name}.moves_to = {0.3 if door else 1}")
+                print()
+
+
+def main(arguments, usage, aircraft_id, build):
+    if len(arguments) != 2:
+        sys.exit(usage)
+    for level in (0, 1, 2):
+        made = build(level, level == 0)
+        made.write(f"{arguments[1]}/{aircraft_id}_lod{level}.glb")
+        print(f"level {level}: {made.triangles()} triangles", file=sys.stderr)
