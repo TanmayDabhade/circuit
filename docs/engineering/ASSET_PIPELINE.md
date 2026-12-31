@@ -125,7 +125,7 @@ done
 
 ## Aircraft made in code
 
-`tools/make_f22a.py`, `tools/make_f18c.py` and `tools/make_f35a.py` each write a whole aircraft: hull, wings, moving surfaces, gear, doors, glass and paint, at
+`tools/make_f22a.py`, `tools/make_f18c.py`, `tools/make_f35a.py` and `tools/make_f15e.py` each write a whole aircraft: hull, wings, moving surfaces, gear, doors, glass and paint, at
 three levels of detail. They need only Python's standard library, which is why the shape can be reviewed and changed like other code.
 What several aircraft need, such as curves, wings, wheels, openings with doors, a palette of paints and the glTF writer, is in `tools/airframe.py`.
 
@@ -133,6 +133,7 @@ What several aircraft need, such as curves, wings, wheels, openings with doors, 
 python3 tools/make_f22a.py assets/aircraft/f22a      # prints the moving parts for aircraft.cfg
 python3 tools/make_f18c.py assets/aircraft/f18c
 python3 tools/make_f35a.py assets/aircraft/f35a
+python3 tools/make_f15e.py assets/aircraft/f15e
 ```
 
 Dimensions and their sources: `docs/reference/F22A.md` and `F18C.md`.
@@ -148,6 +149,9 @@ Dimensions and their sources: `docs/reference/F22A.md` and `F18C.md`.
 | `f35a_lod0.glb` | 17,224 | `101572048b47493a69e172e50fc6d8eb880c05466995669d349ca434357f1172` |
 | `f35a_lod1.glb` | 7,334 | `6c5ee94c18c039936c25857412540898dadf02eb6adf5a94c99d8c5d73f13cd1` |
 | `f35a_lod2.glb` | 4,354 | `07e3d9eb7d444f35ede4578205c51b569c0d4ddc9e62d39965a729d74bbd9870` |
+| `f15e_lod0.glb` | 20,610 | `8de000888009b9069465ef240e225c4aaef01a627168b4c52a2aca3d35bba21a` |
+| `f15e_lod1.glb` | 8,368 | `5c23a54eb3256504a4bc730b19bc6a3724b6e911f5371266551c4145ddc3803d` |
+| `f15e_lod2.glb` | 4,660 | `5c9408c156421bd29c73a967eb43d98b047dc29cdd7888f7bf6f4ceaf64f07e0` |
 
 ## Materials
 

@@ -47,5 +47,6 @@ const CockpitDesign& f16c_cockpit();
 const CockpitDesign& f22a_cockpit();
 const CockpitDesign& f18c_cockpit();
 const CockpitDesign& f35a_cockpit();
+const CockpitDesign& f15e_cockpit();
 
 } // namespace circuit::game

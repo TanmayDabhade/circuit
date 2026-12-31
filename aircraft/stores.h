@@ -64,6 +64,7 @@ enum class Mounting : std::uint8_t {
     kWingTip, ///< Beside a rail at the wing tip.
     kSide,    ///< Close against the side of the fuselage.
     kBay,     ///< Inside, where there is no drag.
+    kRow,     ///< One behind another along the lower edge of a conformal tank; from four on in two rows.
     kSkin,    ///< Part of the aircraft's outline.
 };
 struct StationPlace {

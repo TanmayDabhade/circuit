@@ -10,7 +10,7 @@ reach full throttle, then hold **Down Arrow** to pull back. The nose rises as ai
 Press `8` to return to chase view. `Circuit --airport BSTR --start air` skips the launch screen and begins in level
 flight, `--start stand` on the apron.
 `--loadout lgb` hangs laser-guided bombs under the F-16C and `--loadout dogfight` eight Sidewinders and two tanks;
-`--aircraft f22a` takes the F-22A, whose weapon bays open on `O`, `--aircraft f18c` the F/A-18C, and `--aircraft f35a` the F-35A, which has weapon bays too. `--help` lists the others. Weapons weigh and drag, but cannot be released yet.
+`--aircraft f22a` takes the F-22A, whose weapon bays open on `O`, `--aircraft f18c` the F/A-18C, `--aircraft f35a` the F-35A, which has weapon bays too, and `--aircraft f15e` the F-15E. `--help` lists the others. Weapons weigh and drag, but cannot be released yet.
 
 | Platform | Status |
 | --- | --- |
@@ -99,7 +99,7 @@ precision, Catch2 for tests. The simulation runs at a fixed 60 Hz and does not k
 ## Known limitations
 
 - Takeoff distance and rotation speed still need comparison with published performance.
-- The F-16C, the F-22A, the F/A-18C and the F-35A can be flown; the other two aircraft have flight data but no 3D model. Nobody has tried whether
+- The F-16C, the F-22A, the F/A-18C, the F-35A and the F-15E can be flown; the other two aircraft have flight data but no 3D model. Nobody has tried whether
   they can take off from the 1,200 m and 1,500 m strips.
 - The generated world is bare: no towns, trees or roads yet.
 - With the gear up, a bar of each main leg still shows below the fuselage. The defect is in the model.

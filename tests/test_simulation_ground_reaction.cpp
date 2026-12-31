@@ -98,7 +98,7 @@ TEST_CASE("Coupled ground forces slow the aircraft in its own heading and releas
 namespace {
 TEST_CASE("Four sourced wheel profiles balance the full reference weight for ten minutes",
           "[simulation][rig]") {
-    for (const char* id : {"c172s", "da40ng", "f16c", "f18c", "f22a", "f35a"}) {
+    for (const char* id : {"c172s", "da40ng", "f16c", "f18c", "f22a", "f35a", "f15e"}) {
         CAPTURE(id);
         const auto loaded = circuit::aircraft::load_aircraft_configuration(
             std::filesystem::path(CIRCUIT_SOURCE_DIR) / "assets/aircraft" / id / "aircraft.cfg");
@@ -139,7 +139,7 @@ TEST_CASE("Four sourced wheel profiles balance the full reference weight for ten
 
 namespace {
 TEST_CASE("Loaded aircraft taxi under power and respond to independent brakes and steering", "[taxi]") {
-    for (const char* id : {"c172s", "da40ng", "f16c", "f18c", "f22a", "f35a"}) {
+    for (const char* id : {"c172s", "da40ng", "f16c", "f18c", "f22a", "f35a", "f15e"}) {
         CAPTURE(id);
         const auto loaded = circuit::aircraft::load_aircraft_configuration(
             std::filesystem::path(CIRCUIT_SOURCE_DIR) / "assets/aircraft" / id / "aircraft.cfg");

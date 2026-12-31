@@ -68,7 +68,7 @@ void add_deck(SolidBuilder& solid, std::span<const DeckStation> stations) {
 
 void add_throttle_rail(SolidBuilder& solid) {
     solid.set_frame(glm::dmat4(1.0));
-    solid.box({-0.475, 0.48, -3.13}, {-0.375, 0.486, -2.85}, kDarkGray);
+    solid.box({-0.475, 0.48, -3.09}, {-0.375, 0.486, -2.85}, kDarkGray);
 }
 
 void add_gear_guide(SolidBuilder& solid) {

@@ -76,12 +76,29 @@ constexpr std::array<StationPlace, 10> kF35Stations{{
     {"11", -4.35, {4.35, -0.22, 1.20}, Mounting::kPylon, 0.26, -0.80},
 }};
 
+/// The F-15E: a pylon under each wing with a rail on both of its sides, a row along each conformal tank, a
+/// pod under each air inlet, and the middle. Places are estimates: docs/reference/F15E.md.
+enum class EagleStation : std::uint8_t { k2A, k2, k2B, kLct, kTargetPod, k5, kNavPod, kRct, k8A, k8, k8B };
+constexpr std::array<StationPlace, 11> kF15Stations{{
+    {"2A", 3.33, {-3.33, 0.15, 0.95}},
+    {"2", 3.03, {-3.03, -0.10, 1.10}},
+    {"2B", 2.73, {-2.73, 0.15, 0.95}},
+    {"LCT", 1.95, {-1.95, -0.45, 1.15}, Mounting::kRow},
+    {"TGP", 1.17, {-1.17, -0.56, -2.30}},
+    {"5", 0.0, {0.0, -0.74, 0.35}, Mounting::kPylon, 0.24},
+    {"NAV", -1.17, {1.17, -0.56, -2.30}},
+    {"RCT", -1.95, {1.95, -0.45, 1.15}, Mounting::kRow},
+    {"8A", -2.73, {2.73, 0.15, 0.95}},
+    {"8", -3.03, {3.03, -0.10, 1.10}},
+    {"8B", -3.33, {3.33, 0.15, 0.95}},
+}};
+
 /// Frontal area times a drag coefficient for body and fins.
 constexpr double drag_area(double diameter_m, double coefficient) {
     return std::numbers::pi / 4.0 * diameter_m * diameter_m * coefficient;
 }
 
-constexpr std::array<StoreType, 26> kTypes{{
+constexpr std::array<StoreType, 28> kTypes{{
     {"AIM-9M", "Sidewinder, short range", StoreRole::kAirToAir, Guidance::kInfrared, 190 * kKgPerLb, 0.0,
      drag_area(0.127, 0.6)},
     {"AIM-9X", "Sidewinder, high off-boresight", StoreRole::kAirToAir, Guidance::kInfrared, 186 * kKgPerLb,
@@ -133,6 +150,10 @@ constexpr std::array<StoreType, 26> kTypes{{
      drag_area(0.72, 0.24)},
     {"AN/ASQ-228", "ATFLIR targeting pod", StoreRole::kPod, Guidance::kLaser, 420 * kKgPerLb, 0.0,
      drag_area(0.33, 0.35)},
+    {"AN/AAQ-14", "LANTIRN targeting pod", StoreRole::kPod, Guidance::kLaser, 530 * kKgPerLb, 0.0,
+     drag_area(0.38, 0.35)},
+    {"AN/AAQ-13", "LANTIRN navigation pod", StoreRole::kPod, Guidance::kNone, 451.1 * kKgPerLb, 0.0,
+     drag_area(0.31, 0.35)},
 }};
 
 constexpr const StoreType* type(std::string_view name) {
@@ -252,6 +273,39 @@ constexpr std::array<StoreFit, 9> kF35Fits{{
      on({Lightning::k3, Lightning::k9})},
 }};
 
+using Eagle = EagleStation;
+constexpr unsigned kEagleRails = on({Eagle::k2A, Eagle::k2B, Eagle::k8A, Eagle::k8B});
+constexpr unsigned kEaglePylons = on({Eagle::k2, Eagle::k8});
+constexpr unsigned kEagleTanks = on({Eagle::kLct, Eagle::kRct});
+constexpr unsigned kEagleMiddle = on({Eagle::k5});
+constexpr unsigned kEagleHeavy = kEaglePylons | kEagleMiddle;
+constexpr double kSmallBombRackKg = 320 * kKgPerLb;
+constexpr std::array<StoreFit, 22> kF15Fits{{
+    {"-", nullptr, 0, "", 0.0, 0.0,
+     kEagleRails | kEagleHeavy | kEagleTanks | on({Eagle::kTargetPod, Eagle::kNavPod})},
+    {"AIM-9M", type("AIM-9M"), 1, "", 0.0, 0.0, kEagleRails},
+    {"AIM-9X", type("AIM-9X"), 1, "", 0.0, 0.0, kEagleRails},
+    {"AIM-120C", type("AIM-120C"), 1, "", 0.0, 0.0, kEagleRails},
+    {"2xAIM-120C", type("AIM-120C"), 2, "", 0.0, 0.0, kEagleTanks},
+    {"2xAIM-7M", type("AIM-7M"), 2, "", 0.0, 0.0, kEagleTanks},
+    {"TANK600", type("TANK 600"), 1, "", 0.0, 0.0, kEagleHeavy},
+    {"GBU-12", type("GBU-12"), 1, "", 0.0, 0.0, kEagleHeavy},
+    {"4xGBU-12", type("GBU-12"), 4, "", 0.0, 0.0, kEagleTanks},
+    {"GBU-24", type("GBU-24"), 1, "", 0.0, 0.0, kEagleHeavy},
+    {"GBU-31", type("GBU-31"), 1, "", 0.0, 0.0, kEagleHeavy},
+    {"2xGBU-31", type("GBU-31"), 2, "", 0.0, 0.0, kEagleTanks},
+    {"GBU-38", type("GBU-38"), 1, "", 0.0, 0.0, kEagleHeavy},
+    {"3xGBU-38", type("GBU-38"), 3, "", 0.0, 0.0, kEagleTanks},
+    {"3xGBU-54", type("GBU-54"), 3, "", 0.0, 0.0, kEagleTanks},
+    {"6xMK-82", type("MK-82"), 6, "", 0.0, 0.0, kEagleTanks},
+    {"4xGBU-39", type("GBU-39"), 4, "BRU-61", kSmallBombRackKg, 0.015, kEagleHeavy},
+    {"8xGBU-39", type("GBU-39"), 8, "BRU-61", 2 * kSmallBombRackKg, 0.030, kEagleTanks},
+    {"LANTIRN", type("AN/AAQ-14"), 1, "", 0.0, 0.0, on({Eagle::kTargetPod})},
+    {"SNIPER", type("AN/AAQ-33"), 1, "", 0.0, 0.0, on({Eagle::kTargetPod})},
+    {"LITENING", type("AN/AAQ-28"), 1, "", 0.0, 0.0, on({Eagle::kTargetPod})},
+    {"NAVPOD", type("AN/AAQ-13"), 1, "", 0.0, 0.0, on({Eagle::kNavPod})},
+}};
+
 template <typename Name>
 Loadout made(const Carriage& carriage, std::initializer_list<std::pair<Name, std::string_view>> choices) {
     Loadout loadout(carriage);
@@ -265,8 +319,9 @@ std::span<const LoadoutPreset> f16_presets();
 std::span<const LoadoutPreset> f22_presets();
 std::span<const LoadoutPreset> f18_presets();
 std::span<const LoadoutPreset> f35_presets();
+std::span<const LoadoutPreset> f15_presets();
 
-constexpr std::array<Carriage, 4> kCarriages{{
+constexpr std::array<Carriage, 5> kCarriages{{
     // Block 50, 42,300 lb.
     {"f16c", kF16Stations, kF16Fits, 19'187.0, k5R, on({k3, k4, k6, k7}), f16_presets, "3=2xGBU-12"},
     // 83,500 lb.
@@ -275,6 +330,9 @@ constexpr std::array<Carriage, 4> kCarriages{{
     {"f18c", kF18Stations, kF18Fits, 23'541.0, k4, 0, f18_presets, "2=2xGBU-12"},
     // 70,000 lb. Its own sensor under the nose guides the bombs.
     {"f35a", kF35Stations, kF35Fits, 31'751.0, std::nullopt, 0, f35_presets, "4=GBU-31"},
+    // 81,000 lb.
+    {"f15e", kF15Stations, kF15Fits, 36'741.0, static_cast<Station>(EagleStation::kTargetPod), 0, f15_presets,
+     "LCT=4xGBU-12"},
 }};
 
 std::span<const LoadoutPreset> f16_presets() {
@@ -420,6 +478,39 @@ std::span<const LoadoutPreset> f35_presets() {
                                {Lightning::k10, "P-GBU-31"},
                                {Lightning::k11, "AIM-9X"}})},
         {"clean", "CLEAN", "Nothing but fuel inside", Loadout(f35)},
+    }};
+    return presets;
+}
+
+std::span<const LoadoutPreset> f15_presets() {
+    const Carriage& f15 = kCarriages[4];
+    // Four missiles on the rails and two wing tanks, as for nearly every flight.
+    const auto strike = [&](std::string_view bombs, std::string_view middle, std::string_view target_pod) {
+        return made<Eagle>(f15, {{Eagle::k2A, "AIM-120C"},
+                                 {Eagle::k2, "TANK600"},
+                                 {Eagle::k2B, "AIM-9X"},
+                                 {Eagle::kLct, bombs},
+                                 {Eagle::kTargetPod, target_pod},
+                                 {Eagle::k5, middle},
+                                 {Eagle::kNavPod, "NAVPOD"},
+                                 {Eagle::kRct, bombs},
+                                 {Eagle::k8A, "AIM-9X"},
+                                 {Eagle::k8, "TANK600"},
+                                 {Eagle::k8B, "AIM-120C"}});
+    };
+    static const std::array<LoadoutPreset, 8> presets{{
+        {"air", "AIR TO AIR", "Six AMRAAM, two Sidewinders and two wing tanks",
+         strike("2xAIM-120C", "-", "SNIPER")},
+        {"lgb", "LGB STRIKE", "Nine laser-guided bombs with their targeting pod",
+         strike("4xGBU-12", "GBU-12", "LANTIRN")},
+        {"jdam", "JDAM STRIKE", "Four 2,000 lb satellite-guided bombs", strike("2xGBU-31", "-", "SNIPER")},
+        {"sdb", "SMALL BOMBS", "Twenty small diameter bombs", strike("8xGBU-39", "4xGBU-39", "SNIPER")},
+        {"cas", "CLOSE SUPPORT", "Six laser JDAM, bombs that follow a moving target",
+         strike("3xGBU-54", "-", "SNIPER")},
+        {"iron", "IRON BOMBS", "Twelve Mk 82, no guidance", strike("6xMK-82", "-", "LANTIRN")},
+        {"ferry", "FERRY", "Three tanks to go far",
+         made<Eagle>(f15, {{Eagle::k2, "TANK600"}, {Eagle::k5, "TANK600"}, {Eagle::k8, "TANK600"}})},
+        {"clean", "CLEAN", "Nothing but fuel inside", Loadout(f15)},
     }};
     return presets;
 }

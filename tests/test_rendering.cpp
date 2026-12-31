@@ -205,7 +205,8 @@ TEST_CASE("Changing the level of detail changes less than half a pixel of moveme
     // docs/engineering/ASSET_PIPELINE.md and docs/reference/ have the lengths.
     const auto [id, length_m] =
         GENERATE(std::pair{std::string("f16c"), 15.06}, std::pair{std::string("f22a"), 18.92},
-                 std::pair{std::string("f18c"), 17.07}, std::pair{std::string("f35a"), 15.67});
+                 std::pair{std::string("f18c"), 17.07}, std::pair{std::string("f35a"), 15.67},
+                 std::pair{std::string("f15e"), 19.43});
     CAPTURE(id);
     std::vector<rendering::ModelId> models;
     for (const auto& file :
@@ -347,7 +348,8 @@ TEST_CASE("Nothing of the landing gear shows when it is up", "[rendering]") {
     for (const std::string file :
          {"f16c/f16c_lod0.glb", "f16c/f16c_lod1.glb", "f16c/f16c_lod2.glb", "f22a/f22a_lod0.glb",
           "f22a/f22a_lod1.glb", "f22a/f22a_lod2.glb", "f18c/f18c_lod0.glb", "f18c/f18c_lod1.glb",
-          "f18c/f18c_lod2.glb", "f35a/f35a_lod0.glb", "f35a/f35a_lod1.glb", "f35a/f35a_lod2.glb"}) {
+          "f18c/f18c_lod2.glb", "f35a/f35a_lod0.glb", "f35a/f35a_lod1.glb", "f35a/f35a_lod2.glb",
+          "f15e/f15e_lod0.glb", "f15e/f15e_lod1.glb", "f15e/f15e_lod2.glb"}) {
         CAPTURE(file);
         const auto definition =
             aircraft::load_aircraft_definition(

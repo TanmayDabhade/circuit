@@ -251,6 +251,27 @@ const std::vector<Shape>& shapes() {
          kGhost,
          {},
          {{0.0, 0.40, kSteel}, {1.40, 1.42, kDark}, {2.55, 2.57, kDark}, {3.62, 3.96, kSteel}}},
+        {"AN/AAQ-14",
+         2.51,
+         0.19,
+         {{0.0, 0.06},
+          {0.05, 0.13},
+          {0.16, 0.17},
+          {0.55, 0.17},
+          {0.62, 0.19},
+          {2.25, 0.19},
+          {2.43, 0.15},
+          {2.51, 0.08}},
+         kGhost,
+         {},
+         {{0.0, 0.12, kGlass}, {0.58, 0.61, kDark}}},
+        {"AN/AAQ-13",
+         1.99,
+         0.155,
+         {{0.0, 0.08}, {0.04, 0.13}, {0.12, 0.155}, {1.80, 0.155}, {1.94, 0.12}, {1.99, 0.06}},
+         kGhost,
+         {},
+         {{0.0, 0.06, kGlass}, {0.50, 0.52, kDark}}},
         {"AN/AAQ-33",
          2.52,
          0.15,
@@ -389,6 +410,45 @@ void add_conformal_tanks(SolidBuilder& builder) {
     }
 }
 
+/// A BRU-61: two pairs of small bombs, one behind the other.
+void add_small_bombs(SolidBuilder& builder, const Shape& shape, const glm::dvec3& end) {
+    builder.set_frame(glm::translate(glm::dmat4(1.0), end));
+    builder.box({-0.09, -0.12, -1.75}, {0.09, 0.02, 1.75}, kSteel);
+    const double behind = shape.length / 2.0 + 0.02;
+    for (const double z : {-behind, behind}) {
+        for (const double x : {-0.125, 0.125}) {
+            add_store(builder, shape, at(end + glm::dvec3(x, -0.12 - shape.radius, z), shape));
+        }
+    }
+}
+
+/// Along a conformal tank: `end` is the middle of its lower edge, and the second row hangs on its side.
+void add_row(SolidBuilder& builder, const Shape& shape, const glm::dvec3& end,
+             const aircraft::StoreFit& fit) {
+    if (fit.rack == "BRU-61") {
+        for (const double z : {-1.80, 1.80}) {
+            add_small_bombs(builder, shape, end + glm::dvec3(0.0, 0.0, z));
+        }
+        return;
+    }
+    const double side = end.x < 0.0 ? -1.0 : 1.0;
+    const int rows = fit.count > 3 ? 2 : 1;
+    const int in_row = fit.count / rows;
+    const double spacing = shape.length + 0.04;
+    for (int i = 0; i < in_row; ++i) {
+        const glm::dvec3 hook = end + glm::dvec3(0.0, 0.0, spacing * (i - (in_row - 1) / 2.0));
+        builder.set_frame(glm::translate(glm::dmat4(1.0), hook));
+        builder.box({-0.05, -0.10, -0.45}, {0.05, 0.14, 0.45}, kGhost);
+        add_store(builder, shape, at(hook - glm::dvec3(0.0, 0.10 + shape.radius, 0.0), shape));
+        if (rows == 2) {
+            const glm::dvec3 upper = hook + glm::dvec3(side * 0.05, 0.50, 0.0);
+            builder.set_frame(glm::translate(glm::dmat4(1.0), upper));
+            builder.box({-0.10, -0.05, -0.45}, {0.10, 0.05, 0.45}, kGhost);
+            add_store(builder, shape, at(upper + glm::dvec3(side * (0.10 + shape.radius), 0.0, 0.0), shape));
+        }
+    }
+}
+
 } // namespace
 
 core::MeshData store_mesh(const aircraft::Loadout& loadout) {
@@ -412,6 +472,10 @@ core::MeshData store_mesh(const aircraft::Loadout& loadout) {
             builder.box({-0.03, -0.02, -0.45}, {0.03, 0.02, 0.45}, kSteel); // Its hangers.
             continue;
         }
+        if (station.mounting == Mounting::kRow) {
+            add_row(builder, shape, end, fit);
+            continue;
+        }
         builder.set_frame(glm::translate(glm::dmat4(1.0), end));
         if (station.pylon_m > 0.0) {
             add_pylon(builder, station.pylon_m, station.pylon_front_m);
@@ -432,14 +496,7 @@ core::MeshData store_mesh(const aircraft::Loadout& loadout) {
                 }
             }
         } else if (fit.rack == "BRU-61") {
-            // Two pairs of small bombs, one behind the other.
-            builder.box({-0.09, -0.12, -1.75}, {0.09, 0.02, 1.75}, kSteel);
-            const double behind = shape.length / 2.0 + 0.02;
-            for (const double z : {-behind, behind}) {
-                for (const double x : {-0.125, 0.125}) {
-                    add_store(builder, shape, at(end + glm::dvec3(x, -0.12 - shape.radius, z), shape));
-                }
-            }
+            add_small_bombs(builder, shape, end);
         } else if (fit.count == 1) {
             const bool launcher = !fit.rack.empty();
             const double gap = launcher ? 0.10 : 0.03;

@@ -19,6 +19,7 @@ specifications are in `docs/specifications/`.
 | `KNOWN_DEFECTS.md` | Twenty defects, with input, remedy and regression test |
 | `F18C.md` | The F/A-18C: shape, flight data, cockpit and stores, with sources |
 | `F35A.md` | The F-35A: shape, flight data, cockpit and stores, with sources |
+| `F15E.md` | The F-15E: shape, flight data, cockpit and stores, with sources |
 | `F22A.md` | The F-22A: shape, flight data, cockpit and stores, with sources |
 | `ENGINEERING_DECISIONS.md` | What the assessments recommended, what was decided, and the lessons |
 

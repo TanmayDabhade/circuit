@@ -6,6 +6,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions fol
 
 ### Added
 
+- The F-15E Strike Eagle can be flown. Its model is made in code (`tools/make_f15e.py`), with conformal tanks and room for two. Its front
+  cockpit has two 6 in displays with a colour one between them. Eleven stations carry up to twelve bombs, a targeting and a
+  navigation pod. Choose it on the launch screen or with `--aircraft f15e`.
 - The F-35A Lightning II can be flown. Its model is made in code (`tools/make_f35a.py`). Its cockpit has one 20 x 8 in touch display with
   four pages, few switches and no head-up display: the symbols are in the visor of the helmet and turn with the head. Its bays open on
   `O`, and it carries up to six 2,000 lb bombs. Choose it on the launch screen or with `--aircraft f35a`.

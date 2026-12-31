@@ -16,11 +16,12 @@ struct KnownAircraft {
     bool has_model;
 };
 /// A list, not a search of the folder: a damaged file must be an error, not a missing aircraft or model.
-constexpr std::array<KnownAircraft, 6> kAircraft{{
+constexpr std::array<KnownAircraft, 7> kAircraft{{
     {"f16c", true},
     {"f22a", true},
     {"f18c", true},
     {"f35a", true},
+    {"f15e", true},
     {"c172s", false},
     {"da40ng", false},
 }};
