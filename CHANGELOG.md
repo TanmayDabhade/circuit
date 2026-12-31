@@ -86,6 +86,7 @@ Version 0.0.1 is not tagged or released. It waits for validation on Windows.
 
 ### Fixed
 
+- The cockpit view on a Mac with an Apple processor showed nothing but sky.
 - The application links on Apple Silicon, where the OpenGL and Vulkan helper libraries were missing.
 - Data files are found on Windows, where the manifest was written with other line endings.
 - Catch2 files already in `.deps/` are verified again each time instead of being trusted.

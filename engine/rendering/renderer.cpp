@@ -422,9 +422,10 @@ void Renderer::Impl::render_views() {
 }
 
 void Renderer::Impl::update_projection() {
-    constexpr double kFarM = 1'000'000.0; // For culling only; the depth range itself is infinite.
+    CameraView view;
+    view.near_m = near_m;
     const double aspect = static_cast<double>(size_px.x) / static_cast<double>(size_px.y);
-    camera->setProjection(glm::degrees(vertical_fov_rad), aspect, near_m, kFarM);
+    camera->setProjection(glm::degrees(vertical_fov_rad), aspect, near_m, view.far_m());
     if (overlay_camera != nullptr) {
         overlay_camera->setProjection(filament::Camera::Projection::ORTHO, 0.0, size_px.x, size_px.y, 0.0,
                                       0.0, 1.0);

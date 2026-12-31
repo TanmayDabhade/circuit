@@ -30,7 +30,7 @@ constexpr double kFlyByFramedM = 24.0; ///< Height of the picture at the aircraf
 constexpr double kFlyByNarrowestRad = glm::radians(3.0);
 
 /// The pilot can lean to within a few centimetres of a panel.
-constexpr double kCockpitNearM = 0.02;
+constexpr double kCockpitNearM = 0.05;
 
 /// The shortest turn from one unit vector to another. Opposite vectors turn about `spare_axis`.
 glm::dquat turn_between(const glm::dvec3& from, const glm::dvec3& to, const glm::dvec3& spare_axis,
