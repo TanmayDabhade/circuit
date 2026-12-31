@@ -17,6 +17,7 @@ struct SoundState {
     double airspeed_m_s = 0.0;
     double rolling_m_s = 0.0; ///< Wheels on the ground; 0 in the air.
     double volume = 0.0;
+    double helmet = 0.0; ///< 1: heard by the pilot, under a helmet with earphones. 0: from outside.
 };
 
 SoundState sound_state(const simulation::AircraftConfiguration& aircraft,
@@ -34,17 +35,22 @@ public:
 
     void set(const SoundState& state);
 
+    /// The radio opens for a message. For the main thread.
+    void open_radio() { radio_calls_.fetch_add(1, std::memory_order_relaxed); }
+
     /// The next samples, one channel, within -1 to 1. Does not allocate, lock or wait.
     void fill(std::span<float> samples) noexcept;
 
 private:
-    enum Input { kPower, kBurner, kAirspeed, kRolling, kVolume, kInputs };
+    enum Input { kPower, kBurner, kAirspeed, kRolling, kVolume, kHelmet, kInputs };
 
     float noise() noexcept;
     float engine_sample() noexcept;
+    float radio_sample() noexcept;
 
     Engine engine_;
     std::array<std::atomic<float>, kInputs> wanted_{};
+    std::atomic<std::uint32_t> radio_calls_{0};
 
     // From here on only the audio thread.
     std::array<float, kInputs> now_{}; ///< Follows wanted_ gradually.
@@ -57,6 +63,14 @@ private:
     float wind_ = 0.0F;
     float wheels_low_ = 0.0F;
     float wheels_ = 0.0F;
+    float helmet_low_ = 0.0F;
+    float helmet_ = 0.0F;
+    std::uint32_t radio_heard_ = 0;
+    int radio_left_ = 0; ///< Samples.
+    float radio_low_ = 0.0F;
+    float radio_ = 0.0F;
+    float radio_deep_low_ = 0.0F;
+    float radio_deep_ = 0.0F;
 };
 
 } // namespace circuit::game

@@ -86,7 +86,7 @@ TEST_CASE("No change of the controls clicks", "[game][sound]") {
     // 54 dB below it.
     const SoundState changes[] = {
         {1.0, 1.0, 0.0, 0.0, 1.0},   {1.0, 0.0, 0.0, 0.0, 1.0}, {0.0, 0.0, 300.0, 0.0, 1.0},
-        {0.0, 0.0, 70.0, 70.0, 1.0}, {0.0, 0.0, 0.0, 0.0, 0.0},
+        {0.0, 0.0, 70.0, 70.0, 1.0}, {0.0, 0.0, 0.0, 0.0, 0.0}, {0.0, 0.0, 0.0, 0.0, 1.0, 1.0},
     };
     for (const auto engine : {FlightSound::Engine::kJet, FlightSound::Engine::kPiston}) {
         for (const SoundState& change : changes) {
@@ -234,4 +234,37 @@ TEST_CASE("Controls can change while the sound plays", "[game][sound][threads]")
     stop = true;
     audio.join();
     SUCCEED("No data race");
+}
+
+TEST_CASE("Under the helmet it is quieter, above all at high frequencies", "[game][sound]") {
+    const SoundState flight{0.8, 0.0, 200.0, 0.0, 1.0};
+    SoundState worn = flight;
+    worn.helmet = 1.0;
+    FlightSound outside(FlightSound::Engine::kJet);
+    FlightSound inside(FlightSound::Engine::kJet);
+    outside.set(flight);
+    inside.set(worn);
+    play(outside, 8.0); // Until the engine has settled: exp(-8 / 0.8) is 5e-5.
+    play(inside, 8.0);
+    const auto open = play(outside, 1.0);
+    const auto muffled = play(inside, 1.0);
+    CHECK(loudness(muffled) < 0.3 * loudness(open));
+    CHECK(loudness(muffled) > 0.02 * loudness(open)); // The engine can still be heard.
+    // The upper tone of the fan, 1,900 + 3,100 * 0.8 Hz: 0.3 times two filters at 450 Hz is 0.003.
+    CHECK(strength(muffled, 4380.0) < 0.02 * strength(open, 4380.0));
+}
+
+TEST_CASE("The radio opens with a short hiss, also in silence", "[game][sound]") {
+    FlightSound sound(FlightSound::Engine::kJet);
+    sound.set({0.0, 0.0, 0.0, 0.0, 1.0, 1.0});
+    play(sound, 1.0);
+    const double before = loudness(play(sound, 0.15));
+    sound.open_radio();
+    CHECK(loudness(play(sound, 0.15)) > 1.5 * before);
+    CHECK(loudness(play(sound, 0.15)) < 1.2 * before);
+    // Not with the sound switched off.
+    sound.set({0.0, 0.0, 0.0, 0.0, 0.0, 1.0});
+    play(sound, 1.0);
+    sound.open_radio();
+    CHECK(loudness(play(sound, 0.15)) < 1e-4);
 }

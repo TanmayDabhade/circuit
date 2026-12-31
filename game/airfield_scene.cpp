@@ -214,6 +214,12 @@ std::optional<glm::dmat4> AirfieldScene::present(double fraction) {
     return moved;
 }
 
+void AirfieldScene::set_canopy_glass(bool visible) {
+    for (const Model& model : models_) {
+        renderer_->set_glass_visible(model.id, visible);
+    }
+}
+
 void AirfieldScene::pose_model() {
     const Model& model = models_.at(shown_model_);
     const glm::dmat4 render_from_body =

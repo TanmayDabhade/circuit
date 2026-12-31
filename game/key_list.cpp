@@ -5,7 +5,7 @@
 namespace circuit::game {
 namespace {
 
-constexpr std::array<std::pair<std::string_view, std::string_view>, 17> kKeys{{
+constexpr std::array<std::pair<std::string_view, std::string_view>, 18> kKeys{{
     {"Down, Up", "Nose up, nose down"},
     {"Left, Right", "Roll"},
     {"Z, X", "Rudder and nose wheel"},
@@ -18,6 +18,7 @@ constexpr std::array<std::pair<std::string_view, std::string_view>, 17> kKeys{{
     {"1 to 0", "Views; 9 is the cockpit"},
     {"Mouse, wheel", "Look around, closer or farther"},
     {"W A S D Q E, R", "Lean the head in the cockpit; R looks ahead"},
+    {"V", "Visor of the helmet up or down"},
     {"Click", "Switches and gear handle in the cockpit"},
     {"H", "Instruments"},
     {"F", "Fullscreen"},

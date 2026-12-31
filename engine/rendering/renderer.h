@@ -64,6 +64,9 @@ public:
     /// Lights the scene with the sun at a unit direction, below the horizon too, and the matching clear sky,
     /// and exposes for that light. Takes a good part of a second: not for every frame.
     void set_sun(const glm::vec3& to_sun);
+    /// Lets only this share of the light through to the camera, above 0 and up to 1, as dark glasses do. What
+    /// shines by itself, such as displays and overlays, stays as bright.
+    void set_light_transmission(double share);
 
     core::Result<MaterialId> load_material(const std::filesystem::path& file,
                                            std::span<const MaterialTexture> textures = {});
@@ -81,6 +84,8 @@ public:
     core::Result<ModelId> load_model(const std::filesystem::path& file);
     void set_model_transform(ModelId model, const glm::dmat4& render_from_model);
     void set_model_visible(ModelId model, bool visible);
+    /// Shows or leaves out the transparent parts of a model, with the reflections and the tint on them.
+    void set_glass_visible(ModelId model, bool visible);
     /// Length on the screen, in pixels, of the longest side of the model's box if it is seen square on, from
     /// where the camera and the model now are. Infinite from inside the box.
     double model_size_px(ModelId model) const;

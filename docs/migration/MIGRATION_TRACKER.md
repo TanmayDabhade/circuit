@@ -63,7 +63,8 @@ Source: [`game/src`](https://github.com/TanmayDabhade/flightsim/tree/42b3ad228dd
 | Head tracking with headphones | (new) | Built, not tried | `engine/platform/head_tracker`, `game/head_tracking`. macOS 14; nobody has worn it yet |
 | Pilot record and grade | (new) | Done | `game/logbook`. What each grade and level takes is our own choice |
 | Gamepad and joystick | `input.rs` | Partial | Tested with virtual devices; real ones not tried. The mapping is fixed |
-| Sound | `sound.rs` | Written anew | Decision 0008; tested as numbers, nobody has listened to it yet |
+| Sound | `sound.rs` | Written anew | Decision 0008; tested as numbers, nobody has listened to it yet. Muffled as under a helmet in the cockpit view |
+| Visor | (new) | Done | `game/visor`, key V; clear or tinted |
 | Warnings, hints | `game.rs` | Logic done | `game/warnings`, `game/circuit_guide`; shown at the top of the screen. TRAFFIC waits for other aircraft |
 | Tower, taxi routes | `game.rs`, `taxi.rs` | Logic done | `game/tower`, `world/taxi_route`; other aircraft are only simulated in tests, the green lights are not drawn |
 | Flight bag, flight plan | `efb.rs`, `plan.rs` | Planned after v0.1.0 | |

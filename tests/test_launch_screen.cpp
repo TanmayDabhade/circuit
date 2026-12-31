@@ -242,6 +242,10 @@ TEST_CASE("Settings and callsign change on their pages", "[launch]") {
     player.press(Key::kDown);
     CHECK(player.press(Key::kEnter) == Action::kFullscreen);
     CHECK(player.screen.settings().fullscreen);
+    player.press(Key::kDown);
+    player.press(Key::kRight);
+    CHECK(player.screen.settings().tinted_visor);
+    CHECK(player.shows("TINTED"));
     player.press(Key::k3);
     player.press(Key::kDown);
     player.press(Key::kRight);
@@ -335,7 +339,7 @@ TEST_CASE("Following the head is offered only where it can work", "[launch]") {
     player.frame();
     CHECK(player.shows("HEADPHONES TURN HEAD"));
     CHECK(player.shows("WAITING FOR HEADPHONES"));
-    for (int i = 0; i < 4; ++i) {
+    for (int i = 0; i < 5; ++i) {
         player.press(Key::kDown);
     }
     player.press(Key::kRight);

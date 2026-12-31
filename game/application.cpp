@@ -25,6 +25,7 @@
 #include "game/panel.h"
 #include "game/panel_layer.h"
 #include "game/step_input.h"
+#include "game/visor.h"
 #include "world/terrain_function.h"
 
 #include <chrono>
@@ -463,6 +464,7 @@ core::Result<Next> WindowedGame::fly() {
     std::string shown_outcome;
     std::string announcement; ///< Shown until announced_until.
     Clock::time_point announced_until = Clock::now();
+    Visor visor;
     auto head_state = platform::HeadTracker::State::kOff;
     Clock::time_point next_message = Clock::now();
     Clock::time_point next_readout = Clock::now();
@@ -556,6 +558,7 @@ core::Result<Next> WindowedGame::fly() {
 
         if (flight_input.pressed(input::Key::kT) && !scene.flight().crash()) {
             announcement = scene.call_tower();
+            sound.open_radio();
             announced_until = now + kAnnouncementTime;
             next_message = now;
             core::log_info("Tower: {}", announcement);
@@ -600,7 +603,9 @@ core::Result<Next> WindowedGame::fly() {
             }
         }
         const double volume = in_menu || scene.flight().crash() ? 0.0 : menu.settings().volume;
-        sound.set(sound_state(scene.configuration(), scene.flight().simulation().state(), volume));
+        SoundState heard = sound_state(scene.configuration(), scene.flight().simulation().state(), volume);
+        heard.helmet = camera.pilot() != nullptr ? 1.0 : 0.0;
+        sound.set(heard);
 
         // Twice a second is quick enough to read.
         if (!in_menu && now >= next_message) {
@@ -660,6 +665,16 @@ core::Result<Next> WindowedGame::fly() {
         camera.track_head(head_gain > 0.0 ? head_tracker_.attitude() : std::nullopt, head_gain,
                           std::chrono::duration<double>(elapsed).count());
         camera.update(flight_input, std::chrono::duration<double>(elapsed).count(), scene.aircraft_pose());
+        if (flight_input.pressed(input::Key::kV) && camera.pilot() != nullptr) {
+            visor.toggle();
+            announcement = visor.is_down() ? "Visor down" : "Visor up";
+            announced_until = now + std::chrono::seconds(2);
+            next_message = now;
+        }
+        visor.update(menu.settings().tinted_visor, camera.pilot() != nullptr,
+                     std::chrono::duration<double>(elapsed).count());
+        scene.set_canopy_glass(!visor.hides_canopy());
+        renderer.set_light_transmission(visor.transmission());
         renderer.set_camera(camera.view());
         scene.choose_detail();
         const double elapsed_s = in_menu ? 0.0 : std::chrono::duration<double>(elapsed).count();

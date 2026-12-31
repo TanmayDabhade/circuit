@@ -37,6 +37,21 @@ float low_pass(float input, float cutoff_hz, float& first, float& second) {
     return second;
 }
 
+/// What a flight helmet with earphones, HGU-55/P, keeps out. Means of 18, 19, 25, 38, 42 and 53 dB from 125
+/// to 4,000 Hz were found in a search result about its maker's data sheet, without the frequencies beside
+/// them; the sheet itself could not be opened. Two filters at this frequency follow them within 5 dB from the
+/// lowest on.
+constexpr float kHelmetCutoffHz = 450.0F;
+/// The 18 dB that it keeps out at every frequency would leave nothing to hear at a comfortable volume. Judged
+/// by calculation, not by ear.
+constexpr float kHelmetShare = 0.3F;
+
+/// The hiss when a radio opens: short, and within the narrow band of aircraft radios.
+constexpr int kRadioSamples = FlightSound::kSampleRate * 15 / 100;
+constexpr float kRadioLowestHz = 300.0F;
+constexpr float kRadioHighestHz = 3000.0F;
+constexpr float kRadioLevel = 0.12F;
+
 } // namespace
 
 SoundState sound_state(const simulation::AircraftConfiguration& aircraft,
@@ -65,6 +80,7 @@ void FlightSound::set(const SoundState& state) {
     put(kAirspeed, state.airspeed_m_s, 400.0);
     put(kRolling, state.rolling_m_s, 100.0);
     put(kVolume, state.volume, 1.0);
+    put(kHelmet, state.helmet, 1.0);
 }
 
 float FlightSound::noise() noexcept {
@@ -94,13 +110,30 @@ float FlightSound::engine_sample() noexcept {
     return (0.4F + 0.6F * power) * whine + (0.3F + 2.2F * power * power + 3.0F * burner) * roar;
 }
 
+float FlightSound::radio_sample() noexcept {
+    if (radio_left_ == 0) {
+        return 0.0F;
+    }
+    --radio_left_;
+    // Swells and fades, so that it does not click.
+    const float swell = tone(0.5F * static_cast<float>(radio_left_) / static_cast<float>(kRadioSamples));
+    const float hiss = noise();
+    return kRadioLevel * swell *
+           (low_pass(hiss, kRadioHighestHz, radio_low_, radio_) -
+            low_pass(hiss, kRadioLowestHz, radio_deep_low_, radio_deep_));
+}
+
 void FlightSound::fill(std::span<float> samples) noexcept {
     // An engine takes its time; the rest only has to be too slow to click.
-    constexpr std::array<float, kInputs> kSpeed = {smoothing(0.8F), smoothing(0.3F), smoothing(0.1F),
-                                                   smoothing(0.05F), smoothing(0.05F)};
+    constexpr std::array<float, kInputs> kSpeed = {smoothing(0.8F),  smoothing(0.3F),  smoothing(0.1F),
+                                                   smoothing(0.05F), smoothing(0.05F), smoothing(0.05F)};
     std::array<float, kInputs> wanted{};
     for (std::size_t i = 0; i < kInputs; ++i) {
         wanted[i] = wanted_[i].load(std::memory_order_relaxed);
+    }
+    if (const std::uint32_t calls = radio_calls_.load(std::memory_order_relaxed); calls != radio_heard_) {
+        radio_heard_ = calls;
+        radio_left_ = kRadioSamples;
     }
     for (float& sample : samples) {
         for (std::size_t i = 0; i < kInputs; ++i) {
@@ -112,8 +145,12 @@ void FlightSound::fill(std::span<float> samples) noexcept {
         const float roll = now_[kRolling] / 80.0F;
         const float wheels =
             2.5F * std::min(roll, 1.0F) * low_pass(noise(), 60.0F + 120.0F * roll, wheels_low_, wheels_);
-        const float sum = now_[kVolume] * (engine_sample() + wind + wheels);
-        sample = sum / (1.0F + std::abs(sum)); // Louder than the loudest only gets rounder.
+        const float sum = engine_sample() + wind + wheels;
+        const float outside = now_[kVolume] * sum;
+        // Louder than the loudest only gets rounder.
+        const float open = outside / (1.0F + std::abs(outside));
+        const float muffled = kHelmetShare * low_pass(open, kHelmetCutoffHz, helmet_low_, helmet_);
+        sample = open + now_[kHelmet] * (muffled - open) + now_[kVolume] * radio_sample();
     }
 }
 
