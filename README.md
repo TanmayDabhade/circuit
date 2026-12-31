@@ -3,9 +3,10 @@
 A native flight simulator for macOS and Windows, written in C++20. The goal of the first full release is one complete
 circuit: start, taxi, take off, fly the pattern and land.
 
-The launch screen asks for the airport, the aircraft, where and when to start and the graphics; **Fly** loads the
-airport and the world. The F-16C starts on the runway in chase view. Hold `=` to reach full throttle, then hold
-**Down Arrow** to pull back. The nose rises as airspeed builds. Ease off after liftoff.
+The launch screen has four pages, on the keys `1` to `4`: **Mission** with a map to pick the airfield from and a picture of
+it, **Aircraft** with the 3D model and what hangs on its eleven stations, **Pilot** with your grade and logbook, and
+**Setup**. **Fly**, or Enter, loads the airport and the world. The F-16C starts on the runway in chase view. Hold `=` to
+reach full throttle, then hold **Down Arrow** to pull back. The nose rises as airspeed builds. Ease off after liftoff.
 Press `8` to return to chase view. `Circuit --airport BSTR --start air` skips the launch screen and begins in level
 flight, `--start stand` on the apron.
 `--loadout lgb` hangs laser-guided bombs under the F-16C and `--loadout dogfight` eight Sidewinders and two tanks;
@@ -63,7 +64,7 @@ Gatekeeper blocks a downloaded copy on other Macs.
 | F, F3, F12 | Fullscreen, frame times on the screen, screenshot |
 | Esc | Pause and open the menu, or continue. From there "Leave the flight" leads back to the launch screen |
 
-`Circuit --help` lists command-line options, including off-screen screenshots. Settings, log and screenshots are kept in
+`Circuit --help` lists command-line options, including off-screen screenshots. Settings, logbook, log and screenshots are kept in
 `~/Library/Application Support/Circuit Simulator` on macOS.
 
 ## How it is built

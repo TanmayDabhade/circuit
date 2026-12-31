@@ -316,7 +316,26 @@ core::Image area_chart(const ReliefPicture& relief, const ChartView& view,
     // A circle with the direction of the runway; military fields have a second one, as in ICAO Annex 4.
     const float radius = 0.62F * capital_px;
     const float stroke = 0.15F * capital_px;
-    const bool names = view.km_per_px * capital_px < 6.0;
+    // The chosen one gets its name first, the others where there is still room.
+    const float below = radius + 1.05F * capital_px;
+    std::vector<bool> named(airfields.size(), false);
+    const auto crowded = [&](std::size_t i) {
+        const glm::vec2 at(view.px_from_map(airfields[i].centre_km));
+        for (std::size_t j = 0; j < airfields.size(); ++j) {
+            const glm::vec2 other = glm::vec2(view.px_from_map(airfields[j].centre_km)) - at;
+            const glm::vec2 off = glm::abs(other - glm::vec2(0.0F, below));
+            if (j != i && ((off.x < 2.4F * capital_px && off.y < 1.4F * capital_px) ||
+                           (named[j] && std::abs(other.x) < 3.6F * capital_px &&
+                            std::abs(other.y) < 1.5F * capital_px))) {
+                return true;
+            }
+        }
+        return false;
+    };
+    named.at(selected) = true;
+    for (std::size_t i = 0; i < airfields.size(); ++i) {
+        named[i] = named[i] || !crowded(i);
+    }
     // The chosen one last, so that its label is on top.
     for (std::size_t n = 0; n < airfields.size(); ++n) {
         const std::size_t i = n + 1 == airfields.size() ? selected : n < selected ? n : n + 1;
@@ -340,9 +359,8 @@ core::Image area_chart(const ReliefPicture& relief, const ChartView& view,
         }
         const glm::vec2 along = direction(airfield.heading_rad) * radius * 1.35F;
         canvas.line(at - along, at + along, 1.4F * stroke, color);
-        const std::string text = names || i == selected ? airfield.ident : std::string{};
-        if (!text.empty()) {
-            label(canvas, at + glm::vec2(0.0F, radius + 1.05F * capital_px), 0.8F * capital_px, text, color);
+        if (named[i]) {
+            label(canvas, at + glm::vec2(0.0F, below), 0.8F * capital_px, airfield.ident, color);
         }
     }
     const glm::vec2 corner(view.size_px);

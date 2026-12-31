@@ -14,11 +14,15 @@
 #include "game/flight_cameras.h"
 #include "game/flight_plan.h"
 #include "game/frame_statistics.h"
+#include "game/hangar_scene.h"
 #include "game/hud_layer.h"
+#include "game/launch_screen.h"
+#include "game/logbook.h"
 #include "game/map_layer.h"
 #include "game/map_tablet.h"
 #include "game/menu.h"
 #include "game/panel.h"
+#include "game/panel_layer.h"
 #include "game/step_input.h"
 #include "world/terrain_function.h"
 
@@ -166,15 +170,19 @@ public:
     WindowedGame(const CommandLine& options, const Settings& settings, const core::ResourceStore& resources,
                  const std::filesystem::path& user_directory,
                  const std::optional<std::filesystem::path>& settings_file, platform::Window& window,
-                 Menu& menu, const world::TerrainFunction& world)
+                 LaunchScreen& launch, Logbook& logbook,
+                 const std::optional<std::filesystem::path>& logbook_file,
+                 const world::TerrainFunction& world)
         : options_(&options), resources_(&resources), user_directory_(&user_directory),
-          settings_file_(&settings_file), window_(&window), menu_(&menu), world_(&world),
-          saved_settings_(settings) {}
+          settings_file_(&settings_file), window_(&window), launch_(&launch), logbook_(&logbook),
+          logbook_file_(&logbook_file), world_(&world), menu_(launch.settings()), saved_settings_(settings),
+          saved_logbook_(logbook) {}
 
     core::Result<void> run();
 
 private:
-    /// The choices alone, without a world behind them, so it is there at once and answers at once.
+    /// The choices alone, without a world behind them, so it is there at once and answers at once. The 3D
+    /// model is loaded when its page is opened.
     core::Result<Next> launch_screen();
     core::Result<Next> fly();
     void save_changes();
@@ -196,9 +204,13 @@ private:
     const std::filesystem::path* user_directory_;
     const std::optional<std::filesystem::path>* settings_file_;
     platform::Window* window_;
-    Menu* menu_;
+    LaunchScreen* launch_;
+    Logbook* logbook_;
+    const std::optional<std::filesystem::path>* logbook_file_;
     const world::TerrainFunction* world_;
+    Menu menu_;
     Settings saved_settings_;
+    Logbook saved_logbook_;
     input::InputState input_;
 };
 
@@ -216,7 +228,13 @@ core::Result<void> WindowedGame::run() {
 }
 
 void WindowedGame::save_changes() {
-    Settings settings = menu_->settings();
+    if (*logbook_file_ && *logbook_ != saved_logbook_) {
+        saved_logbook_ = *logbook_;
+        if (const auto saved = save_logbook(*logbook_, **logbook_file_); !saved) {
+            core::log_warning("{}", saved.error().message);
+        }
+    }
+    Settings settings = menu_.settings();
     if (options_->quality && settings.quality == *options_->quality) {
         settings.quality = saved_settings_.quality; // That option is for this run only.
     }
@@ -230,31 +248,33 @@ void WindowedGame::save_changes() {
 }
 
 core::Result<Next> WindowedGame::launch_screen() {
-    // Nothing is drawn but text, which looks the same in every quality.
     auto renderer = create_renderer(rendering::GraphicsQuality::kLow);
     if (!renderer) {
         return renderer.error();
     }
-    auto hud = HudLayer::load(renderer.value(), *resources_);
-    if (!hud) {
-        return hud.error();
-    }
-    menu_->set_fullscreen(window_->fullscreen());
-    menu_->open_launch_screen();
+    LaunchScreen& launch = *launch_;
+    Settings settings = menu_.settings(); // A flight may have changed them.
+    settings.fullscreen = window_->fullscreen();
+    launch.set_settings(settings);
+    std::optional<HangarScene> hangar;
+    std::optional<PanelLayer> panels;
+    int frames_on_page = 0;
     while (true) {
         const Clock::time_point now = Clock::now();
         const platform::WindowEvents events = window_->poll(input_);
         if (events.close_requested) {
             return Next::kQuit;
         }
-        const auto action = menu_->update(input_, window_->pixel_size());
-        if (action == Menu::Action::kQuit) {
+        const LaunchScreen::Page page_before = launch.page();
+        const auto action = launch.update(input_, window_->pixel_size());
+        menu_.set_settings(launch.settings());
+        if (action == LaunchScreen::Action::kQuit) {
             return Next::kQuit;
         }
-        if (action == Menu::Action::kFly) {
+        if (action == LaunchScreen::Action::kFly) {
             return Next::kFlight;
         }
-        if (action == Menu::Action::kFullscreen) {
+        if (action == LaunchScreen::Action::kFullscreen) {
             window_->toggle_fullscreen();
         }
         if (events.pixel_size_changed) {
@@ -264,7 +284,33 @@ core::Result<Next> WindowedGame::launch_screen() {
             std::this_thread::sleep_for(kHiddenPollInterval);
             continue;
         }
-        hud.value().update(window_->pixel_size(), *menu_);
+        if (!panels) {
+            auto loaded = PanelLayer::load(renderer.value(), *resources_, launch.panels().size());
+            if (!loaded) {
+                return loaded.error();
+            }
+            panels.emplace(std::move(loaded).value());
+        }
+        frames_on_page = launch.page() == page_before ? frames_on_page + 1 : 0;
+        const bool model_wanted =
+            launch.page() == LaunchScreen::Page::kAircraft && launch.aircraft().has_model;
+        // The page itself comes first, and the model a moment later.
+        if (model_wanted && !hangar && frames_on_page > 2) {
+            auto loaded = HangarScene::load(renderer.value(), *resources_, launch.aircraft());
+            if (!loaded) {
+                return loaded.error();
+            }
+            hangar.emplace(std::move(loaded).value());
+        }
+        if (hangar) {
+            hangar->set_visible(model_wanted);
+            if (model_wanted) {
+                if (const auto updated = hangar->update(launch.plan().loadout, launch.orbit()); !updated) {
+                    return updated.error();
+                }
+            }
+        }
+        panels->update(launch.panels());
         renderer.value().draw();
         wait_for_next_frame(now);
     }
@@ -273,9 +319,9 @@ core::Result<Next> WindowedGame::launch_screen() {
 core::Result<Next> WindowedGame::fly() {
     const CommandLine& options = *options_;
     platform::Window& window = *window_;
-    Menu& menu = *menu_;
+    Menu& menu = menu_;
     input::InputState& input = input_;
-    const FlightPlan plan = menu.plan();
+    const FlightPlan plan = launch_->plan();
 
     const Clock::time_point load_began = Clock::now();
     auto created_renderer = create_renderer(menu.settings().quality);
@@ -299,7 +345,10 @@ core::Result<Next> WindowedGame::fly() {
         if (events.pixel_size_changed) {
             renderer.resize(window.pixel_size());
         }
-        menu.open_loading(what);
+        menu.open_loading(plan.airport.name,
+                          {launch_->aircraft().name,
+                           std::format("{}, {}", words_for(plan.start), name_of_time(plan.local_time)),
+                           std::format("Loading {} ...", what)});
         hud.update(window.pixel_size(), menu);
         renderer.draw();
     };
@@ -370,6 +419,7 @@ core::Result<Next> WindowedGame::fly() {
     Clock::time_point next_message = Clock::now();
     Clock::time_point next_readout = Clock::now();
     bool show_panel = false;
+    LogbookKeeper keeper(*logbook_, plan.airport.ident);
     MapTablet map(*world_, plan.airport);
     Clock::time_point next_map = Clock::now();
     auto next_panel = Clock::now();
@@ -494,6 +544,12 @@ core::Result<Next> WindowedGame::fly() {
                 step_input.advance_to(input_time - scheduler.step_age(frame, step));
             commands = controls.value().next(keys);
             scene.step(commands);
+            if (!options.replay) { // Somebody else's flight, or an old one.
+                const Flight& flight = scene.flight();
+                keeper.step({flight.simulation().state().on_ground, flight.has_flown(),
+                             flight.crash().has_value(), flight.landing()},
+                            simulation::kStepSeconds);
+            }
         }
         const double volume = in_menu || scene.flight().crash() ? 0.0 : menu.settings().volume;
         sound.set(sound_state(scene.configuration(), scene.flight().simulation().state(), volume));
@@ -609,9 +665,18 @@ core::Result<void> run_windowed(const CommandLine& options, const Settings& sett
     }
     Settings used = settings;
     used.quality = options.quality.value_or(settings.quality);
-    Menu menu(used, plan, world.airfields(), std::move(aircraft).value());
-    return WindowedGame(options, settings, resources, user_directory, settings_file, window.value(), menu,
-                        world)
+    // A damaged logbook stays as it is for the player to mend, and this run goes unrecorded.
+    std::optional<std::filesystem::path> logbook_file = user_directory / "logbook.cfg";
+    Logbook logbook;
+    if (auto loaded = load_logbook(*logbook_file)) {
+        logbook = std::move(loaded).value();
+    } else {
+        core::log_warning("{}", loaded.error().message);
+        logbook_file.reset();
+    }
+    LaunchScreen launch(used, plan, std::move(aircraft).value(), world, logbook);
+    return WindowedGame(options, settings, resources, user_directory, settings_file, window.value(), launch,
+                        logbook, logbook_file, world)
         .run();
 }
 

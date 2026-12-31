@@ -27,6 +27,11 @@ add_library(circuit_game_logic STATIC
     render_anchor.cpp
     settings.cpp
     chart.cpp
+    airfield_photo.cpp
+    key_list.cpp
+    launch_screen.cpp
+    logbook.cpp
+    ui_panel.cpp
     map_tablet.cpp
     solid_builder.cpp
     store_meshes.cpp

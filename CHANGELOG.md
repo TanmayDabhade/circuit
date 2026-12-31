@@ -6,6 +6,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions fol
 
 ### Added
 
+- A new launch screen over the whole window: a map of all airfields with a picture and the data of the chosen one; the
+  F-16C as a 3D model that turns under the mouse, with eight mission loads and a choice for each station; the pilot's page
+  with sorties, flight time, landings and a grade from Q-1 to Q-3; and the settings. It still loads no world. An aircraft
+  that is too heavy cannot take off.
+- A logbook, `logbook.cfg` beside the settings, that every flight is written into.
 - A map tablet on the left side, on key M: an area chart with relief, airfields of both sides and the own aircraft, a
   diagram of each airfield with its runway, taxiways, stands and hangars, and its data. Drag it, zoom with the wheel, click an
   airfield for bearing, range and time to go; Shift+M turns the pages. Zeros have a stroke, as on military displays. Other

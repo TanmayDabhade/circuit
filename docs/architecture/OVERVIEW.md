@@ -79,7 +79,10 @@ no code. The window outlives the renderer, and the video session outlives the wi
 
 `WindowedGame` in `application.cpp` alternates between two loops, the launch screen and a flight. Each creates its own
 renderer and destroys it at its end, because a renderer never unloads anything and keeps one graphics quality. The launch
-screen loads no world: it draws text only.
+screen loads no world. `game/launch_screen` describes it as panels, lists of lines, text and pictures, in every frame;
+`game/panel_layer` paints only panels that differ from the last frame. The chart and the picture of the airfield
+(`game/airfield_photo`) are painted on the processor, a few milliseconds per frame. `game/hangar_scene` loads the 3D model
+when its page is first opened. `game/logbook` keeps the pilot's record.
 
 ## Deliberately absent
 
