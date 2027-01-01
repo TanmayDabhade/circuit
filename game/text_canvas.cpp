@@ -1,11 +1,13 @@
 #include "game/text_canvas.h"
 
 #include "engine/core/stroke_font.h"
+#include "game/typeface_data.h"
 
 #include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstring>
+#include <functional>
 #include <glm/common.hpp>
 #include <glm/geometric.hpp>
 #include <optional>
@@ -20,6 +22,119 @@ float distance(glm::vec2 point, const core::FontStroke& segment) {
     const float t =
         squared > 0.0F ? glm::clamp(glm::dot(point - segment.from, along) / squared, 0.0F, 1.0F) : 0.0F;
     return glm::distance(point, segment.from + along * t);
+}
+
+/// How much of each pixel lies inside an outline: every edge adds the area to its right, with the sign of its
+/// direction, and a sum along the row gives the cover. Exact, and the same work for any shape.
+class Coverage {
+public:
+    Coverage(glm::vec2 low, glm::vec2 high)
+        : from_(glm::floor(low)), width_(static_cast<std::size_t>(std::ceil(high.x) - std::floor(low.x)) + 2),
+          height_(static_cast<std::size_t>(std::ceil(high.y) - std::floor(low.y)) + 1),
+          change_(width_ * height_) {}
+
+    void edge(glm::vec2 a, glm::vec2 b) {
+        a -= glm::vec2(from_);
+        b -= glm::vec2(from_);
+        const float way = a.y < b.y ? 1.0F : -1.0F;
+        if (a.y > b.y) {
+            std::swap(a, b);
+        }
+        const float height = b.y - a.y;
+        if (height <= 0.0F) {
+            return;
+        }
+        const float slope = (b.x - a.x) / height;
+        for (float y = a.y; y < b.y;) {
+            const float row = std::floor(y);
+            const float next = std::min(row + 1.0F, b.y);
+            add(static_cast<std::size_t>(row), a.x + slope * (y - a.y), a.x + slope * (next - a.y),
+                way * (next - y));
+            y = next;
+        }
+    }
+    template <typename Blend> void each(Blend&& blend) const {
+        for (std::size_t y = 0; y < height_; ++y) {
+            float cover = 0.0F;
+            for (std::size_t x = 0; x < width_; ++x) {
+                cover += change_[y * width_ + x];
+                if (std::abs(cover) > 0.002F) {
+                    blend(from_.x + static_cast<int>(x), from_.y + static_cast<int>(y), std::abs(cover));
+                }
+            }
+        }
+    }
+
+private:
+    /// A piece of an edge within one row, `height` high.
+    void add(std::size_t row, float x0, float x1, float height) {
+        const float left = std::min(x0, x1);
+        const float right = std::max(x0, x1);
+        const float run = right - left;
+        float* const line = &change_[row * width_];
+        // The area to the right of the piece in each column, and what the columns before had already.
+        float before = 0.0F;
+        const auto first = static_cast<std::size_t>(left);
+        const auto last = static_cast<std::size_t>(right);
+        for (std::size_t x = first; x <= last && x + 1 < width_; ++x) {
+            const float column = static_cast<float>(x);
+            const float in = std::max(left, column);
+            const float out = std::min(right, column + 1.0F);
+            const float part = run > 1e-6F ? (out - in) / run : 1.0F;
+            const float reached = run > 1e-6F ? (in - left) / run : 0.0F;
+            const float cover = height * (reached + part * (column + 1.0F - (in + out) / 2.0F));
+            line[x] += cover - before;
+            before = cover;
+        }
+        if (last + 1 < width_) {
+            line[last + 1] += height - before;
+        }
+    }
+
+    glm::ivec2 from_;
+    std::size_t width_;
+    std::size_t height_;
+    std::vector<float> change_;
+};
+
+struct Typeface {
+    std::span<const GlyphOutline> glyphs;
+    std::span<const OutlinePoint> points;
+};
+Typeface typeface(Weight weight) {
+    return weight == Weight::kStrong ? Typeface{kStrongGlyphs, kStrongPoints}
+                                     : Typeface{kRegularGlyphs, kRegularPoints};
+}
+const GlyphOutline& glyph(const Typeface& face, char character) {
+    if (character == core::kSlashedZero) {
+        character = '0';
+    }
+    const int index = character - kFirstGlyph;
+    return face
+        .glyphs[index >= 0 && std::cmp_less(index, kGlyphs) ? static_cast<std::size_t>(index)
+                                                            : static_cast<std::size_t>('?' - kFirstGlyph)];
+}
+
+std::vector<std::string> broken(std::string_view text, float width_px,
+                                const std::function<float(std::string_view)>& width_of) {
+    std::vector<std::string> lines;
+    while (!text.empty()) {
+        const std::size_t end = std::min(text.find(' '), text.size());
+        const std::string_view word = text.substr(0, end);
+        text.remove_prefix(std::min(end + 1, text.size()));
+        if (word.empty()) {
+            continue;
+        }
+        if (!lines.empty()) {
+            std::string longer = lines.back() + ' ' + std::string(word);
+            if (width_of(longer) <= width_px) {
+                lines.back() = std::move(longer);
+                continue;
+            }
+        }
+        lines.emplace_back(word);
+    }
+    return lines;
 }
 
 } // namespace
@@ -198,24 +313,123 @@ float text_width_px(std::string_view text, float capital_px) {
 }
 
 std::vector<std::string> wrapped(std::string_view text, float capital_px, float width_px) {
-    std::vector<std::string> lines;
-    while (!text.empty()) {
-        const std::size_t end = std::min(text.find(' '), text.size());
-        const std::string_view word = text.substr(0, end);
-        text.remove_prefix(std::min(end + 1, text.size()));
-        if (word.empty()) {
-            continue;
-        }
-        if (!lines.empty()) {
-            std::string longer = lines.back() + ' ' + std::string(word);
-            if (text_width_px(longer, capital_px) <= width_px) {
-                lines.back() = std::move(longer);
+    return broken(text, width_px, [&](std::string_view part) { return text_width_px(part, capital_px); });
+}
+
+float print_width_px(std::string_view text, float capital_px, Weight weight) {
+    const Typeface face = typeface(weight);
+    float units = 0.0F;
+    for (const char character : text) {
+        units += static_cast<float>(glyph(face, character).advance);
+    }
+    return units * capital_px / kCapitalUnits;
+}
+
+std::vector<std::string> wrapped_print(std::string_view text, float capital_px, float width_px,
+                                       Weight weight) {
+    return broken(text, width_px,
+                  [&](std::string_view part) { return print_width_px(part, capital_px, weight); });
+}
+
+void TextCanvas::print(glm::vec2 left_top_px, float capital_px, std::string_view text, const TextColor& color,
+                       Weight weight) {
+    const Typeface face = typeface(weight);
+    const float scale = capital_px / kCapitalUnits;
+    // The line stands on whole pixels, which keeps its edge sharp.
+    const float base = std::round(left_top_px.y + capital_px);
+    float left = left_top_px.x;
+    std::vector<std::pair<glm::vec2, glm::vec2>> edges;
+    for (const char character : text) {
+        const GlyphOutline& outline = glyph(face, character);
+        const auto at = [&](const OutlinePoint& point) {
+            return glm::vec2(left + scale * static_cast<float>(point.x),
+                             base - scale * static_cast<float>(point.y));
+        };
+        edges.clear();
+        glm::vec2 low(1e9F);
+        glm::vec2 high(-1e9F);
+        const auto go = [&](glm::vec2 from, glm::vec2 to) {
+            edges.emplace_back(from, to);
+            low = glm::min(low, glm::min(from, to));
+            high = glm::max(high, glm::max(from, to));
+        };
+        const auto points = face.points.subspan(outline.first, outline.count);
+        glm::vec2 last(0.0F);
+        for (std::size_t i = 0; i < points.size(); ++i) {
+            const glm::vec2 point = at(points[i]);
+            if (points[i].kind == 1) {
+                go(last, point);
+            } else if (points[i].kind == 2 && i + 1 < points.size()) {
+                const glm::vec2 end = at(points[++i]);
+                // Within a tenth of a pixel of the curve: a chord is off by an eighth of its bend.
+                const float bend = glm::length(last - 2.0F * point + end);
+                const int parts = std::clamp(static_cast<int>(std::ceil(std::sqrt(bend / 0.4F))), 1, 16);
+                glm::vec2 from = last;
+                for (int part = 1; part <= parts; ++part) {
+                    const float t = static_cast<float>(part) / static_cast<float>(parts);
+                    const glm::vec2 to = glm::mix(glm::mix(last, point, t), glm::mix(point, end, t), t);
+                    go(from, to);
+                    from = to;
+                }
+                last = end;
                 continue;
             }
+            last = point;
         }
-        lines.emplace_back(word);
+        if (!edges.empty()) {
+            Coverage coverage(low, high);
+            for (const auto& [from, to] : edges) {
+                coverage.edge(from, to);
+            }
+            coverage.each([&](int x, int y, float cover) { blend(x, y, color, cover); });
+        }
+        if (character == core::kSlashedZero) {
+            const auto across = [&](float x, float y) {
+                return glm::vec2(left + x * scale * static_cast<float>(outline.advance),
+                                 base - y * capital_px);
+            };
+            line(across(0.34F, 0.26F), across(0.66F, 0.74F), 0.09F * capital_px, color);
+        }
+        left += scale * static_cast<float>(outline.advance);
     }
-    return lines;
+}
+
+void TextCanvas::shape(std::span<const glm::vec2> corners_px, const TextColor& color) {
+    if (corners_px.size() < 3) {
+        return;
+    }
+    glm::vec2 low = corners_px.front();
+    glm::vec2 high = low;
+    for (const glm::vec2 corner : corners_px) {
+        low = glm::min(low, corner);
+        high = glm::max(high, corner);
+    }
+    Coverage coverage(low, high);
+    for (std::size_t i = 0; i < corners_px.size(); ++i) {
+        coverage.edge(corners_px[i], corners_px[(i + 1) % corners_px.size()]);
+    }
+    coverage.each([&](int x, int y, float cover) { blend(x, y, color, cover); });
+}
+
+void TextCanvas::fill_round(glm::vec2 from_px, glm::vec2 to_px, float radius_px, const TextColor& color) {
+    const glm::vec2 from = glm::round(from_px);
+    const glm::vec2 to = glm::round(to_px);
+    const float radius = std::min(radius_px, std::min(to.x - from.x, to.y - from.y) / 2.0F);
+    const float edge = std::ceil(std::max(radius, 0.0F));
+    fill({from.x, from.y + edge}, {to.x, to.y - edge}, color);
+    fill({from.x + edge, from.y}, {to.x - edge, from.y + edge}, color);
+    fill({from.x + edge, to.y - edge}, {to.x - edge, to.y}, color);
+    for (const glm::vec2 corner :
+         {from, glm::vec2(to.x - edge, from.y), glm::vec2(from.x, to.y - edge), to - edge}) {
+        const glm::vec2 centre = glm::clamp(corner + edge / 2.0F, from + radius, to - radius);
+        const glm::ivec2 first(corner);
+        const int count = static_cast<int>(edge);
+        for (int y = first.y; y < first.y + count; ++y) {
+            for (int x = first.x; x < first.x + count; ++x) {
+                blend(x, y, color, 0.5F + radius - glm::distance(glm::vec2(x, y) + 0.5F, centre));
+            }
+        }
+    }
 }
 
 } // namespace circuit::game

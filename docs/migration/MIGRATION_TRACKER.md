@@ -58,7 +58,7 @@ Source: [`game/src`](https://github.com/TanmayDabhade/flightsim/tree/42b3ad228dd
 | Chase, cockpit, fly-by cameras | `camera.rs` | Partial | `game/flight_cameras.*`; tested without graphics, not yet looked at. A tower camera needs an airport |
 | Cockpit, movable head | none | Written anew | `game/cockpit*`, `game/pilot_head`; `docs/reference/F16C_COCKPIT.md`. Switches move but have no systems behind them |
 | Weapons and tanks | none | Written anew | `aircraft/stores.*`, `game/store_meshes.*`; `docs/reference/F16C_STORES.md`. They change mass, drag, fuel and limits. Nothing can be released |
-| Head-up display, on-screen text | `hud.rs`, `canvas.rs`, `ui.rs` | Partial | `game/hud`: speed, height, heading, messages, frame times. Letters are our own, in `game/text_canvas`. Flight path and horizon symbols are in the cockpit |
+| Head-up display, on-screen text | `hud.rs`, `canvas.rs`, `ui.rs` | Partial | `game/hud`: speed, height, heading, messages, frame times. Letters in `game/text_canvas`: our own lines on the displays, Barlow in menus and messages. Flight path and horizon symbols are in the cockpit |
 | Map in flight, other players on it | (new) | Partial | `game/map_tablet`, key M: area chart, airfield diagrams, airfield data. Other players in the colours of their team |
 | Menu | `menu.rs` | Done | `game/launch_screen` without a world, `game/menu` during a flight. Not usable with a gamepad |
 | Head tracking with headphones | (new) | Built, not tried | `engine/platform/head_tracker`, `game/head_tracking`. macOS 14; nobody has worn it yet |

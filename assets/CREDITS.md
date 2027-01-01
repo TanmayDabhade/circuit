@@ -9,9 +9,10 @@
 | `aircraft/f15e/f15e_lod0.glb`, `f15e_lod1.glb`, `f15e_lod2.glb` | Geometry, paint and markings written for Circuit by `tools/make_f15e.py`. Dimensions were taken from published figures and measured on the public domain three-view drawing in the US Army's FM 44-80; no other model or picture was used. | Owned by the project owner. All rights reserved: see `LICENSE`. US Air Force markings are representative and do not imply endorsement. |
 | `textures/ground_color.jpg`, `textures/ground_normal.jpg` | ambientCG, "Ground037" | CC0 1.0 |
 | `world/*.txt` | Maps and airfields of the owner's earlier project (https://github.com/TanmayDabhade/flightsim, commit `42b3ad2`). All places are fictional. | Owned by the project owner, as above |
+| Letters of the menus, in `game/typeface_data.cpp` | Outlines of Barlow Semi Condensed 500 and 600 (https://github.com/jpt/barlow), package `@fontsource/barlow-semi-condensed` 6.0.3, converted by `tools/make_typeface.py` | Copyright 2017 The Barlow Project Authors. SIL Open Font License 1.1: `licenses/BARLOW.txt` |
 
 The runway, its markings, the sky and the pavement and paint materials come from Circuit's own code. So do the
-letters on the screen, which were drawn for Circuit as lines: no font is included, and none needs a licence.
+letters on the displays of the cockpits, which were drawn for Circuit as lines, and the symbols of the menus.
 
 ## Flight and tower voices
 

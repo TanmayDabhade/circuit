@@ -122,6 +122,12 @@ Version 0.0.1 is not tagged or released. It waits for validation on Windows.
 
 ### Changed
 
+- A new look for the launch screen, the pause menu, the map tablet and the messages in flight: a real typeface (Barlow) in place of letters
+  made of lines, symbols on the pages and buttons, switches, and fewer colours, each with one meaning. The displays in the cockpits
+  keep their letters.
+
+### Changed
+
 - The cockpit of the F-16C looks more like the real one: black instrument and gear panels, a rounded hood, dark canopy beams with bolts,
   grab rails, a socket for the stick, and handles for canopy and parachute. The throttle no longer touches the rail beside it at full power.
 - The front cockpit of the F-15E is built anew after the official manual of a simulator: a wide hood, the up-front control with six lines,

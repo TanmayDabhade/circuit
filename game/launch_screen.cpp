@@ -5,6 +5,7 @@
 #include "game/key_list.h"
 #include "game/text_canvas.h"
 #include "game/text_entry.h"
+#include "game/theme.h"
 #include "world/airport_layout.h"
 
 #include <algorithm>
@@ -21,27 +22,15 @@ namespace circuit::game {
 namespace {
 
 using input::Key;
-
-constexpr TextColor kBackground{0.035F, 0.042F, 0.05F, 1.0F};
-constexpr TextColor kPanel{0.075F, 0.09F, 0.105F, 1.0F};
-constexpr TextColor kGlass{0.055F, 0.068F, 0.08F, 0.88F};
-constexpr TextColor kEdge{0.20F, 0.25F, 0.28F, 1.0F};
-constexpr TextColor kText{0.92F, 0.95F, 0.96F, 1.0F};
-constexpr TextColor kFaint{0.58F, 0.65F, 0.69F, 1.0F};
-constexpr TextColor kAccent{0.55F, 0.85F, 0.92F, 1.0F};
-constexpr TextColor kFocus{0.13F, 0.36F, 0.47F, 1.0F};
-constexpr TextColor kChosen{0.11F, 0.20F, 0.25F, 1.0F};
-constexpr TextColor kGreen{0.45F, 0.95F, 0.50F, 1.0F};
-constexpr TextColor kAmber{1.0F, 0.76F, 0.25F, 1.0F};
-constexpr TextColor kRed{1.0F, 0.45F, 0.40F, 1.0F};
-constexpr TextColor kGo{0.10F, 0.52F, 0.26F, 1.0F};
-constexpr TextColor kGoFocus{0.14F, 0.68F, 0.34F, 1.0F};
-constexpr TextColor kNoGo{0.22F, 0.23F, 0.24F, 1.0F};
+using namespace theme;
 
 // Heights of a capital.
 constexpr float kColumns = 92.0F;
 constexpr float kRows = 54.0F;
-constexpr float kLine = 1.95F;
+constexpr float kLine = 2.1F;
+constexpr float kButton = 2.5F;
+constexpr float kInset = 1.2F;  ///< Of words from the edge of a panel.
+constexpr float kCorner = 0.4F; ///< Radius of the corners.
 
 constexpr double kPoundsPerKg = 1.0 / 0.45359237;
 constexpr double kFeetPerMetre = 1.0 / 0.3048;
@@ -62,8 +51,15 @@ constexpr std::array<TimeOfDay, 6> kTimes{{
 }};
 constexpr std::array<std::string_view, 8> kCallsigns{
     {"VIPER 1", "COBRA 1", "DAGGER 1", "HAVOC 1", "KNIGHT 1", "RAZOR 1", "SABRE 1", "TALON 1"}};
-constexpr std::array<std::string_view, 5> kPages{
-    {"1 MISSION", "2 AIRCRAFT", "3 PILOT", "4 SETUP", "5 ONLINE"}};
+struct PageName {
+    std::string_view name;
+    Symbol symbol;
+};
+constexpr std::array<PageName, 5> kPages{{{"Mission", Symbol::kMap},
+                                          {"Aircraft", Symbol::kAircraft},
+                                          {"Pilot", Symbol::kPilot},
+                                          {"Setup", Symbol::kSetup},
+                                          {"Online", Symbol::kFriends}}};
 constexpr std::size_t kMostNameLetters = 16; ///< Fits beside the pages.
 
 /// The next one of `count` choices, from the last to the first.
@@ -71,21 +67,26 @@ std::size_t next(std::size_t index, int direction, std::size_t count) {
     return (index + count + static_cast<std::size_t>(direction + static_cast<int>(count))) % count;
 }
 
-std::string upper(std::string_view text) {
+/// "WINGMAN" becomes "Wingman", and abbreviations in the middle of a sentence too: for texts without any.
+std::string capitalised(std::string_view text) {
     std::string result(text);
-    std::ranges::transform(result, result.begin(),
-                           [](unsigned char c) { return static_cast<char>(std::toupper(c)); });
+    bool first = true;
+    for (char& letter : result) {
+        const auto code = static_cast<unsigned char>(letter);
+        letter = static_cast<char>(first ? std::toupper(code) : std::tolower(code));
+        first = false;
+    }
     return result;
 }
 
 std::string_view name_of(rendering::GraphicsQuality quality) {
     switch (quality) {
     case rendering::GraphicsQuality::kLow:
-        return "LOW";
+        return "Low";
     case rendering::GraphicsQuality::kBalanced:
-        return "BALANCED";
+        return "Balanced";
     case rendering::GraphicsQuality::kHigh:
-        return "HIGH";
+        return "High";
     }
     return "";
 }
@@ -93,7 +94,7 @@ std::string_view name_of(rendering::GraphicsQuality quality) {
 TextColor color_of(Qualification qualification) {
     switch (qualification) {
     case Qualification::kQ1:
-        return kGreen;
+        return kGo;
     case Qualification::kQ2:
         return kAmber;
     case Qualification::kQ3:
@@ -101,7 +102,7 @@ TextColor color_of(Qualification qualification) {
     case Qualification::kNotEvaluated:
         break;
     }
-    return kFaint;
+    return kQuiet;
 }
 
 std::string hours(double seconds) {
@@ -112,17 +113,30 @@ std::string hours(double seconds) {
 /// "2X GBU-12"
 std::string words_for(const aircraft::StoreFit& fit) {
     if (fit.type == nullptr) {
-        return "EMPTY";
+        return "Empty";
     }
-    return fit.count > 1 ? std::format("{}X {}", fit.count, fit.type->name) : std::string(fit.type->name);
+    return fit.count > 1 ? std::format("{}x {}", fit.count, fit.type->name) : std::string(fit.type->name);
 }
 
-/// The marks that turn a line with choices: two arrow heads.
-void arrows(UiPanel& panel, float left, float right, float middle, float capital) {
-    const float reach = 0.45F * capital;
-    for (const auto& [tip, way] : {std::pair{left, 1.0F}, std::pair{right, -1.0F}}) {
-        panel.line({tip, middle}, {tip + way * reach, middle - reach}, 0.14F * capital, kAccent);
-        panel.line({tip, middle}, {tip + way * reach, middle + reach}, 0.14F * capital, kAccent);
+/// Title of a panel, with a rule below it. Returns where the rest begins.
+float heading(UiPanel& panel, float capital, std::string_view title, std::string_view remark = {}) {
+    const float width = static_cast<float>(panel.size_px.x);
+    panel.text({kInset * capital, 1.0F * capital}, 0.95F * capital, title, kText, Weight::kStrong);
+    if (!remark.empty()) {
+        panel.text_right({width - kInset * capital, 1.1F * capital}, 0.78F * capital, remark, kQuiet);
+    }
+    const float line = std::round(2.75F * capital);
+    panel.fill({kInset * capital, line}, {width - kInset * capital, line + 1.0F}, kRule);
+    return 3.2F * capital;
+}
+
+/// How much of something there is.
+void bar(UiPanel& panel, glm::vec2 from, glm::vec2 to, float part, const TextColor& color) {
+    const float radius = (to.y - from.y) / 2.0F;
+    panel.fill_round(from, to, radius, kFocus);
+    if (part > 0.0F) {
+        panel.fill_round(from, {std::max(from.x + (to.x - from.x) * part, from.x + 2.0F * radius), to.y},
+                         radius, color);
     }
 }
 
@@ -185,7 +199,7 @@ void LaunchScreen::show(Page page) {
 
 std::optional<std::string> LaunchScreen::obstacle() const {
     if (!aircraft().has_model) {
-        return "NO 3D MODEL YET, CANNOT BE FLOWN";
+        return "No 3D model yet, cannot be flown";
     }
     for (const aircraft::LoadoutRemark& remark : aircraft::remarks(aircraft().configuration, plan_.loadout)) {
         if (remark.forbidden) {
@@ -198,7 +212,7 @@ std::optional<std::string> LaunchScreen::obstacle() const {
 std::string LaunchScreen::load_name() const {
     const auto presets = aircraft::loadout_presets(plan_.loadout.carriage());
     const auto found = std::ranges::find(presets, plan_.loadout, &aircraft::LoadoutPreset::loadout);
-    return found != presets.end() ? std::string(found->name) : "CUSTOM LOAD";
+    return found != presets.end() ? std::string(found->name) : "Custom load";
 }
 
 // ---------------------------------------------------------------------------------------------- What it
@@ -209,7 +223,7 @@ LaunchScreen::Layout LaunchScreen::layout(glm::uvec2 window_px) {
     Layout result;
     result.window = window;
     result.capital = std::min(window.x / kColumns, window.y / kRows);
-    result.header = std::floor(4.0F * result.capital);
+    result.header = std::floor(4.2F * result.capital);
     result.footer = std::floor(window.y - 5.4F * result.capital);
     return result;
 }
@@ -222,13 +236,7 @@ UiPanel& LaunchScreen::panel(glm::vec2 from, glm::vec2 to, bool glass) {
     result.elements.clear();
     result.left_top_px = glm::ivec2(glm::floor(from));
     result.size_px = glm::uvec2(glm::max(glm::floor(to) - glm::floor(from), glm::vec2(1.0F)));
-    const glm::vec2 size(result.size_px);
-    result.fill({0.0F, 0.0F}, size, kEdge);
-    if (glass) {
-        result.elements.clear();
-    }
-    const float edge = std::max(1.0F, std::round(0.08F * capital_));
-    result.fill(glm::vec2(glass ? 0.0F : edge), size - (glass ? 0.0F : edge), glass ? kGlass : kPanel);
+    result.fill_round({0.0F, 0.0F}, glm::vec2(result.size_px), kCorner * capital_, glass ? kGlass : kPanel);
     return result;
 }
 
@@ -244,62 +252,118 @@ float LaunchScreen::choice_line(UiPanel& panel, float top, Choice choice, std::s
     const float width = static_cast<float>(panel.size_px.x);
     const float bottom = top + kLine * c;
     const float middle = (top + bottom) / 2.0F;
-    if (focused(choice)) {
-        panel.fill({0.5F * c, top}, {width - 0.5F * c, bottom}, kFocus);
+    const bool lit = focused(choice);
+    if (lit) {
+        panel.fill_round({0.5F * c, top}, {width - 0.5F * c, bottom}, kCorner * c, kFocus);
     }
-    panel.text({1.0F * c, middle - 0.42F * c}, 0.84F * c, name, kFaint);
-    const float left = 1.0F * c + std::max(6.6F * c, text_width_px(name, 0.84F * c) + c);
-    arrows(panel, left, width - c, middle, c);
-    panel.text_centred({(left + width - c) / 2.0F, middle}, 0.88F * c, value, kText);
+    panel.text({kInset * c, middle - 0.45F * c}, 0.9F * c, name, lit ? kText : kQuiet);
+    // The value stands at the right, between two marks that take the others.
+    const float left = kInset * c + std::max(0.34F * width, print_width_px(name, 0.9F * c) + 1.2F * c);
+    const float right = width - kInset * c;
+    const TextColor& mark = lit ? kText : kQuiet;
+    panel.symbol({left + 0.3F * c, middle}, 0.9F * c, Symbol::kBack, mark);
+    panel.symbol({right - 0.3F * c, middle}, 0.9F * c, Symbol::kOnward, mark);
+    const float room = right - left - 2.4F * c;
+    const float size = 0.95F * c * std::min(1.0F, room / std::max(print_width_px(value, 0.95F * c), 1.0F));
+    panel.text_centred({(left + right) / 2.0F, middle}, size, value, kText);
     add_control(panel, choice, {0.5F * c, top}, {width - 0.5F * c, bottom}, left + 1.6F * c);
+    return bottom;
+}
+
+float LaunchScreen::switch_line(UiPanel& panel, float top, Choice choice, std::string_view name, bool on) {
+    const float c = capital_;
+    const float width = static_cast<float>(panel.size_px.x);
+    const float bottom = top + kLine * c;
+    const float middle = (top + bottom) / 2.0F;
+    const bool lit = focused(choice);
+    if (lit) {
+        panel.fill_round({0.5F * c, top}, {width - 0.5F * c, bottom}, kCorner * c, kFocus);
+    }
+    panel.text({kInset * c, middle - 0.45F * c}, 0.9F * c, name, lit ? kText : kQuiet);
+    const glm::vec2 to(width - kInset * c, std::round(middle + 0.62F * c));
+    const glm::vec2 from(to.x - 2.5F * c, std::round(middle - 0.62F * c));
+    panel.fill_round(from, to, 0.62F * c, on ? kGo : lit ? kRule : kFocus);
+    const float knob = 0.42F * c;
+    const glm::vec2 at(on ? to.x - 0.64F * c : from.x + 0.64F * c, (from.y + to.y) / 2.0F);
+    panel.fill_round(at - knob, at + knob, knob, on ? kInk : kQuiet);
+    panel.text_right({from.x - 0.8F * c, middle - 0.45F * c}, 0.9F * c, on ? "On" : "Off", kText);
+    add_control(panel, choice, {0.5F * c, top}, {width - 0.5F * c, bottom}, 0.0F);
     return bottom;
 }
 
 void LaunchScreen::describe_header(const Layout& at) {
     const float c = at.capital;
     UiPanel& header = panel({0.0F, 0.0F}, {at.window.x, at.header});
-    header.text({1.4F * c, 1.1F * c}, 1.8F * c, "CIRCUIT", kAccent);
-    float left = 15.0F * c;
+    header.elements.clear();
+    header.fill({0.0F, 0.0F}, {at.window.x, at.header}, kPanel);
+    header.text({1.6F * c, 1.25F * c}, 1.7F * c, "CIRCUIT", kText, Weight::kStrong);
+    float left = 13.0F * c;
     for (std::size_t i = 0; i < kPages.size(); ++i) {
-        const glm::vec2 from(left, 0.7F * c);
-        const glm::vec2 to(left + 11.0F * c, 3.3F * c);
-        header.fill(from, to, static_cast<std::size_t>(page_) == i ? kFocus : kChosen);
-        header.text_centred((from + to) / 2.0F, 0.95F * c, kPages.at(i),
-                            static_cast<std::size_t>(page_) == i ? kText : kFaint);
-        add_control(header, {Item::kPage, i}, from, to, 0.0F);
-        left += 11.4F * c;
+        const PageName& page = kPages.at(i);
+        const bool chosen = static_cast<std::size_t>(page_) == i;
+        const bool lit = focused({Item::kPage, i});
+        const std::string key = std::to_string(i + 1);
+        const float words = print_width_px(page.name, 1.05F * c, Weight::kStrong);
+        const float right = left + words + 5.6F * c;
+        if (lit && !chosen) {
+            header.fill({left, 0.0F}, {right, at.header}, kField);
+        }
+        const TextColor& color = chosen || lit ? kText : kQuiet;
+        header.symbol({left + 1.8F * c, 0.5F * at.header}, 1.5F * c, page.symbol, color);
+        header.text({left + 3.1F * c, 0.5F * at.header - 0.52F * c}, 1.05F * c, page.name, color,
+                    Weight::kStrong);
+        header.text({left + words + 3.6F * c, 0.5F * at.header - 0.52F * c}, 0.7F * c, key, kQuiet);
+        if (chosen) {
+            header.fill({left + 1.0F * c, at.header - 0.28F * c}, {right - 1.0F * c, at.header}, kText);
+        }
+        add_control(header, {Item::kPage, i}, {left, 0.0F}, {right, at.header}, 0.0F);
+        left = right;
     }
     const Qualification grade = qualification(*logbook_);
-    const float right = at.window.x - 1.4F * c;
-    header.text_right({right, 1.45F * c}, 1.1F * c, name_of(grade), color_of(grade));
-    header.text_right({right - 4.0F * c, 0.85F * c}, 0.95F * c, logbook_->callsign, kText);
-    header.text_right({right - 4.0F * c, 2.25F * c}, 0.75F * c, pilot_level(*logbook_).name, kFaint);
+    const float right = at.window.x - 1.6F * c;
+    const float words = print_width_px(name_of(grade), 0.95F * c, Weight::kStrong);
+    const glm::vec2 badge_from(right - words - 1.4F * c, 0.5F * at.header - 1.0F * c);
+    header.fill_round(badge_from, {right, 0.5F * at.header + 1.0F * c}, kCorner * c, kField);
+    header.text({badge_from.x + 0.7F * c, 0.5F * at.header - 0.48F * c}, 0.95F * c, name_of(grade),
+                color_of(grade), Weight::kStrong);
+    header.text_right({badge_from.x - 0.8F * c, 0.5F * at.header - 1.15F * c}, 0.95F * c, logbook_->callsign,
+                      kText, Weight::kStrong);
+    header.text_right({badge_from.x - 0.8F * c, 0.5F * at.header + 0.35F * c}, 0.78F * c,
+                      capitalised(pilot_level(*logbook_).name), kQuiet);
 }
 
 void LaunchScreen::describe_footer(const Layout& at) {
     const float c = at.capital;
     UiPanel& footer = panel({0.0F, at.footer}, at.window);
+    footer.elements.clear();
+    footer.fill({0.0F, 0.0F}, glm::vec2(footer.size_px), kPanel);
     const auto problem = obstacle();
     const double pounds = aircraft::takeoff_mass_kg(aircraft().configuration, plan_.loadout) * kPoundsPerKg;
-    footer.text({1.4F * c, 1.0F * c}, 1.0F * c,
+    footer.text({1.6F * c, 1.1F * c}, 1.15F * c,
                 aircraft().has_model
                     ? std::format("{}   {}   GW {:.0f} LB{}", aircraft().name, load_name(), pounds,
                                   plan_.loadout.carriage().category_three == 0 ? ""
                                   : plan_.loadout.category_three()             ? "   CAT III"
                                                                                : "   CAT I")
                     : aircraft().name,
-                kText);
-    footer.text({1.4F * c, 3.1F * c}, 0.9F * c,
-                std::format("{}   {}   RWY {}   {}   {}", plan_.airport.ident, upper(plan_.airport.name),
-                            world::runway_designator(plan_.airport), upper(words_for(plan_.start)),
-                            upper(name_of_time(plan_.local_time))),
-                kFaint);
+                kText, Weight::kStrong);
+    footer.text({1.6F * c, 3.2F * c}, 0.9F * c,
+                std::format("{}   {}   RWY {}   {}   {}", plan_.airport.ident, plan_.airport.name,
+                            world::runway_designator(plan_.airport), words_for(plan_.start),
+                            name_of_time(plan_.local_time)),
+                kQuiet);
     const glm::vec2 from(at.window.x - 16.0F * c, 0.8F * c);
-    const glm::vec2 to(at.window.x - 1.4F * c, 4.6F * c);
-    footer.fill(from, to, problem ? kNoGo : focused({Item::kFly, 0}) ? kGoFocus : kGo);
-    footer.text_centred((from + to) / 2.0F, 1.7F * c, "FLY", problem ? kFaint : kText);
+    const glm::vec2 to(at.window.x - 1.6F * c, 4.6F * c);
+    const bool lit = focused({Item::kFly, 0});
+    footer.fill_round(from, to, kCorner * c, problem ? kField : lit ? kGoFocus : kGo);
+    const glm::vec2 middle = (from + to) / 2.0F;
+    const TextColor& ink = problem ? kQuiet : kInk;
+    footer.symbol({middle.x - 2.7F * c, middle.y}, 1.6F * c, Symbol::kTakeOff, ink);
+    footer.text_centred({middle.x + 0.9F * c, middle.y}, 1.6F * c, "FLY", ink, Weight::kStrong);
     if (problem) {
-        footer.text_right({from.x - c, 2.3F * c}, 0.8F * c, *problem, kRed);
+        const float left = from.x - 1.2F * c - print_width_px(*problem, 0.9F * c);
+        footer.text({left, 2.3F * c}, 0.9F * c, *problem, kRed);
+        footer.symbol({left - 1.2F * c, 2.7F * c}, 1.5F * c, Symbol::kWarning, kRed);
     }
     add_control(footer, {Item::kFly, 0}, from, to, 0.0F);
 }
@@ -313,10 +377,10 @@ void LaunchScreen::describe_mission(const Layout& at) {
     const float gap = 0.6F * c;
     const float split = std::floor(at.window.x * 0.47F);
     UiPanel& map = panel({gap, at.header + gap}, {split, at.footer - gap});
-    const glm::vec2 inset(0.5F * c, 2.4F * c);
-    map.text({c, 0.75F * c}, 0.9F * c, "AREA OF OPERATIONS", kAccent);
-    map.text_right({static_cast<float>(map.size_px.x) - c, 0.8F * c}, 0.7F * c,
-                   "CLICK A FIELD, DRAG, WHEEL TO ZOOM", kFaint);
+    const glm::vec2 inset(0.5F * c, 2.6F * c);
+    map.text({kInset * c, 0.8F * c}, 0.95F * c, "Area of operations", kText, Weight::kStrong);
+    map.text_right({static_cast<float>(map.size_px.x) - kInset * c, 0.9F * c}, 0.78F * c,
+                   "Click a field, drag, zoom with the wheel", kQuiet);
     const glm::uvec2 size(glm::max(glm::vec2(map.size_px) - inset - 0.5F * c, glm::vec2(8.0F)));
     chart_from_ = glm::vec2(map.left_top_px) + glm::floor(inset);
     if (size != chart_size_) {
@@ -333,40 +397,47 @@ void LaunchScreen::describe_mission(const Layout& at) {
     map.picture(glm::floor(inset), chart_);
 
     const world::Airfield& field = plan_.airport;
-    const float bottom_height = 18.6F * c;
+    const float bottom_height = 18.4F * c;
     const float bottom = at.footer - gap - bottom_height;
     UiPanel& view = panel({split + gap, at.header + gap}, {at.window.x - gap, bottom - gap});
-    const glm::vec2 photo_from = glm::floor(glm::vec2(0.5F * c, 2.4F * c));
+    const glm::vec2 photo_from = glm::floor(glm::vec2(0.5F * c, 2.6F * c));
     photo_.request(field,
                    glm::uvec2(glm::max(glm::vec2(view.size_px) - photo_from - 0.5F * c, glm::vec2(8.0F))));
-    view.text({c, 0.75F * c}, 0.9F * c, upper(field.name), kText);
-    view.text_right({static_cast<float>(view.size_px.x) - c, 0.8F * c}, 0.8F * c, name_of(side_of(field)),
-                    kAccent);
+    view.text({kInset * c, 0.8F * c}, 0.95F * c, field.name, kText, Weight::kStrong);
+    const Side side = side_of(field);
+    view.text_right({static_cast<float>(view.size_px.x) - kInset * c, 0.85F * c}, 0.85F * c,
+                    capitalised(name_of(side)),
+                    side == Side::kBlue  ? team_color(net::Team::kBlue)
+                    : side == Side::kRed ? team_color(net::Team::kRed)
+                                         : kGo);
     if (const auto photo = photo_.image()) {
         view.picture(photo_from, photo);
     } else {
-        view.text_centred(glm::vec2(view.size_px) / 2.0F, 0.9F * c, "IMAGERY LOADING", kFaint);
+        view.text_centred(glm::vec2(view.size_px) / 2.0F, 0.9F * c, "Imagery loading", kQuiet);
     }
 
     UiPanel& facts = panel({split + gap, bottom}, {at.window.x - gap, at.footer - gap});
-    float top = 0.7F * c;
-    top = choice_line(facts, top, {Item::kAirport, 0}, "AIRFIELD",
-                      std::format("{}  {}", field.ident, upper(field.name)));
-    top = choice_line(facts, top, {Item::kStart, 0}, "START", upper(words_for(plan_.start)));
-    top = choice_line(facts, top, {Item::kTime, 0}, "LOCAL TIME",
-                      upper(name_of_time(plan_.local_time)) + (online_.leads ? "" : ", AS THE HOST"));
+    float top = 0.5F * c;
+    top = choice_line(facts, top, {Item::kAirport, 0}, "Airfield",
+                      std::format("{}  {}", field.ident, field.name));
+    top = choice_line(facts, top, {Item::kStart, 0}, "Start", words_for(plan_.start));
+    top = choice_line(facts, top, {Item::kTime, 0}, "Local time",
+                      name_of_time(plan_.local_time) + (online_.leads ? "" : ", as the host"));
+    top += 0.6F * c;
+    facts.fill({kInset * c, std::round(top)},
+               {static_cast<float>(facts.size_px.x) - kInset * c, std::round(top) + 1.0F}, kRule);
     top += 0.9F * c;
     const auto row = [&](std::string_view name, const std::string& text) {
-        facts.text({c, top}, 0.8F * c, name, kFaint);
-        facts.text({9.0F * c, top}, 0.8F * c, text, kText);
-        top += 1.62F * c;
+        facts.text({kInset * c, top}, 0.85F * c, name, kQuiet);
+        facts.text({9.5F * c, top}, 0.85F * c, text, kText);
+        top += 1.72F * c;
     };
-    row("POSITION", position_text(field.centre_km));
-    row("ELEV", std::format("{:.0f} FT MSL", field.elevation_m * kFeetPerMetre));
-    row("RUNWAY", std::format("{}/{}   {:.0f} X {:.0f} FT", world::runway_designator(field),
+    row("Position", position_text(field.centre_km));
+    row("Elevation", std::format("{:.0f} ft MSL", field.elevation_m * kFeetPerMetre));
+    row("Runway", std::format("{}/{}   {:.0f} x {:.0f} ft", world::runway_designator(field),
                               world::runway_designator(field, true), field.length_m * kFeetPerMetre,
                               field.runway_width_m() * kFeetPerMetre));
-    row("PARKING", std::format("{} STANDS", field.stands));
+    row("Parking", std::format("{} stands", field.stands));
     // The nearest one of the other side, or of this side for a neutral field.
     const world::Airfield* threat = nullptr;
     for (const world::Airfield& other : world_->airfields()) {
@@ -378,7 +449,7 @@ void LaunchScreen::describe_mission(const Layout& at) {
     }
     if (threat != nullptr) {
         const BearingRange way = bearing_range(field.centre_km, threat->centre_km);
-        row("OPPOSING", std::format("{} {}   {:03.0f}T/{:.0f} NM", threat->ident, upper(threat->name),
+        row("Opposing", std::format("{} {}   {:03.0f}T/{:.0f} NM", threat->ident, threat->name,
                                     way.bearing_deg, way.range_nm));
     }
 }
@@ -393,34 +464,35 @@ void LaunchScreen::describe_aircraft(const Layout& at) {
         const glm::vec2 from(0.5F * c, top);
         const glm::vec2 to(left_width - 0.5F * c, top + kLine * c);
         if (focused(choice) || chosen) {
-            left.fill(from, to, focused(choice) ? kFocus : kChosen);
+            left.fill_round(from, to, kCorner * c, focused(choice) ? kFocus : kField);
         }
         if (chosen) {
-            left.fill(from, {from.x + 0.3F * c, to.y}, kAccent);
+            left.fill_round({from.x + 0.3F * c, from.y + 0.45F * c}, {from.x + 0.55F * c, to.y - 0.45F * c},
+                            0.12F * c, kText);
         }
-        left.text({1.4F * c, top + 0.55F * c}, 0.88F * c, name, color);
+        left.text({1.6F * c, top + (kLine - 0.92F) / 2.0F * c}, 0.92F * c, name, color,
+                  chosen ? Weight::kStrong : Weight::kRegular);
         add_control(left, choice, from, to, 0.0F);
-        top += (kLine + 0.12F) * c;
+        top += kLine * c;
     };
-    left.text({c, top}, 0.9F * c, "AIRCRAFT", kAccent);
-    top += 1.8F * c;
+    top = heading(left, c, "Aircraft");
     for (std::size_t i = 0; i < aircraft_.size(); ++i) {
-        option({Item::kAircraft, i}, upper(aircraft_[i].name), aircraft_[i].id == plan_.aircraft_id,
-               aircraft_[i].has_model ? kText : kFaint);
+        option({Item::kAircraft, i}, aircraft_[i].name, aircraft_[i].id == plan_.aircraft_id,
+               aircraft_[i].has_model ? kText : kQuiet);
     }
     const float width = left_width - 2.0F * c;
     if (!aircraft().has_model) {
         top += c;
         for (const std::string& line :
-             wrapped("THIS AIRCRAFT HAS NO 3D MODEL YET, SO IT CANNOT BE FLOWN", 0.8F * c, width)) {
-            left.text({c, top}, 0.8F * c, line, kAmber);
+             wrapped_print("This aircraft has no 3D model yet, so it cannot be flown", 0.85F * c, width)) {
+            left.text({kInset * c, top}, 0.85F * c, line, kAmber);
             top += 1.4F * c;
         }
         return;
     }
     top += 1.0F * c;
-    left.text({c, top}, 0.9F * c, "MISSION LOAD", kAccent);
-    top += 1.8F * c;
+    left.text({kInset * c, top}, 0.95F * c, "Mission load", kText, Weight::kStrong);
+    top += 1.9F * c;
     const auto presets = aircraft::loadout_presets(plan_.loadout.carriage());
     std::string_view purpose = "Your own load, station by station";
     for (std::size_t i = 0; i < presets.size(); ++i) {
@@ -431,19 +503,17 @@ void LaunchScreen::describe_aircraft(const Layout& at) {
         }
     }
     top += 0.8F * c;
-    for (const std::string& line : wrapped(upper(purpose), 0.75F * c, width)) {
-        left.text({c, top}, 0.75F * c, line, kFaint);
+    for (const std::string& line : wrapped_print(purpose, 0.82F * c, width)) {
+        left.text({kInset * c, top}, 0.82F * c, line, kQuiet);
         top += 1.35F * c;
     }
 
     UiPanel& right =
         panel({at.window.x - 26.0F * c, at.header + gap}, {at.window.x - gap, at.footer - gap}, true);
     const float right_width = static_cast<float>(right.size_px.x);
-    top = 0.9F * c;
-    right.text({c, top}, 0.9F * c, "STORES", kAccent);
-    right.text_right({right_width - c, top + 0.1F * c}, 0.7F * c,
-                     plan_.aircraft_id == "f16c" ? "LEFT WING TIP IS 1" : "FROM LEFT TO RIGHT", kFaint);
-    top += 1.7F * c;
+    top = heading(right, c, "Stores",
+                  plan_.aircraft_id == "f16c" ? "Left wing tip is 1" : "From left to right") -
+          0.2F * c;
     for (std::size_t i = 0; i < plan_.loadout.station_count(); ++i) {
         const auto station = static_cast<aircraft::Station>(i);
         top = choice_line(right, top, {Item::kStation, i}, plan_.loadout.name_of(station),
@@ -454,26 +524,25 @@ void LaunchScreen::describe_aircraft(const Layout& at) {
     const double gross_kg = aircraft::takeoff_mass_kg(aircraft().configuration, load);
     const double most_kg = load.carriage().max_takeoff_mass_kg;
     const auto row = [&](std::string_view name, const std::string& text, const TextColor& color = kText) {
-        right.text({c, top}, 0.8F * c, name, kFaint);
-        right.text_right({right_width - c, top}, 0.8F * c, text, color);
-        top += 1.45F * c;
+        right.text({kInset * c, top}, 0.85F * c, name, kQuiet);
+        right.text_right({right_width - kInset * c, top}, 0.85F * c, text, color);
+        top += 1.5F * c;
     };
-    row("GROSS WEIGHT", std::format("{:.0f} LB", gross_kg * kPoundsPerKg), gross_kg > most_kg ? kRed : kText);
-    const float bar = (right_width - 2.0F * c);
-    const auto part = static_cast<float>(std::min(gross_kg / most_kg, 1.0));
-    right.fill({c, top - 0.25F * c}, {c + bar, top + 0.15F * c}, kChosen);
-    right.fill({c, top - 0.25F * c}, {c + bar * part, top + 0.15F * c}, gross_kg > most_kg ? kRed : kGreen);
-    top += 0.7F * c;
-    row("MAX TAKEOFF", std::format("{:.0f} LB", most_kg * kPoundsPerKg));
-    row("EXTERNAL FUEL", std::format("{:.0f} LB", load.fuel_kg() * kPoundsPerKg));
+    row("Gross weight", std::format("{:.0f} lb", gross_kg * kPoundsPerKg), gross_kg > most_kg ? kRed : kText);
+    bar(right, {kInset * c, top - 0.15F * c}, {right_width - kInset * c, top + 0.25F * c},
+        static_cast<float>(std::min(gross_kg / most_kg, 1.0)), gross_kg > most_kg ? kRed : kGo);
+    top += 0.85F * c;
+    row("Max takeoff", std::format("{:.0f} lb", most_kg * kPoundsPerKg));
+    row("External fuel", std::format("{:.0f} lb", load.fuel_kg() * kPoundsPerKg));
     if (load.carriage().category_three != 0) {
-        row("STORES CONFIG", load.category_three() ? "CAT III" : "CAT I",
-            load.category_three() ? kAmber : kGreen);
+        row("Stores config", load.category_three() ? "CAT III" : "CAT I",
+            load.category_three() ? kAmber : kGo);
     }
     top += 0.3F * c;
     for (const aircraft::LoadoutRemark& remark : aircraft::remarks(aircraft().configuration, load)) {
-        for (const std::string& line : wrapped(remark.text, 0.72F * c, right_width - 2.0F * c)) {
-            right.text({c, top}, 0.72F * c, line, remark.forbidden ? kRed : kAmber);
+        for (const std::string& line :
+             wrapped_print(remark.text, 0.8F * c, right_width - 2.0F * kInset * c)) {
+            right.text({kInset * c, top}, 0.8F * c, line, remark.forbidden ? kRed : kAmber);
             top += 1.25F * c;
         }
     }
@@ -481,9 +550,9 @@ void LaunchScreen::describe_aircraft(const Layout& at) {
         (static_cast<float>(left.left_top_px.x) + left_width + static_cast<float>(right.left_top_px.x)) /
         2.0F;
     UiPanel& hint =
-        panel({middle - 13.0F * c, at.footer - gap - 1.8F * c}, {middle + 13.0F * c, at.footer - gap}, true);
-    hint.text_centred(glm::vec2(hint.size_px) / 2.0F, 0.75F * c, "DRAG TO TURN, WHEEL TO COME CLOSER",
-                      kFaint);
+        panel({middle - 11.0F * c, at.footer - gap - 2.0F * c}, {middle + 11.0F * c, at.footer - gap}, true);
+    hint.text_centred(glm::vec2(hint.size_px) / 2.0F, 0.82F * c, "Drag to turn, wheel to come closer",
+                      kQuiet);
 }
 
 void LaunchScreen::describe_pilot(const Layout& at) {
@@ -493,82 +562,85 @@ void LaunchScreen::describe_pilot(const Layout& at) {
     const Logbook& book = *logbook_;
     UiPanel& card = panel({gap, at.header + gap}, {split, at.footer - gap});
     const float width = static_cast<float>(card.size_px.x);
-    card.text({c, 0.9F * c}, 0.9F * c, "PILOT", kAccent);
-    float top = choice_line(card, 2.6F * c, {Item::kCallsign, 0}, "CALLSIGN", book.callsign);
+    float top = choice_line(card, heading(card, c, "Pilot"), {Item::kCallsign, 0}, "Callsign", book.callsign);
     top += 1.4F * c;
     const Qualification grade = qualification(book);
-    card.text({c, top}, 3.2F * c, name_of(grade), color_of(grade));
-    card.text({12.0F * c, top + 0.1F * c}, 0.9F * c, meaning_of(grade), color_of(grade));
+    card.text({kInset * c, top}, 3.2F * c, name_of(grade), color_of(grade), Weight::kStrong);
+    card.text({12.0F * c, top + 0.3F * c}, 1.0F * c, capitalised(meaning_of(grade)), color_of(grade));
     const auto mean = mean_score(book);
-    card.text({12.0F * c, top + 1.9F * c}, 0.8F * c,
-              mean ? std::format("MEAN OF THE LAST {}: {:.0f} OF 1000", book.recent.size(), *mean)
-                   : "NO LANDINGS YET",
-              kFaint);
+    card.text({12.0F * c, top + 2.1F * c}, 0.85F * c,
+              mean ? std::format("Mean of the last {}: {:.0f} of 1000", book.recent.size(), *mean)
+                   : "No landings yet",
+              kQuiet);
     top += 5.0F * c;
     const auto row = [&](std::string_view name, const std::string& text) {
-        card.text({c, top}, 0.9F * c, name, kFaint);
-        card.text_right({width - c, top}, 0.9F * c, text, kText);
+        card.text({kInset * c, top}, 0.9F * c, name, kQuiet);
+        card.text_right({width - kInset * c, top}, 0.9F * c, text, kText);
         top += 1.8F * c;
     };
-    row("LEVEL", std::string(pilot_level(book).name));
-    row("SORTIES", std::to_string(book.sorties));
-    row("FLIGHT TIME", hours(book.airborne_s));
-    row("LANDINGS", std::to_string(book.landings));
-    row("BEST LANDING", std::format("{} POINTS", book.best_score));
-    row("AIRCRAFT LOST", std::to_string(book.crashes));
+    row("Level", capitalised(pilot_level(book).name));
+    row("Sorties", std::to_string(book.sorties));
+    row("Flight time", hours(book.airborne_s));
+    row("Landings", std::to_string(book.landings));
+    row("Best landing", std::format("{} points", book.best_score));
+    row("Aircraft lost", std::to_string(book.crashes));
     top += 1.0F * c;
     if (const PilotLevel* const level = next_level(book)) {
-        card.text({c, top}, 0.9F * c, std::format("NEXT: {}", level->name), kAccent);
-        top += 1.9F * c;
+        card.text({kInset * c, top}, 0.95F * c, std::format("Next: {}", capitalised(level->name)), kText,
+                  Weight::kStrong);
+        top += 2.1F * c;
         const auto progress = [&](std::string_view name, double done, double needed,
                                   const std::string& text) {
             const auto part = static_cast<float>(needed > 0.0 ? std::min(done / needed, 1.0) : 1.0);
-            card.text({c, top}, 0.8F * c, name, kFaint);
-            card.fill({10.0F * c, top + 0.1F * c}, {width - 10.0F * c, top + 0.7F * c}, kChosen);
-            card.fill({10.0F * c, top + 0.1F * c}, {10.0F * c + (width - 20.0F * c) * part, top + 0.7F * c},
-                      part < 1.0F ? kAccent : kGreen);
-            card.text_right({width - c, top}, 0.8F * c, text, kText);
-            top += 1.6F * c;
+            card.text({kInset * c, top}, 0.85F * c, name, kQuiet);
+            bar(card, {10.0F * c, top + 0.22F * c}, {width - 10.0F * c, top + 0.62F * c}, part,
+                part < 1.0F ? kText : kGo);
+            card.text_right({width - kInset * c, top}, 0.85F * c, text, kText);
+            top += 1.7F * c;
         };
-        progress("SORTIES", book.sorties, level->sorties,
-                 std::format("{} OF {}", book.sorties, level->sorties));
-        progress("LANDINGS", book.landings, level->landings,
-                 std::format("{} OF {}", book.landings, level->landings));
-        progress("TIME", book.airborne_s, level->hours * 3600.0,
-                 std::format("{} OF {}", hours(book.airborne_s), hours(level->hours * 3600.0)));
+        progress("Sorties", book.sorties, level->sorties,
+                 std::format("{} of {}", book.sorties, level->sorties));
+        progress("Landings", book.landings, level->landings,
+                 std::format("{} of {}", book.landings, level->landings));
+        progress("Time", book.airborne_s, level->hours * 3600.0,
+                 std::format("{} of {}", hours(book.airborne_s), hours(level->hours * 3600.0)));
     }
 
     UiPanel& log = panel({split + gap, at.header + gap}, {at.window.x - gap, at.footer - gap});
     const float log_width = static_cast<float>(log.size_px.x);
-    log.text({c, 0.9F * c}, 0.9F * c, "LAST LANDINGS", kAccent);
-    const std::array<float, 4> ends{{0.40F * log_width, 0.60F * log_width, 0.80F * log_width, log_width - c}};
-    top = 3.0F * c;
-    log.text({c, top}, 0.75F * c, "FIELD", kFaint);
-    log.text_right({ends[1], top}, 0.75F * c, "SINK FT/MIN", kFaint);
-    log.text_right({ends[2], top}, 0.75F * c, "OFF CL FT", kFaint);
-    log.text_right({ends[3], top}, 0.75F * c, "POINTS", kFaint);
-    top += 1.7F * c;
+    top = heading(log, c, "Last landings") + 0.3F * c;
+    const std::array<float, 4> ends{
+        {0.40F * log_width, 0.60F * log_width, 0.80F * log_width, log_width - kInset * c}};
+    log.text({kInset * c, top}, 0.8F * c, "Field", kQuiet);
+    log.text_right({ends[1], top}, 0.8F * c, "Sink ft/min", kQuiet);
+    log.text_right({ends[2], top}, 0.8F * c, "Off centre ft", kQuiet);
+    log.text_right({ends[3], top}, 0.8F * c, "Points", kQuiet);
+    top += 1.8F * c;
     if (book.recent.empty()) {
-        log.text({c, top + 0.4F * c}, 0.9F * c, "FLY A CIRCUIT AND LAND TO GET YOUR FIRST GRADE", kText);
+        log.text({kInset * c, top + 0.4F * c}, 0.95F * c, "Fly a circuit and land to get your first grade",
+                 kText);
     }
     for (std::size_t i = book.recent.size(); i-- > 0;) {
         const LogEntry& entry = book.recent[i];
-        log.text({c, top}, 0.9F * c,
-                 entry.wire ? std::format(
-                                  "{} {}", entry.airport,
-                                  name_of(grade_pass(*entry.wire, entry.sink_m_s, entry.centreline_offset_m)))
+        log.text({kInset * c, top}, 0.95F * c,
+                 entry.wire ? std::format("{} {}", entry.airport,
+                                          capitalised(name_of(grade_pass(*entry.wire, entry.sink_m_s,
+                                                                         entry.centreline_offset_m))))
                             : entry.airport,
                  kText);
         if (entry.crashed) {
-            log.text_right({ends[2], top}, 0.9F * c, "AIRCRAFT LOST", kRed);
+            log.text_right({ends[2], top}, 0.95F * c, "Aircraft lost", kRed);
         } else {
-            log.text_right({ends[1], top}, 0.9F * c,
+            log.text_right({ends[1], top}, 0.95F * c,
                            std::format("{:.0f}", entry.sink_m_s * 60.0 * kFeetPerMetre), kText);
-            log.text_right({ends[2], top}, 0.9F * c,
+            log.text_right({ends[2], top}, 0.95F * c,
                            std::format("{:.0f}", std::abs(entry.centreline_offset_m) * kFeetPerMetre), kText);
         }
-        log.text_right({ends[3], top}, 0.9F * c, std::to_string(entry.score), entry.crashed ? kRed : kText);
-        top += 1.9F * c;
+        log.text_right({ends[3], top}, 0.95F * c, std::to_string(entry.score), entry.crashed ? kRed : kText,
+                       Weight::kStrong);
+        top += 1.35F * c;
+        log.fill({kInset * c, std::round(top)}, {log_width - kInset * c, std::round(top) + 1.0F}, kRule);
+        top += 0.6F * c;
     }
 }
 
@@ -577,71 +649,94 @@ void LaunchScreen::describe_setup(const Layout& at) {
     const float gap = 0.6F * c;
     const float split = std::floor(at.window.x * 0.47F);
     UiPanel& setup = panel({gap, at.header + gap}, {split, at.footer - gap});
-    setup.text({c, 0.9F * c}, 0.9F * c, "SETUP", kAccent);
-    float top = 2.6F * c;
-    top = choice_line(setup, top, {Item::kQuality, 0}, "GRAPHICS", name_of(settings_.quality)) + 0.2F * c;
-    top = choice_line(setup, top, {Item::kVolume, 0}, "SOUND",
-                      settings_.volume > 0.0 ? std::format("{:.0f}%", settings_.volume * 100.0) : "OFF") +
+    float top = heading(setup, c, "Setup");
+    top = choice_line(setup, top, {Item::kQuality, 0}, "Graphics", name_of(settings_.quality)) + 0.2F * c;
+    top = choice_line(setup, top, {Item::kVolume, 0}, "Sound",
+                      settings_.volume > 0.0 ? std::format("{:.0f}%", settings_.volume * 100.0) : "Off") +
           0.2F * c;
-    top = choice_line(setup, top, {Item::kFullscreen, 0}, "FULLSCREEN", settings_.fullscreen ? "ON" : "OFF") +
+    top = switch_line(setup, top, {Item::kFullscreen, 0}, "Fullscreen", settings_.fullscreen) + 0.2F * c;
+    top = choice_line(setup, top, {Item::kVisor, 0}, "Visor", settings_.tinted_visor ? "Tinted" : "Clear") +
           0.2F * c;
-    top = choice_line(setup, top, {Item::kVisor, 0}, "VISOR", settings_.tinted_visor ? "TINTED" : "CLEAR") +
+    top = choice_line(setup, top, {Item::kClouds, 0}, "Clouds", capitalised(name_of(settings_.clouds))) +
           0.2F * c;
-    top = choice_line(setup, top, {Item::kClouds, 0}, "CLOUDS", upper(name_of(settings_.clouds))) + 0.2F * c;
+    const auto paragraph = [&](std::string_view text) {
+        for (const std::string& line :
+             wrapped_print(text, 0.82F * c, static_cast<float>(setup.size_px.x) - 2.0F * kInset * c)) {
+            setup.text({kInset * c, top}, 0.82F * c, line, kQuiet);
+            top += 1.45F * c;
+        }
+    };
     if (!head_status_.empty()) {
         const double gain = settings_.head_tracking_gain;
-        top = choice_line(setup, top, {Item::kHeadTracking, 0}, "HEADPHONES TURN HEAD",
-                          gain > 0.0 ? std::format("{:.0f} X", gain) : "OFF") +
-              0.2F * c;
-        setup.text({c, top + 0.3F * c}, 0.75F * c, head_status_, kFaint);
-        top += 1.8F * c;
+        top = choice_line(setup, top, {Item::kHeadTracking, 0}, "Headphones turn head",
+                          gain > 0.0 ? std::format("{:.0f}x", gain) : "Off") +
+              0.5F * c;
+        paragraph(capitalised(head_status_));
     }
-    top += 0.6F * c;
-    setup.text({c, top}, 0.75F * c,
-               "GRAPHICS AND CLOUDS APPLY TO THE NEXT FLIGHT. LOW AND CLEAR ARE THE FASTEST.", kFaint);
-    top += 2.4F * c;
-    const glm::vec2 from(0.5F * c, top);
-    const glm::vec2 to(static_cast<float>(setup.size_px.x) - 0.5F * c, top + 2.4F * c);
-    setup.fill(from, to, focused({Item::kQuit, 0}) ? kFocus : kChosen);
-    setup.text_centred((from + to) / 2.0F, 0.95F * c, "QUIT", kText);
-    add_control(setup, {Item::kQuit, 0}, from, to, 0.0F);
+    top += 0.8F * c;
+    paragraph("Graphics and clouds apply to the next flight. Low and clear are the fastest.");
+    button(setup, top + 0.8F * c, {Item::kQuit, 0}, "Quit Circuit", false, Symbol::kLeave);
 
     UiPanel& keys = panel({split + gap, at.header + gap}, {at.window.x - gap, at.footer - gap});
-    keys.text({c, 0.9F * c}, 0.9F * c, "KEYS IN FLIGHT", kAccent);
-    top = 3.0F * c;
+    top = heading(keys, c, "Keys in flight") + 0.1F * c;
+    const auto count = static_cast<float>(key_list().size());
+    const float step = std::min(1.85F * c, (static_cast<float>(keys.size_px.y) - top - 0.6F * c) / count);
     for (const auto& [key, meaning] : key_list()) {
-        keys.text({c, top}, 0.85F * c, key, kAccent);
-        keys.text({14.0F * c, top}, 0.85F * c, meaning, kText);
-        top += 1.9F * c;
+        const glm::vec2 from(kInset * c, top);
+        const glm::vec2 to(from.x + print_width_px(key, 0.78F * c, Weight::kStrong) + 1.0F * c,
+                           top + step - 0.28F * c);
+        keys.fill_round(from, to, 0.25F * c, kField);
+        keys.text_centred((from + to) / 2.0F, 0.78F * c, key, kText, Weight::kStrong);
+        keys.text({13.0F * c, (from.y + to.y) / 2.0F - 0.44F * c}, 0.88F * c, meaning, kQuiet);
+        top += step;
     }
 }
 
 float LaunchScreen::text_line(UiPanel& panel, float top, Item item, std::string_view name,
-                              std::string_view text) {
+                              std::string_view text, std::string_view hint) {
     const float c = capital_;
     const Choice choice{item, 0};
+    const bool lit = focused(choice);
     const glm::vec2 from(0.5F * c, top);
-    const glm::vec2 to(static_cast<float>(panel.size_px.x) - 0.5F * c, top + 2.4F * c);
-    panel.text({1.0F * c, top + 0.75F * c}, 0.84F * c, name, kFaint);
-    const glm::vec2 field(1.0F * c + std::max(9.0F * c, text_width_px(name, 0.84F * c) + c), from.y);
-    panel.fill(field, to, focused(choice) ? kFocus : kChosen);
+    const glm::vec2 to(static_cast<float>(panel.size_px.x) - 0.5F * c, top + kButton * c);
+    const float line = top + (kButton - 0.92F) / 2.0F * c;
+    panel.text({kInset * c, line}, 0.9F * c, name, kQuiet);
+    const glm::vec2 field(kInset * c + std::max(7.5F * c, print_width_px(name, 0.9F * c) + c), from.y);
+    panel.fill_round(field, to, kCorner * c, lit ? kFocus : kField);
     // The end of a long one, where the writing goes on.
-    std::string shown = std::string(text) + (focused(choice) ? "_" : "");
-    while (shown.size() > 1 && text_width_px(shown, 0.9F * c) > to.x - field.x - 1.6F * c) {
+    std::string shown(text);
+    while (shown.size() > 1 && print_width_px(shown, 0.95F * c) > to.x - field.x - 1.8F * c) {
         shown.erase(0, 1);
     }
-    panel.text({field.x + 0.8F * c, top + 0.75F * c}, 0.9F * c, shown, kText);
+    if (shown.empty() && !lit) {
+        panel.text({field.x + 0.8F * c, line}, 0.95F * c, hint, kQuiet);
+    } else {
+        panel.text({field.x + 0.8F * c, line}, 0.95F * c, shown, kText);
+    }
+    if (lit) {
+        const float end = std::round(field.x + 0.9F * c + print_width_px(shown, 0.95F * c));
+        panel.fill({end, top + 0.5F * c}, {end + std::max(1.0F, std::round(0.1F * c)), to.y - 0.5F * c},
+                   kText);
+    }
     add_control(panel, choice, from, to, 0.0F);
     return to.y + 0.4F * c;
 }
 
-float LaunchScreen::button(UiPanel& panel, float top, Choice choice, std::string_view name, bool primary) {
+float LaunchScreen::button(UiPanel& panel, float top, Choice choice, std::string_view name, bool primary,
+                           std::optional<Symbol> symbol) {
     const float c = capital_;
     const glm::vec2 from(0.5F * c, top);
-    const glm::vec2 to(static_cast<float>(panel.size_px.x) - 0.5F * c, top + 2.4F * c);
-    const TextColor& color = primary ? focused(choice) ? kGoFocus : kGo : focused(choice) ? kFocus : kChosen;
-    panel.fill(from, to, color);
-    panel.text_centred((from + to) / 2.0F, 0.95F * c, name, kText);
+    const glm::vec2 to(static_cast<float>(panel.size_px.x) - 0.5F * c, top + kButton * c);
+    const bool lit = focused(choice);
+    panel.fill_round(from, to, kCorner * c, primary ? lit ? kGoFocus : kGo : lit ? kFocus : kField);
+    const TextColor& ink = primary ? kInk : kText;
+    const glm::vec2 middle = (from + to) / 2.0F;
+    const float words = print_width_px(name, 1.0F * c, Weight::kStrong);
+    const float room = symbol ? 2.0F * c : 0.0F;
+    if (symbol) {
+        panel.symbol({middle.x - words / 2.0F - 0.25F * c, middle.y}, 1.25F * c, *symbol, ink);
+    }
+    panel.text({middle.x + (room - words) / 2.0F, middle.y - 0.5F * c}, 1.0F * c, name, ink, Weight::kStrong);
     add_control(panel, choice, from, to, 0.0F);
     return to.y + 0.4F * c;
 }
@@ -652,20 +747,25 @@ void LaunchScreen::describe_online(const Layout& at) {
     const float split = std::floor(at.window.x * 0.47F);
     UiPanel& left = panel({gap, at.header + gap}, {split, at.footer - gap});
     const float width = static_cast<float>(left.size_px.x);
-    left.text({c, 0.9F * c}, 0.9F * c, "FLY WITH FRIENDS", kAccent);
-    float top = text_line(left, 2.6F * c, Item::kName, "CALLSIGN", logbook_->callsign);
+    float top = text_line(left, heading(left, c, "Fly with friends") + 0.2F * c, Item::kName, "Callsign",
+                          logbook_->callsign);
     for (std::size_t i = 0; i < 2; ++i) {
         const auto team = static_cast<net::Team>(i);
         const Choice choice{Item::kTeam, i};
-        const float half = width / 2.0F;
-        const glm::vec2 from(0.5F * c + static_cast<float>(i) * half, top);
-        const glm::vec2 to(from.x + half - c, top + 3.2F * c);
-        left.fill(from, to, focused(choice) ? kFocus : kChosen);
-        if (team == team_) {
-            left.fill(from, {to.x, from.y + 0.35F * c}, team_color(team));
+        const bool chosen = team == team_;
+        const float half = (width - 1.4F * c) / 2.0F;
+        const glm::vec2 from(0.5F * c + static_cast<float>(i) * (half + 0.4F * c), top);
+        const glm::vec2 to(from.x + half, top + 3.2F * c);
+        const TextColor& color = chosen ? team_color(team) : focused(choice) ? kFocus : kField;
+        left.fill_round(from, to, kCorner * c, color);
+        const std::string_view name = i == 0 ? "Blue team" : "Red team";
+        const glm::vec2 middle = (from + to) / 2.0F;
+        const TextColor& ink = chosen ? kInk : kQuiet;
+        left.text_centred(middle, 1.1F * c, name, ink, Weight::kStrong);
+        if (chosen) {
+            const float words = print_width_px(name, 1.1F * c, Weight::kStrong);
+            left.symbol({middle.x - words / 2.0F - 1.3F * c, middle.y}, 1.2F * c, Symbol::kReady, ink);
         }
-        left.text_centred((from + to) / 2.0F, 1.05F * c, i == 0 ? "BLUE TEAM" : "RED TEAM",
-                          team == team_ ? team_color(team) : kFaint);
         add_control(left, choice, from, to, 0.0F);
     }
     top += 4.4F * c;
@@ -674,40 +774,50 @@ void LaunchScreen::describe_online(const Layout& at) {
     UiPanel& right = panel({split + gap, at.header + gap}, {at.window.x - gap, at.footer - gap});
     const glm::vec2 size(right.size_px);
     if (!online_.joined) {
-        right.text({c, 0.9F * c}, 0.9F * c, "HOW IT WORKS", kAccent);
-        float line = 3.0F * c;
-        for (const std::string_view text :
-             {"1. ONE OF YOU HOSTS A GAME AND COPIES THE INVITATION.",
-              "2. SEND IT TO YOUR FRIENDS. THEY PASTE IT HERE AND JOIN.",
-              "3. CHOOSE A TEAM, AN AIRCRAFT AND A FIELD, AND PRESS FLY.",
-              "FRIENDS IN THE SAME NETWORK SEE THE GAME IN THE LIST, WITHOUT AN INVITATION.",
-              "THE INVITATION HOLDS THE ADDRESS OF THE HOST. GIVE IT TO FRIENDS ONLY."}) {
-            for (const std::string& part : wrapped(text, 0.85F * c, size.x - 2.0F * c)) {
-                right.text({c, line}, 0.85F * c, part, kText);
+        float line = heading(right, c, "How it works") + 0.5F * c;
+        constexpr std::array<std::string_view, 3> kSteps{
+            {"One of you hosts a game and copies the invitation.",
+             "Send it to your friends. They paste it here and join.",
+             "Choose a team, an aircraft and a field, and press Fly."}};
+        for (std::size_t i = 0; i < kSteps.size(); ++i) {
+            const glm::vec2 middle(kInset * c + 1.1F * c, line + 0.5F * c);
+            right.fill_round(middle - 1.1F * c, middle + 1.1F * c, 1.1F * c, kField);
+            right.text_centred(middle, 0.95F * c, std::to_string(i + 1), kText, Weight::kStrong);
+            for (const std::string& part : wrapped_print(kSteps.at(i), 0.95F * c, size.x - 5.6F * c)) {
+                right.text({4.4F * c, line}, 0.95F * c, part, kText);
                 line += 1.6F * c;
             }
-            line += 0.8F * c;
+            line += 1.5F * c;
+        }
+        for (const std::string_view text :
+             {"Friends in the same network see the game in the list, without an invitation.",
+              "The invitation holds the address of the host. Give it to friends only."}) {
+            for (const std::string& part : wrapped_print(text, 0.85F * c, size.x - 2.0F * kInset * c)) {
+                right.text({kInset * c, line}, 0.85F * c, part, kQuiet);
+                line += 1.5F * c;
+            }
+            line += 0.7F * c;
         }
         return;
     }
-    const float teams_end = describe_teams(right, online_.roster, online_.own_id, 0.9F * c, c);
-    const float field = size.y - 3.2F * c;
-    text_line(right, field, Item::kMessage, "MESSAGE", message_);
+    const float teams_end = describe_teams(right, online_.roster, online_.own_id, 1.0F * c, c);
+    const float field = size.y - 3.0F * c;
+    text_line(right, field, Item::kMessage, "Message", message_, "Write to everybody");
     // The last messages, upwards from the line to write into.
     std::vector<std::pair<std::string, TextColor>> lines;
     for (const Multiplayer::News& each : online_.news) {
-        for (std::string& part : wrapped(each.text, 0.85F * c, size.x - 2.0F * c)) {
+        for (std::string& part : wrapped_print(each.text, 0.9F * c, size.x - 2.0F * kInset * c)) {
             lines.emplace_back(std::move(part),
                                each.kind == net::Event::Kind::kToAll || each.kind == net::Event::Kind::kToTeam
                                    ? team_color(each.team)
-                                   : kFaint);
+                                   : kQuiet);
         }
     }
     constexpr std::size_t kMostLines = 7;
     float line = field - 1.8F * c;
     for (std::size_t i = 0; i < std::min(lines.size(), kMostLines) && line > teams_end; ++i) {
         const auto& [text, color] = lines[lines.size() - 1 - i];
-        right.text({c, line}, 0.85F * c, text, color);
+        right.text({kInset * c, line}, 0.9F * c, text, color);
         line -= 1.6F * c;
     }
 }
@@ -716,23 +826,23 @@ void LaunchScreen::describe_invitation(UiPanel& left, float top) {
     const float c = capital_;
     const float width = static_cast<float>(left.size_px.x);
     const auto paragraph = [&](std::string_view text, const TextColor& color) {
-        for (const std::string& line : wrapped(text, 0.82F * c, width - 2.0F * c)) {
-            left.text({c, top}, 0.82F * c, line, color);
+        for (const std::string& line : wrapped_print(text, 0.88F * c, width - 2.0F * kInset * c)) {
+            left.text({kInset * c, top}, 0.88F * c, line, color);
             top += 1.5F * c;
         }
         top += 0.6F * c;
     };
     if (!online_.status.empty()) {
-        paragraph(upper(online_.status), online_.trouble ? kAmber : online_.joined ? kGreen : kText);
+        paragraph(online_.status, online_.trouble ? kAmber : online_.joined ? kGo : kText);
     }
     if (!online_.active) {
-        top = button(left, top, {Item::kHost, 0}, "HOST A GAME", true) + 0.8F * c;
-        top = text_line(left, top, Item::kInvitation, "INVITATION", invitation_);
-        top = button(left, top, {Item::kJoin, 0}, "JOIN WITH THE INVITATION") + 0.8F * c;
-        left.text({c, top}, 0.9F * c, "GAMES IN THIS NETWORK", kAccent);
+        top = button(left, top, {Item::kHost, 0}, "Host a game", true) + 0.8F * c;
+        top = text_line(left, top, Item::kInvitation, "Invitation", invitation_, "Paste it here");
+        top = button(left, top, {Item::kJoin, 0}, "Join with the invitation") + 0.8F * c;
+        left.text({kInset * c, top}, 0.95F * c, "Games in this network", kText, Weight::kStrong);
         top += 1.9F * c;
         if (online_.nearby.empty()) {
-            paragraph("NONE SO FAR", kFaint);
+            paragraph("None so far", kQuiet);
         }
         constexpr std::size_t kMostShown = 4;
         for (std::size_t i = 0; i < std::min(online_.nearby.size(), kMostShown); ++i) {
@@ -741,19 +851,21 @@ void LaunchScreen::describe_invitation(UiPanel& left, float top) {
         return;
     }
     if (!online_.code.empty()) {
-        left.text({c, top}, 0.9F * c, "INVITATION", kAccent);
+        left.text({kInset * c, top}, 0.95F * c, "Invitation", kText, Weight::kStrong);
         top += 1.9F * c;
-        for (const std::string& line : wrapped(online_.code, 1.2F * c, width - 2.0F * c)) {
-            left.text({c, top}, 1.2F * c, line, kText);
+        for (const std::string& line :
+             wrapped_print(online_.code, 1.25F * c, width - 2.0F * kInset * c, Weight::kStrong)) {
+            left.text({kInset * c, top}, 1.25F * c, line, kText, Weight::kStrong);
             top += 2.1F * c;
         }
-        top = button(left, top + 0.3F * c, {Item::kCopy, 0}, "COPY INVITATION", true) + 0.4F * c;
-        paragraph("SEND IT TO YOUR FRIENDS. THEY PASTE IT ON THIS PAGE AND JOIN.", kFaint);
+        top =
+            button(left, top + 0.3F * c, {Item::kCopy, 0}, "Copy invitation", true, Symbol::kCopy) + 0.4F * c;
+        paragraph("Send it to your friends. They paste it on this page and join.", kQuiet);
         if (!online_.reach.empty()) {
-            paragraph(upper(online_.reach), kFaint);
+            paragraph(online_.reach, kQuiet);
         }
     }
-    button(left, top, {Item::kLeave, 0}, "LEAVE THE GAME");
+    button(left, top, {Item::kLeave, 0}, "Leave the game", false, Symbol::kLeave);
 }
 
 void LaunchScreen::describe(const Layout& at) {

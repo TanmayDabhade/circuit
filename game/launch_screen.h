@@ -147,14 +147,18 @@ private:
     void describe_online(const Layout& layout);
     void describe_invitation(UiPanel& panel, float top);
     /// A line to write into. Returns where the next line begins.
-    float text_line(UiPanel& panel, float top, Item item, std::string_view name, std::string_view text);
-    float button(UiPanel& panel, float top, Choice choice, std::string_view name, bool primary = false);
+    float text_line(UiPanel& panel, float top, Item item, std::string_view name, std::string_view text,
+                    std::string_view hint = {});
+    float button(UiPanel& panel, float top, Choice choice, std::string_view name, bool primary = false,
+                 std::optional<Symbol> symbol = std::nullopt);
     /// Makes room on the screen for a panel between two points of the window.
     UiPanel& panel(glm::vec2 from, glm::vec2 to, bool glass = false);
     /// A line with a name and a value that has others before and after it. Returns where the next line
     /// begins.
     float choice_line(UiPanel& panel, float top, Choice choice, std::string_view name,
                       std::string_view value);
+    /// The same for something that is on or off.
+    float switch_line(UiPanel& panel, float top, Choice choice, std::string_view name, bool on);
     void add_control(const UiPanel& panel, Choice choice, glm::vec2 from, glm::vec2 to,
                      float backwards_until);
     bool focused(Choice choice) const { return focus_ == choice; }

@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <catch_amalgamated.hpp>
+#include <cctype>
 #include <chrono>
 #include <cmath>
 #include <filesystem>
@@ -60,10 +61,14 @@ struct Player {
         return action;
     }
     /// Steps until the panels say so.
+    /// In capitals or not.
     bool shows(std::string_view text) const {
+        const auto alike = [](char a, char b) {
+            return std::tolower(static_cast<unsigned char>(a)) == std::tolower(static_cast<unsigned char>(b));
+        };
         return std::ranges::any_of(screen.panels(), [&](const game::UiPanel& panel) {
-            return std::ranges::any_of(panel.elements,
-                                       [&](const auto& each) { return each.text == game::slashed(text); });
+            return std::ranges::any_of(
+                panel.elements, [&](const auto& each) { return std::ranges::equal(each.text, text, alike); });
         });
     }
 
