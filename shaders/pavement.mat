@@ -56,11 +56,23 @@ fragment {
         float each = mix(hash(floor(slab)), 0.5, smoothstep(0.2, 0.6, max(fwidth(slab.x), fwidth(slab.y))));
         float joints = 1.0 - 0.3 * max(seams(metres.x, 7.5, 0.04), seams(metres.y, 7.5, 0.04));
         float pale = mix(0.24, 0.28, aggregate) * mix(0.85, 1.1, stains) * mix(0.93, 1.07, each) * joints;
+        // A broom finish, occasional resurfaced slabs and rubber along the main taxi lane.
+        float grain = detail(metres * vec2(0.24, 1.0), 12.0);
+        float resurfaced = smoothstep(0.82, 0.91, each);
+        float wheel = abs(abs(metres.x) - 180.0);
+        float track = 1.0 - smoothstep(0.15, 1.25, abs(wheel - 2.4));
+        float wear = detail(metres * vec2(1.0, 0.045), 2.5);
+        pale *= mix(0.86, 1.14, grain) * (1.0 - 0.21 * resurfaced);
+        pale *= 1.0 - track * mix(0.06, 0.28, wear);
+        // Oil-darkened concrete around service vehicles, fading out towards the stands.
+        float service = 1.0 - smoothstep(2.0, 14.0, abs(abs(metres.x) - 310.0));
+        float oil = service * smoothstep(0.55, 0.85, stains);
+        pale *= 1.0 - 0.44 * oil;
         value = mix(value, pale, concrete);
 
         material.baseColor.rgb = vec3(value) * vec3(1.0, 0.99, 0.96);
         material.baseColor.rgb *= light_below_clouds();
-        material.roughness = mix(0.95, 0.82, zone * lanes);
+        material.roughness = mix(0.95, 0.82, zone * lanes) - 0.19 * oil;
         material.reflectance = 0.4;
     }
 }

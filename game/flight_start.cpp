@@ -48,6 +48,7 @@ core::Result<FlightStart> flight_start(StartPlace place, const simulation::Aircr
                                        const world::Airfield& airport, const world::FieldFrame& field,
                                        const simulation::SurfaceQuery& ground) {
     FlightStart start;
+    start.parallel_m = world::parallel_runway_m(airport);
     if (place == StartPlace::kRunway) {
         const auto position = simulation::geodetic_from_ecef(
             field.position_to_ecef({0.0, 0.0, airport.length_m / 2.0 - kPastRunwayEndM}));

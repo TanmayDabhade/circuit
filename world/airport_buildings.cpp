@@ -186,6 +186,12 @@ std::vector<Building> airport_buildings(const Airfield& airfield) {
     // Where the next hangar would begin.
     add(Building::Kind::kTower, (hangars + 1) / 2.0 * kHangarSpacingM - kHangarWidthM / 2.0 + kTowerM / 2.0,
         kTowerM, kTowerM, kTowerHeightM);
+    const double end = airfield.stands * 22.5 + 36;
+    add(Building::Kind::kWorkshop, -end, 50, 33, 10);
+    add(Building::Kind::kOperations, end, 44, 21, 9);
+    add(Building::Kind::kShed, -end + 46, 16, 14, 5);
+    if (airfield.stands >= 12)
+        add(Building::Kind::kShed, end - 48, 22, 14, 5);
     return buildings;
 }
 
@@ -194,8 +200,30 @@ void add_buildings(core::MeshData& mesh, const std::vector<Building>& buildings)
     for (const Building& building : buildings) {
         if (building.kind == Building::Kind::kHangar) {
             add_hangar(mesh, building, ++hangar);
-        } else {
+        } else if (building.kind == Building::Kind::kTower) {
             add_tower(mesh, building);
+        } else {
+            Builder b(mesh, building);
+            const double w = b.width_m(), d = b.depth_m(), h = building.height_m;
+            b.box({0, 0, 0}, {w, h - .45, d}, kWall);
+            b.box({0, h - .45, 0}, {w, h, d}, kRoof);
+            if (building.kind == Building::Kind::kOperations) {
+                for (double floor : {1.5, 5.0})
+                    for (double x = 2; x < w - 3; x += 4)
+                        b.front(x, x + 2.8, floor, floor + 1.8, .03, kGlass);
+                b.text(w / 2, h - 1.8, "BASE OPS", 1., kNumber);
+            } else {
+                const int doors = building.kind == Building::Kind::kWorkshop ? 3 : 1;
+                for (int i = 0; i < doors; ++i) {
+                    const double x = w * (i + .5) / doors;
+                    b.front(x - 6, x + 6, 0, h - 2, .03, kDoor);
+                    for (double y = 1; y < h - 2; y += 1)
+                        b.front(x - 6, x + 6, y, y + .06, .05, kSeam);
+                    b.front(x - 4, x + 4, h - 1.9, h - 1.7, .05, kLitStrip);
+                }
+                if (doors > 1)
+                    b.text(w / 2, h - 1.55, "MAINTENANCE", .9, kNumber);
+            }
         }
     }
 }

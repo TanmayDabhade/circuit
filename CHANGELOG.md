@@ -6,6 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions fol
 
 ### Added
 
+- Parallel runways and end links at 12 airfields. All 22 gain maintenance bays, operations buildings, perimeter fencing, service vehicles, green taxi lights and weathered concrete.
+
 - An aircraft carrier under way off Sterling Naval Air Station, to land on with the F/A-18C: a solid deck that moves, four wires, a
   landing light whose ball shows the glide slope, lights for the night and a wake. It is on the map as CVN. With the hook down
   and the ship nearer than the airport, the head-up display and the line at the bottom lead to it.

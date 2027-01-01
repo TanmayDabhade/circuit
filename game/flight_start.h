@@ -23,6 +23,7 @@ std::string_view name_of(StartPlace start);
 struct FlightStart {
     simulation::AircraftState state;
     simulation::AircraftControls levers; ///< Throttle, flaps and gear that go with the state.
+    double parallel_m = 0.0;             ///< Centreline offset for scoring a parallel runway landing.
 };
 
 /// The frame of the airport's runway in the world.

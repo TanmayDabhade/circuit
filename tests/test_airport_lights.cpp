@@ -29,7 +29,8 @@ const world::TerrainFunction& terrain() {
 std::vector<AirportLight> seen_by(const std::vector<AirportLight>& lights, double direction) {
     std::vector<AirportLight> seen;
     std::ranges::copy_if(lights, std::back_inserter(seen), [&](const AirportLight& light) {
-        return light.beam == Beam::kOneWay && light.axis.z * direction > 0.99;
+        return std::abs(light.position_m.x) < 100.0 && light.beam == Beam::kOneWay &&
+               light.axis.z * direction > 0.99;
     });
     return seen;
 }
@@ -231,5 +232,46 @@ TEST_CASE("The mesh of the lights carries what the shader needs", "[world][light
         // On short posts above level ground: the Earth's curve must not bury or lift them.
         CHECK(place.height_m > airfield.elevation_m);
         CHECK(place.height_m < airfield.elevation_m + 0.6);
+    }
+}
+
+TEST_CASE("Each parallel runway has its own edge, threshold and centre lights", "[world][lights]") {
+    for (const auto& field : terrain().airfields()) {
+        CAPTURE(field.ident);
+        const auto lights = world::airport_lights(field);
+        const auto layout = world::airport_layout(field);
+        int taxi = 0;
+        for (const auto& light : lights) {
+            if (light.color == Color::kGreen && light.beam == Beam::kAllRound) {
+                ++taxi;
+                CHECK(layout.surface_at({light.position_m.x, -light.position_m.z}) ==
+                      simulation::SurfaceKind::kTaxiway);
+            }
+        }
+        CHECK(taxi >= field.length_m / 30 - 1);
+        const double offset = world::parallel_runway_m(field);
+        CHECK(std::ranges::count(layout.pavements, world::Pavement::Kind::kRunway, &world::Pavement::kind) ==
+              (field.length_m >= 2400 ? 2 : 1));
+        if (offset == 0)
+            continue;
+        const auto half = field.length_m / 2;
+        CHECK(layout.surface_at({offset, 0}) == simulation::SurfaceKind::kRunway);
+        for (double sign : {-1., 1.})
+            CHECK(layout.surface_at({offset / 2, sign * (half - 30)}) == simulation::SurfaceKind::kTaxiway);
+        int matched = 0;
+        for (const auto& light : lights) {
+            if (std::abs(light.position_m.x) > 30 || std::abs(light.position_m.z) > half + 5 ||
+                light.beam == Beam::kApproachSlope)
+                continue;
+            if (std::ranges::any_of(lights, [&](const AirportLight& other) {
+                    return other.color == light.color && other.beam == light.beam &&
+                           other.axis == light.axis &&
+                           other.position_m == light.position_m + glm::dvec3(offset, 0, 0);
+                }))
+                ++matched;
+            else
+                FAIL("Missing parallel runway lamp");
+        }
+        CHECK(matched > 100);
     }
 }
