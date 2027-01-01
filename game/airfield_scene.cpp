@@ -53,6 +53,10 @@ core::Result<AirfieldScene> AirfieldScene::load(rendering::Renderer& renderer,
     const simulation::GeodeticPosition middle =
         world::geodetic_from_map(plan.airport.centre_km, plan.airport.elevation_m);
     renderer.set_sun(direction_to_sun(simulation::LocalFrame(middle), plan.local_time));
+    if (const auto clouds = renderer.set_clouds(cloud_layer(plan.clouds), resources.path("shaders"));
+        !clouds) {
+        return clouds.error();
+    }
     progress("the airports");
     auto landscape = Landscape::load(renderer, resources, *terrain);
     if (!landscape) {
@@ -284,7 +288,10 @@ std::optional<glm::dmat4> AirfieldScene::present(double fraction) {
     const auto moved = anchor_.follow(state.position_ecef_m);
     if (moved) {
         landscape_.place(anchor_.frame());
+        // The old origin, seen from the new one.
+        cloud_origin_m_ -= glm::dvec2((*moved)[3].x, (*moved)[3].z);
     }
+    renderer_->set_cloud_origin(cloud_origin_m_);
     const simulation::LocalFrame& frame = anchor_.frame();
     pose_ = {frame.position_to_local(state.position_ecef_m), frame.local_from_ecef() * state.ecef_from_body,
              frame.vector_to_local(state.velocity_ecef_m_s)};

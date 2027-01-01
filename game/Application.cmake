@@ -21,15 +21,18 @@ elseif(WIN32)
 endif()
 
 set(noise "${PROJECT_SOURCE_DIR}/shaders/noise.glsl")
-circuit_add_material(material_files "${PROJECT_SOURCE_DIR}/shaders/terrain.mat" "${noise}")
-circuit_add_material(material_files "${PROJECT_SOURCE_DIR}/shaders/mown_grass.mat" "${noise}")
-circuit_add_material(material_files "${PROJECT_SOURCE_DIR}/shaders/pavement.mat" "${noise}")
-circuit_add_material(material_files "${PROJECT_SOURCE_DIR}/shaders/paint.mat" "${noise}")
+set(cloud_shadow "${PROJECT_SOURCE_DIR}/shaders/cloud_shadow.glsl")
+circuit_add_material(material_files "${PROJECT_SOURCE_DIR}/shaders/terrain.mat" "${noise}" "${cloud_shadow}")
+circuit_add_material(material_files "${PROJECT_SOURCE_DIR}/shaders/mown_grass.mat" "${noise}" "${cloud_shadow}")
+circuit_add_material(material_files "${PROJECT_SOURCE_DIR}/shaders/pavement.mat" "${noise}" "${cloud_shadow}")
+circuit_add_material(material_files "${PROJECT_SOURCE_DIR}/shaders/paint.mat" "${noise}" "${cloud_shadow}")
 circuit_add_material(material_files "${PROJECT_SOURCE_DIR}/shaders/overlay.mat")
 circuit_add_material(material_files "${PROJECT_SOURCE_DIR}/shaders/light.mat")
-circuit_add_material(material_files "${PROJECT_SOURCE_DIR}/shaders/painted.mat")
+circuit_add_material(material_files "${PROJECT_SOURCE_DIR}/shaders/painted.mat" "${cloud_shadow}")
 circuit_add_material(material_files "${PROJECT_SOURCE_DIR}/shaders/cockpit.mat")
 circuit_add_material(material_files "${PROJECT_SOURCE_DIR}/shaders/display.mat")
+circuit_add_material(material_files "${PROJECT_SOURCE_DIR}/shaders/clouds.mat")
+circuit_add_material(material_files "${PROJECT_SOURCE_DIR}/shaders/cloud_layer.mat")
 
 file(GLOB_RECURSE asset_files CONFIGURE_DEPENDS
     "${PROJECT_SOURCE_DIR}/assets/*.cfg" "${PROJECT_SOURCE_DIR}/assets/*.glb" "${PROJECT_SOURCE_DIR}/assets/*.jpg"

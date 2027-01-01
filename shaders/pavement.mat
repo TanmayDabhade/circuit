@@ -6,11 +6,17 @@ material {
     shadingModel : lit,
     blending : opaque,
     flipUV : false,
-    requires : [ uv0, tangents ]
+    requires : [ uv0, tangents ],
+    parameters : [
+        { type : sampler2d, name : cloudMap },
+        { type : float4, name : cloudLayer },
+        { type : float3, name : cloudSun }
+    ]
 }
 
 fragment {
 #include "noise.glsl"
+#include "cloud_shadow.glsl"
 
     // Noise that fades to its average once its cells are smaller than a pixel.
     float detail(highp vec2 metres, float cells_per_metre) {
@@ -53,6 +59,7 @@ fragment {
         value = mix(value, pale, concrete);
 
         material.baseColor.rgb = vec3(value) * vec3(1.0, 0.99, 0.96);
+        material.baseColor.rgb *= light_below_clouds();
         material.roughness = mix(0.95, 0.82, zone * lanes);
         material.reflectance = 0.4;
     }

@@ -81,6 +81,7 @@ private:
         kVolume,
         kFullscreen,
         kVisor,
+        kClouds,
         kHeadTracking,
         kQuit,
         kFly,

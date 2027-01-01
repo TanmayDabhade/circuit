@@ -19,6 +19,7 @@
 #include <filament/Material.h>
 #include <filament/MaterialInstance.h>
 #include <filament/Options.h>
+#include <filament/RenderTarget.h>
 #include <filament/RenderableManager.h>
 #include <filament/Renderer.h>
 #include <filament/Scene.h>
@@ -72,7 +73,11 @@ constexpr float kLongestShutterS = 60.0F; ///< Filament accepts no more.
 constexpr float kDaySensitivity = 160.0F;
 constexpr std::uint32_t kSkyFaceSize = 128;
 constexpr std::uint32_t kHazeFaceSize = 32;
-constexpr float kHorizonMargin = 2.0F * 2.0F / static_cast<float>(kSkyFaceSize); ///< About two texels.
+/// The sky goes on this far below level, or filtering would mix ground into its edge: about two texels.
+constexpr float kHorizonMargin = 2.0F * 2.0F / static_cast<float>(kSkyFaceSize);
+/// In the sky that one sees it goes on farther: from 15 km up the horizon lies 4 degrees below level. Not in
+/// the light, where it would brighten everything from below.
+constexpr float kSeenHorizonMargin = 0.07F;
 
 fm::mat4 to_filament(const glm::dmat4& matrix) {
     return std::bit_cast<fm::mat4>(matrix);
@@ -202,6 +207,49 @@ bool is_glass(const filament::MaterialInstance& material) {
     return mode != filament::BlendingMode::OPAQUE && mode != filament::BlendingMode::MASKED;
 }
 
+/// What a mesh has beside the usual layer if it is ground.
+constexpr std::uint8_t kGroundLayer = 2;
+
+constexpr float kHazeDensity = 5e-5F; ///< A clear day: about 95% opaque at 60 km near the ground.
+constexpr float kHazeFalloff = 1.0F / 1200.0F;
+
+/// How many times smaller than the window the picture of the clouds is, each way.
+unsigned cloud_scale(GraphicsQuality quality) {
+    return quality == GraphicsQuality::kLow ? 4 : quality == GraphicsQuality::kHigh ? 2 : 3;
+}
+
+/// Something flat that shows clouds.
+struct CloudSheet {
+    explicit CloudSheet(Engine& engine) : entity(engine) {}
+
+    FilamentPtr<filament::Material> material;
+    FilamentPtr<filament::MaterialInstance> instance;
+    ScopedEntity entity;
+};
+
+/// Members are destroyed bottom to top, so each one may use anything declared above it.
+struct Clouds {
+    explicit Clouds(Engine& engine) : march(engine), layer(engine) {}
+
+    CloudLayer shape;
+    glm::dvec2 origin_m{0.0};
+    glm::uvec2 size_px{1};
+    FilamentPtr<Texture> map;
+    FilamentPtr<Texture> billows;
+    FilamentPtr<Texture> ground_color; ///< Not used, but without it nothing is drawn.
+    FilamentPtr<Texture> ground_depth;
+    FilamentPtr<Texture> picture;
+    FilamentPtr<filament::VertexBuffer> vertices;
+    FilamentPtr<filament::IndexBuffer> indices;
+    CloudSheet march; ///< Fills `picture`.
+    CloudSheet layer; ///< Shows it in the scene.
+    FilamentPtr<filament::RenderTarget> ground_target;
+    FilamentPtr<filament::RenderTarget> target;
+    FilamentPtr<filament::Scene> scene;
+    FilamentPtr<filament::View> ground_view;
+    FilamentPtr<filament::View> view;
+};
+
 } // namespace
 
 // Members are destroyed bottom to top, so each one may use anything declared above it.
@@ -216,6 +264,7 @@ struct Renderer::Impl {
     glm::uvec2 size_px{0};
     double vertical_fov_rad = 0.8;
     double near_m = CameraView{}.near_m;
+    glm::dmat4 render_from_camera{1.0};
 
     FilamentPtr<filament::SwapChain> swap_chain;
     FilamentPtr<filament::Renderer> renderer;
@@ -241,6 +290,10 @@ struct Renderer::Impl {
     FilamentPtr<Texture>
         placeholder_texture; ///< One texel, for samplers that shaders declare but do not read.
     std::vector<LoadedMaterial> materials;
+    std::optional<Clouds> clouds;
+    glm::vec3 sunlight_lux{0.0F};
+    glm::vec3 mean_sky_cd_m2{0.0F};
+    float haze_cd_m2 = 0.0F; ///< What 1 in the texture of the haze stands for.
     std::map<std::size_t, GroundMesh> ground_meshes;
     std::size_t next_ground_mesh = 0;
 
@@ -261,10 +314,18 @@ struct Renderer::Impl {
     void configure_view(float refresh_rate_hz);
     void create_overlay_view();
     void update_projection();
+    /// (Re)creates the pictures for the clouds, which depend on the size of the window.
+    void create_cloud_pictures();
+    /// Before begin_frame(), when Filament sends the parameters of materials to the GPU.
+    void aim_clouds();
+    /// Tells a material where the clouds stand between it and the sun.
+    void set_cloud_shadow(filament::MaterialInstance& material) const;
     /// Whether the model is in the scene.
     bool shows(const gltfio::FilamentAsset& model) const;
     /// Brings the skins of the models that are shown to where their joints are.
     void update_bones();
+    /// After a change of the sun.
+    void light_clouds();
     void render_views();
     void expose() { camera->setExposure(kAperture, shutter_s * light_transmission, sensitivity); }
     bool begin_frame() { return renderer->beginFrame(swap_chain.get()); }
@@ -424,7 +485,113 @@ void Renderer::Impl::update_bones() {
     }
 }
 
+void Renderer::Impl::create_cloud_pictures() {
+    Clouds& c = *clouds;
+    c.size_px = glm::max(size_px / cloud_scale(quality), glm::uvec2(1));
+    const auto texture = [&](Texture::InternalFormat format, Texture::Usage usage) {
+        return own(*engine, Texture::Builder()
+                                .width(c.size_px.x)
+                                .height(c.size_px.y)
+                                .format(format)
+                                .usage(usage | Texture::Usage::SAMPLEABLE)
+                                .build(*engine));
+    };
+    c.ground_target.reset(); // Before the textures they draw on.
+    c.target.reset();
+    c.ground_color = texture(Texture::InternalFormat::RGBA8, Texture::Usage::COLOR_ATTACHMENT);
+    c.ground_depth = texture(Texture::InternalFormat::DEPTH32F, Texture::Usage::DEPTH_ATTACHMENT);
+    c.picture = texture(Texture::InternalFormat::RGBA16F, Texture::Usage::COLOR_ATTACHMENT);
+    using Point = filament::RenderTarget::AttachmentPoint;
+    c.ground_target = own(*engine, filament::RenderTarget::Builder()
+                                       .texture(Point::COLOR, c.ground_color.get())
+                                       .texture(Point::DEPTH, c.ground_depth.get())
+                                       .build(*engine));
+    c.target =
+        own(*engine, filament::RenderTarget::Builder().texture(Point::COLOR, c.picture.get()).build(*engine));
+    c.ground_view->setRenderTarget(c.ground_target.get());
+    c.ground_view->setViewport({0, 0, c.size_px.x, c.size_px.y});
+    c.view->setRenderTarget(c.target.get());
+    c.view->setViewport({0, 0, c.size_px.x, c.size_px.y});
+    using Sampler = filament::TextureSampler;
+    c.march.instance->setParameter("depthMap", c.ground_depth.get(),
+                                   Sampler(Sampler::MinFilter::NEAREST, Sampler::MagFilter::NEAREST));
+    c.layer.instance->setParameter("picture", c.picture.get(), Sampler(Sampler::MagFilter::LINEAR));
+}
+
+void Renderer::Impl::aim_clouds() {
+    if (!clouds) {
+        return;
+    }
+    Clouds& c = *clouds;
+    const double tangent = std::tan(vertical_fov_rad / 2.0);
+    const double aspect = static_cast<double>(size_px.x) / static_cast<double>(size_px.y);
+    const auto to = [](const glm::dvec3& v) { return fm::float3(v.x, v.y, v.z); };
+    const glm::dvec3 eye(render_from_camera[3]);
+    // Over the round Earth the height grows with the distance from the origin of the render frame.
+    const double height_m = eye.y + (eye.x * eye.x + eye.z * eye.z) / (2.0 * 6.371e6);
+    const auto around = [](double metres) {
+        return metres - std::floor(metres / kCloudPeriodM) * kCloudPeriodM;
+    };
+    filament::MaterialInstance& march = *c.march.instance;
+    march.setParameter("right", to(glm::dvec3(render_from_camera[0]) * tangent * aspect));
+    march.setParameter("up", to(glm::dvec3(render_from_camera[1]) * tangent));
+    march.setParameter("ahead", to(-glm::dvec3(render_from_camera[2])));
+    march.setParameter("origin", to({around(c.origin_m.x + eye.x), height_m, around(c.origin_m.y + eye.z)}));
+    march.setParameter("near", static_cast<float>(near_m));
+
+    // The picture hangs behind the aircraft that one looks at, so that no cloud covers it, but in front of
+    // everything that is farther away.
+    double hangs_m = 60.0;
+    for (const auto& model : models) {
+        if (!shows(*model)) {
+            continue;
+        }
+        const filament::Aabb box = model->getBoundingBox();
+        const filament::TransformManager& transforms = engine->getTransformManager();
+        const glm::dmat4 placed =
+            to_glm(transforms.getWorldTransformAccurate(transforms.getInstance(model->getRoot())));
+        const fm::float3 middle = box.center();
+        const double away_m =
+            glm::distance(eye, glm::dvec3(placed * glm::dvec4(middle.x, middle.y, middle.z, 1.0))) +
+            static_cast<double>(length(box.extent()));
+        if (away_m < 400.0) {
+            hangs_m = std::max(hangs_m, away_m);
+        }
+    }
+    // Twice the height and width of the view, to be sure.
+    const double half_m = 2.0 * hangs_m * tangent;
+    const glm::dmat4 placed =
+        glm::translate(render_from_camera, glm::dvec3(-half_m * aspect, -half_m, -hangs_m)) *
+        glm::scale(glm::dmat4(1.0), glm::dvec3(2.0 * half_m * aspect, 2.0 * half_m, 1.0));
+    filament::TransformManager& transforms = engine->getTransformManager();
+    transforms.setTransform(transforms.getInstance(c.layer.entity.get()), to_filament(placed));
+}
+
+void Renderer::Impl::set_cloud_shadow(filament::MaterialInstance& material) const {
+    if (!material.getMaterial()->hasParameter("cloudMap")) {
+        return;
+    }
+    using Sampler = filament::TextureSampler;
+    const Sampler sampler(Sampler::MagFilter::LINEAR, Sampler::WrapMode::REPEAT);
+    fm::float4 layer(0.0F);
+    if (clouds) {
+        const auto around = [](double metres) {
+            return metres - std::floor(metres / kCloudPeriodM) * kCloudPeriodM;
+        };
+        layer = fm::float4(around(clouds->origin_m.x), around(clouds->origin_m.y), clouds->shape.cover,
+                           clouds->shape.base_m + (clouds->shape.top_m - clouds->shape.base_m) / 5.0);
+    }
+    material.setParameter("cloudMap", clouds ? clouds->map.get() : placeholder_texture.get(), sampler);
+    material.setParameter("cloudLayer", layer);
+    const glm::vec3 sun = to_sun.value_or(glm::vec3(0.0F, 1.0F, 0.0F));
+    material.setParameter("cloudSun", fm::float3(sun.x, sun.y, sun.z));
+}
+
 void Renderer::Impl::render_views() {
+    if (clouds) {
+        renderer->render(clouds->ground_view.get());
+        renderer->render(clouds->view.get());
+    }
     renderer->render(view.get());
     if (overlay_scene->getRenderableCount() > 0) {
         renderer->render(overlay_view.get());
@@ -460,18 +627,25 @@ void Renderer::set_sun(const glm::vec3& to_sun) {
     // Follows the exposure, so the texture's half floats hold numbers of the same size by day and by night.
     const float sky_intensity = kDaySkyIntensity / gain;
 
-    std::vector<fm::half4> texels;
+    std::vector<fm::half4> texels; // What lights the scene.
+    std::vector<fm::half4> seen;   // What is seen.
     texels.reserve(std::size_t{6} * kSkyFaceSize * kSkyFaceSize);
+    seen.reserve(texels.capacity());
     for (std::uint32_t face = 0; face < 6; ++face) {
         for (std::uint32_t row = 0; row < kSkyFaceSize; ++row) {
             for (std::uint32_t column = 0; column < kSkyFaceSize; ++column) {
-                glm::vec3 direction = cube_direction(face, column, row, kSkyFaceSize);
-                if (direction.y < 0.0F && direction.y > -kHorizonMargin) {
-                    // Continue the sky just past the horizon, or filtering would mix ground into its edge.
-                    direction = glm::normalize(glm::vec3(direction.x, 0.0F, direction.z));
-                }
-                const glm::vec3 value = sky.luminance(direction) / sky_intensity;
-                texels.emplace_back(fm::half(value.x), fm::half(value.y), fm::half(value.z), fm::half(1.0F));
+                const glm::vec3 direction = cube_direction(face, column, row, kSkyFaceSize);
+                const auto texel = [&](float margin) {
+                    const bool past = direction.y < 0.0F && direction.y > -margin;
+                    const glm::vec3 value =
+                        sky.luminance(past ? glm::normalize(glm::vec3(direction.x, 0.0F, direction.z))
+                                           : direction) /
+                        sky_intensity;
+                    return fm::half4(fm::half(value.x), fm::half(value.y), fm::half(value.z), fm::half(1.0F));
+                };
+                texels.push_back(texel(kHorizonMargin));
+                const bool differs = direction.y <= -kHorizonMargin && direction.y > -kSeenHorizonMargin;
+                seen.push_back(differs ? texel(kSeenHorizonMargin) : texels.back());
             }
         }
     }
@@ -480,23 +654,28 @@ void Renderer::set_sun(const glm::vec3& to_sun) {
     r.scene->setIndirectLight(nullptr);
     r.skybox.reset(); // Before the textures they use.
     r.indirect_light.reset();
-    r.sky_texture = own(engine, Texture::Builder()
-                                    .width(kSkyFaceSize)
-                                    .height(kSkyFaceSize)
-                                    .levels(static_cast<std::uint8_t>(std::bit_width(kSkyFaceSize)))
-                                    .sampler(Texture::Sampler::SAMPLER_CUBEMAP)
-                                    .format(Texture::InternalFormat::RGBA16F)
-                                    .usage(Texture::Usage::DEFAULT | Texture::Usage::GEN_MIPMAPPABLE)
-                                    .build(engine));
-    r.sky_texture->setImage(engine, 0, 0, 0, 0, kSkyFaceSize, kSkyFaceSize, 6,
-                            buffer_from<Texture::PixelBufferDescriptor>(
-                                std::move(texels), Texture::Format::RGBA, Texture::Type::HALF));
+    const auto cube = [&engine](std::vector<fm::half4> faces) {
+        auto texture = own(engine, Texture::Builder()
+                                       .width(kSkyFaceSize)
+                                       .height(kSkyFaceSize)
+                                       .levels(static_cast<std::uint8_t>(std::bit_width(kSkyFaceSize)))
+                                       .sampler(Texture::Sampler::SAMPLER_CUBEMAP)
+                                       .format(Texture::InternalFormat::RGBA16F)
+                                       .usage(Texture::Usage::DEFAULT | Texture::Usage::GEN_MIPMAPPABLE)
+                                       .build(engine));
+        texture->setImage(engine, 0, 0, 0, 0, kSkyFaceSize, kSkyFaceSize, 6,
+                          buffer_from<Texture::PixelBufferDescriptor>(std::move(faces), Texture::Format::RGBA,
+                                                                      Texture::Type::HALF));
+        return texture;
+    };
+    r.sky_texture = cube(std::move(seen));
     {
+        const auto light = cube(std::move(texels));
         IBLPrefilterContext context(engine);
         IBLPrefilterContext::SpecularFilter specular(context);
         IBLPrefilterContext::IrradianceFilter diffuse(context);
-        r.reflections = own(engine, specular(r.sky_texture.get()));
-        r.irradiance = own(engine, diffuse(r.sky_texture.get()));
+        r.reflections = own(engine, specular(light.get()));
+        r.irradiance = own(engine, diffuse(light.get()));
     }
     r.indirect_light = own(engine, filament::IndirectLight::Builder()
                                        .reflections(r.reflections.get())
@@ -544,14 +723,24 @@ void Renderer::set_sun(const glm::vec3& to_sun) {
                                                                Texture::Type::HALF));
     filament::FogOptions fog;
     fog.enabled = true;
-    fog.density = 5e-5F; // A clear day: about 95% opaque at 60 km near the ground.
-    fog.heightFalloff = 1.0F / 1200.0F;
+    fog.density = kHazeDensity;
+    fog.heightFalloff = kHazeFalloff;
     fog.skyColor = haze.get();
     fog.cutOffDistance = 5e6F; // Excludes the sky, which already contains its own haze.
     r.view->setFogOptions(fog);
     r.haze = std::move(haze); // Only now is the previous one unused.
 
     const glm::vec3 illuminance = sky.sun_illuminance();
+    r.sunlight_lux = illuminance;
+    // Light on level ground is pi times the mean luminance of the sky above it.
+    r.mean_sky_cd_m2 =
+        glm::max(sky.ground_illuminance() - illuminance * std::max(to_sun.y, 0.0F), glm::vec3(0.0F)) /
+        static_cast<float>(std::numbers::pi);
+    r.haze_cd_m2 = sky_intensity;
+    r.light_clouds();
+    for (const LoadedMaterial& material : r.materials) {
+        r.set_cloud_shadow(*material.instance);
+    }
     // Zero after sunset. The light stays in the scene, dark, and then needs some colour.
     const float brightest = std::max({illuminance.x, illuminance.y, illuminance.z});
     const glm::vec3 color = brightest > 0.0F ? illuminance / brightest : glm::vec3(1.0F);
@@ -577,6 +766,157 @@ void Renderer::set_sun(const glm::vec3& to_sun) {
         .shadowOptions(shadows)
         .build(engine, r.sun_entity.get());
     r.scene->addEntity(r.sun_entity.get());
+}
+
+core::Result<void> Renderer::set_clouds(const CloudLayer& layer, const std::filesystem::path& folder) {
+    Impl& r = *impl_;
+    Engine& engine = *r.engine;
+    if (layer.cover <= 0.0) {
+        if (r.clouds) {
+            r.scene->remove(r.clouds->layer.entity.get());
+            r.clouds.reset();
+        }
+        for (const LoadedMaterial& material : r.materials) {
+            r.set_cloud_shadow(*material.instance);
+        }
+        return {};
+    }
+    if (!r.clouds) {
+        Clouds c(engine);
+        for (const auto& [sheet, name] :
+             {std::pair{&c.march, "clouds.filamat"}, std::pair{&c.layer, "cloud_layer.filamat"}}) {
+            const std::filesystem::path file = folder / name;
+            const auto package = core::read_file(file);
+            if (!package) {
+                return package.error();
+            }
+            sheet->material = own(engine, filament::Material::Builder()
+                                              .package(package.value().data(), package.value().size())
+                                              .build(engine));
+            if (!sheet->material) {
+                return core::Error{
+                    std::format("{} is not a material for this version and platform", core::to_utf8(file))};
+            }
+            sheet->instance = own(engine, sheet->material->createInstance());
+        }
+        constexpr std::uint32_t kMapSize = 512;
+        constexpr std::uint32_t kBillowsSize = 64;
+        c.map = own(engine, Texture::Builder()
+                                .width(kMapSize)
+                                .height(kMapSize)
+                                .levels(static_cast<std::uint8_t>(std::bit_width(kMapSize)))
+                                .format(Texture::InternalFormat::RGBA8)
+                                .usage(Texture::Usage::DEFAULT | Texture::Usage::GEN_MIPMAPPABLE)
+                                .build(engine));
+        c.map->setImage(engine, 0,
+                        buffer_from<Texture::PixelBufferDescriptor>(
+                            cloud_map(kMapSize), Texture::Format::RGBA, Texture::Type::UBYTE));
+        c.map->generateMipmaps(engine);
+        c.billows = own(engine, Texture::Builder()
+                                    .width(kBillowsSize)
+                                    .height(kBillowsSize)
+                                    .depth(kBillowsSize)
+                                    .sampler(Texture::Sampler::SAMPLER_3D)
+                                    .format(Texture::InternalFormat::RG8)
+                                    .build(engine));
+        c.billows->setImage(engine, 0, 0, 0, 0, kBillowsSize, kBillowsSize, kBillowsSize,
+                            buffer_from<Texture::PixelBufferDescriptor>(
+                                cloud_billows(kBillowsSize), Texture::Format::RG, Texture::Type::UBYTE));
+
+        using filament::IndexBuffer;
+        using filament::VertexBuffer;
+        // One triangle over the whole picture, and a unit square.
+        const std::vector<glm::vec3> corners{{-1.0F, -1.0F, 0.0F}, {3.0F, -1.0F, 0.0F}, {-1.0F, 3.0F, 0.0F},
+                                             {0.0F, 0.0F, 0.0F},   {1.0F, 0.0F, 0.0F},  {0.0F, 1.0F, 0.0F},
+                                             {1.0F, 1.0F, 0.0F}};
+        c.vertices = own(engine, VertexBuffer::Builder()
+                                     .vertexCount(static_cast<std::uint32_t>(corners.size()))
+                                     .bufferCount(1)
+                                     .attribute(filament::VertexAttribute::POSITION, 0,
+                                                VertexBuffer::AttributeType::FLOAT3)
+                                     .build(engine));
+        c.vertices->setBufferAt(engine, 0, buffer_from<VertexBuffer::BufferDescriptor>(corners));
+        c.indices = own(
+            engine,
+            IndexBuffer::Builder().indexCount(9).bufferType(IndexBuffer::IndexType::USHORT).build(engine));
+        c.indices->setBuffer(engine, buffer_from<IndexBuffer::BufferDescriptor>(
+                                         std::vector<std::uint16_t>{0, 1, 2, 3, 4, 5, 5, 4, 6}));
+        using filament::RenderableManager;
+        const auto build = [&](const CloudSheet& sheet, std::size_t first, std::size_t count) {
+            RenderableManager::Builder(1)
+                .boundingBox({{0.5F, 0.5F, 0.0F}, {2.5F, 2.5F, 0.5F}})
+                .geometry(0, RenderableManager::PrimitiveType::TRIANGLES, c.vertices.get(), c.indices.get(),
+                          first, count)
+                .material(0, sheet.instance.get())
+                .culling(false)
+                .castShadows(false)
+                .receiveShadows(false)
+                .fog(false) // The clouds bring their own.
+                .build(engine, sheet.entity.get());
+            engine.getTransformManager().create(sheet.entity.get());
+        };
+        build(c.march, 0, 3);
+        build(c.layer, 3, 6);
+
+        c.scene = own(engine, engine.createScene());
+        c.scene->addEntity(c.march.entity.get());
+        c.view = own(engine, engine.createView());
+        c.view->setName("clouds");
+        c.view->setScene(c.scene.get());
+        c.view->setCamera(r.camera);
+        c.ground_view = own(engine, engine.createView());
+        c.ground_view->setName("ground depth");
+        c.ground_view->setScene(r.scene.get());
+        c.ground_view->setCamera(r.camera);
+        c.ground_view->setVisibleLayers(0xFF, kGroundLayer);
+        for (filament::View* const view : {c.view.get(), c.ground_view.get()}) {
+            view->setPostProcessingEnabled(false);
+            view->setShadowingEnabled(false);
+        }
+        r.clouds.emplace(std::move(c));
+        r.create_cloud_pictures();
+        r.scene->addEntity(r.clouds->layer.entity.get());
+    }
+    r.clouds->shape = layer;
+    filament::MaterialInstance& march = *r.clouds->march.instance;
+    using Sampler = filament::TextureSampler;
+    const Sampler around(Sampler::MagFilter::LINEAR, Sampler::WrapMode::REPEAT);
+    march.setParameter("cloudMap", r.clouds->map.get(), around);
+    march.setParameter("billows", r.clouds->billows.get(), around);
+    march.setParameter("layer", fm::float3(layer.cover, layer.base_m, layer.top_m));
+    march.setParameter("steps", r.quality == GraphicsQuality::kLow    ? 56
+                                : r.quality == GraphicsQuality::kHigh ? 144
+                                                                      : 96);
+    r.light_clouds();
+    for (const LoadedMaterial& material : r.materials) {
+        r.set_cloud_shadow(*material.instance);
+    }
+    return {};
+}
+
+void Renderer::set_cloud_origin(const glm::dvec2& east_south_m) {
+    if (!impl_->clouds || impl_->clouds->origin_m == east_south_m) {
+        return;
+    }
+    impl_->clouds->origin_m = east_south_m;
+    for (const LoadedMaterial& material : impl_->materials) {
+        impl_->set_cloud_shadow(*material.instance);
+    }
+}
+
+void Renderer::Impl::light_clouds() {
+    if (!clouds || !haze) {
+        return;
+    }
+    const auto to = [](const glm::vec3& v) { return fm::float3(v.x, v.y, v.z); };
+    filament::MaterialInstance& march = *clouds->march.instance;
+    march.setParameter("toSun", to(to_sun.value_or(glm::vec3(0.0F, 1.0F, 0.0F))));
+    march.setParameter("sunlight", to(sunlight_lux));
+    march.setParameter("skylight", to(mean_sky_cd_m2));
+    march.setParameter("haze", haze.get(),
+                       filament::TextureSampler(filament::TextureSampler::MagFilter::LINEAR));
+    march.setParameter("hazeLuminance", haze_cd_m2);
+    march.setParameter("fog", fm::float2(kHazeDensity, kHazeFalloff));
 }
 
 void Renderer::set_light_transmission(double share) {
@@ -635,6 +975,7 @@ core::Result<MaterialId> Renderer::load_material(const std::filesystem::path& fi
         loaded.instance->setParameter(source.parameter.c_str(), texture.get(), sampler);
         loaded.textures.push_back(std::move(texture));
     }
+    r.set_cloud_shadow(*loaded.instance);
     r.materials.push_back(std::move(loaded));
     return MaterialId{r.materials.size() - 1};
 }
@@ -714,6 +1055,9 @@ core::Result<GroundMeshId> Renderer::add_ground_mesh(const core::MeshData& mesh,
         .material(0, r.materials.at(material.index).instance.get())
         .castShadows(casts_shadow)
         .receiveShadows(true)
+        // The ground is what clouds shade, and what hides clouds behind it.
+        .layerMask(0xFF,
+                   r.materials.at(material.index).material->hasParameter("cloudMap") ? 1U | kGroundLayer : 1U)
         .build(engine, result.entity.get());
     engine.getTransformManager().create(result.entity.get());
     r.scene->addEntity(result.entity.get());
@@ -924,6 +1268,7 @@ void Renderer::hide_overlay(OverlayId overlay) {
 
 void Renderer::set_camera(const CameraView& view) {
     impl_->camera->setModelMatrix(to_filament(view.render_from_camera));
+    impl_->render_from_camera = view.render_from_camera;
     if (view.vertical_fov_rad != impl_->vertical_fov_rad || view.near_m != impl_->near_m) {
         impl_->vertical_fov_rad = view.vertical_fov_rad;
         impl_->near_m = view.near_m;
@@ -936,11 +1281,15 @@ void Renderer::resize(glm::uvec2 size_px) {
     impl_->view->setViewport({0, 0, impl_->size_px.x, impl_->size_px.y});
     impl_->overlay_view->setViewport({0, 0, impl_->size_px.x, impl_->size_px.y});
     impl_->update_projection();
+    if (impl_->clouds) {
+        impl_->create_cloud_pictures();
+    }
 }
 
 bool Renderer::draw() {
     Impl& r = *impl_;
     r.update_bones();
+    r.aim_clouds();
     if (!r.begin_frame()) {
         return false;
     }
@@ -952,6 +1301,7 @@ bool Renderer::draw() {
 core::Result<core::Image> Renderer::draw_and_capture() {
     Impl& r = *impl_;
     r.update_bones();
+    r.aim_clouds();
     for (int attempt = 0; !r.begin_frame(); ++attempt) {
         if (attempt == 1000) {
             return core::Error{"The graphics device stopped accepting frames."};

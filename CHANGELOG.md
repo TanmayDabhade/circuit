@@ -6,6 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions fol
 
 ### Added
 
+- Clouds that one can fly around, into and above. Their light follows the sun, and they shade the ground. Choose clear, few,
+  scattered or broken clouds under Setup (`sky.clouds` in the settings file).
 - Speed brakes and arresting hooks on all five jets: in flight, on the model and in the cockpit. `K` opens the brake, `J` or the HOOK
   switch lowers the hook. Military runways have a cable near both ends, marked by yellow discs, that stops an aircraft within 1,200 ft.
 - The F-15E Strike Eagle can be flown. Its model is made in code (`tools/make_f15e.py`), with conformal tanks and room for two. Its front

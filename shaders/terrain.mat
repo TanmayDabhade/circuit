@@ -9,12 +9,16 @@ material {
     requires : [ uv0, tangents, color ],
     parameters : [
         { type : sampler2d, name : colorMap },
-        { type : sampler2d, name : normalMap, format : float }
+        { type : sampler2d, name : normalMap, format : float },
+        { type : sampler2d, name : cloudMap },
+        { type : float4, name : cloudLayer },
+        { type : float3, name : cloudSun }
     ]
 }
 
 fragment {
 #include "noise.glsl"
+#include "cloud_shadow.glsl"
 
     // Average linear luminance of ground_color.jpg.
     const float kTextureMean = 0.28;
@@ -115,6 +119,7 @@ fragment {
 
         vec3 sea = mix(vec3(0.006, 0.022, 0.032), vec3(0.010, 0.030, 0.038), pattern(metres, 256.0));
         material.baseColor.rgb = mix(land, sea, water);
+        material.baseColor.rgb *= light_below_clouds();
         // Ripples too small to draw still spread the reflection.
         material.roughness = mix(1.0, 0.22, water);
         material.reflectance = mix(0.3, 0.35, water);

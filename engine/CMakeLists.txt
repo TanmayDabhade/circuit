@@ -1,4 +1,4 @@
-# circuit_core: no window, no GPU. The sky model is arithmetic only, so it is here too. Usable from tests, servers and tools.
+# circuit_core: no window, no GPU. Sky and clouds are arithmetic only, so they are here too. Usable from tests, servers and tools.
 add_library(circuit_core STATIC
     core/file.cpp
     core/fixed_step_scheduler.cpp
@@ -8,6 +8,7 @@ add_library(circuit_core STATIC
     core/sha256.cpp
     core/stroke_font.cpp
     input/input_state.cpp
+    rendering/clouds.cpp
     rendering/sky.cpp)
 target_link_libraries(circuit_core PUBLIC circuit_options glm::glm)
 

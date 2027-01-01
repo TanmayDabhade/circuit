@@ -1,0 +1,29 @@
+// Puts the picture that clouds.mat has made into the scene. Nearer things hide it, because it hangs at a distance.
+material {
+    name : cloud_layer,
+    apiLevel : 2,
+    shadingModel : unlit,
+    blending : transparent,
+    culling : none,
+    depthWrite : false,
+    parameters : [
+        { type : sampler2d, name : picture }
+    ]
+}
+
+fragment {
+    void material(inout MaterialInputs material) {
+        prepareMaterial(material);
+        vec2 uv = uvToRenderTargetUV(getNormalizedViewportCoord().xy);
+        // The grain of the march repeats about every three pixels: the mean of nine hides it.
+        vec2 texel = 1.0 / vec2(textureSize(materialParams_picture, 0));
+        vec4 sum = vec4(0.0);
+        for (int row = -1; row <= 1; ++row) {
+            for (int column = -1; column <= 1; ++column) {
+                vec2 off = vec2(float(column), float(row));
+                sum += textureLod(materialParams_picture, uv + off * texel, 0.0) * (1.0 - 0.25 * dot(off, off));
+            }
+        }
+        material.baseColor = sum / 6.0; // 1 + 4 * 0.75 + 4 * 0.5
+    }
+}

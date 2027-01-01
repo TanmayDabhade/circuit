@@ -70,7 +70,7 @@ Gatekeeper blocks a downloaded copy on other Macs.
 | Joystick | Stick, twist for the rudder, lever for the throttle; buttons 1 brakes, 2 gear, 3 and 4 flaps |
 | T | Call the tower: taxi, takeoff, landing. In the air it says where the runway is |
 | M | Map on and off. Shift+M turns its pages; drag it, zoom with the wheel, click an airfield to choose it |
-| V | In the cockpit: visor of the helmet up or down. Down, it takes the reflections and the tint of the canopy away; choose a clear or tinted one under Setup |
+| V | In the cockpit: visor of the helmet up or down. Down, it takes the reflections and the tint of the canopy away; choose a clear or tinted one under Setup, where the clouds of the next flight are chosen too |
 | Backspace | Start again, also after a crash |
 | Drag, wheel | Orbit, zoom. In the cockpit: turn the head, look closer |
 | W A S D, Q E | Move the point you look at; Shift moves faster. In the cockpit: lean the head |

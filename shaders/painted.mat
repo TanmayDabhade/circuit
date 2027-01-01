@@ -5,14 +5,22 @@ material {
     shadingModel : lit,
     blending : opaque,
     flipUV : false,
-    requires : [ uv0, tangents, color ]
+    requires : [ uv0, tangents, color ],
+    parameters : [
+        { type : sampler2d, name : cloudMap },
+        { type : float4, name : cloudLayer },
+        { type : float3, name : cloudSun }
+    ]
 }
 
 fragment {
+#include "cloud_shadow.glsl"
+
     void material(inout MaterialInputs material) {
         prepareMaterial(material);
         vec4 paint = getColor();
         material.baseColor.rgb = paint.rgb;
+        material.baseColor.rgb *= light_below_clouds();
         material.roughness = 0.75;
         material.reflectance = 0.4;
         // 200 cd/m2 at most, which daylight drowns. In the dark a camera would show only white boards, where the

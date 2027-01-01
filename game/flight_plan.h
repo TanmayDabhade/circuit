@@ -2,6 +2,7 @@
 
 #include "aircraft/stores.h"
 #include "engine/core/result.h"
+#include "game/cloud_cover.h"
 #include "game/command_line.h"
 #include "game/flight_start.h"
 #include "game/local_time.h"
@@ -22,6 +23,7 @@ struct FlightPlan {
     aircraft::Loadout loadout = aircraft::loadout_presets().front().loadout;
     StartPlace start = StartPlace::kRunway;
     std::chrono::minutes local_time = kDefaultLocalTime; ///< Since midnight.
+    CloudCover clouds = CloudCover::kClear;
 };
 
 /// The flight that the options ask for. Fails if there is no such airport.

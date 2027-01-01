@@ -5,11 +5,17 @@ material {
     shadingModel : lit,
     blending : opaque,
     flipUV : false,
-    requires : [ uv0, tangents ]
+    requires : [ uv0, tangents ],
+    parameters : [
+        { type : sampler2d, name : cloudMap },
+        { type : float4, name : cloudLayer },
+        { type : float3, name : cloudSun }
+    ]
 }
 
 fragment {
 #include "noise.glsl"
+#include "cloud_shadow.glsl"
 
     void material(inout MaterialInputs material) {
         prepareMaterial(material);
@@ -19,6 +25,7 @@ fragment {
         float chips = smoothstep(0.72, 0.85, noise(p)) * (1.0 - smoothstep(0.4, 1.2, footprint));
         float dirt = noise(metres * 0.7);
         material.baseColor.rgb = vec3(mix(mix(0.62, 0.72, dirt), 0.12, chips * 0.5));
+        material.baseColor.rgb *= light_below_clouds();
         material.roughness = 0.75;
         material.reflectance = 0.45;
     }
