@@ -6,6 +6,7 @@
 #include "world/field_frame.h"
 #include "world/terrain_function.h"
 
+#include <cstddef>
 #include <optional>
 #include <string_view>
 
@@ -34,9 +35,12 @@ world::FieldFrame field_frame(const world::Airfield& airport);
 /// `field` is the frame of the airport's runway, `carrier` the place of the ship if there is one; then
 /// `ground` has its deck. Fails if the aircraft cannot fly level at the start's speed, or cannot start from
 /// the ship.
+///
+/// `slot` keeps players apart, 0 for one alone: in pairs along the runway, each on another stand, staggered
+/// in the air, and on one of the four catapults. If all stands are taken it is a place on the runway.
 core::Result<FlightStart> flight_start(StartPlace place, const simulation::AircraftConfiguration& aircraft,
                                        const world::Airfield& airport, const world::FieldFrame& field,
                                        const simulation::SurfaceQuery& ground,
-                                       const world::CarrierPose* carrier = nullptr);
+                                       const world::CarrierPose* carrier = nullptr, std::size_t slot = 0);
 
 } // namespace circuit::game

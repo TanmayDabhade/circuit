@@ -9,6 +9,7 @@
 #include "world/terrain_function.h"
 
 #include <chrono>
+#include <cstddef>
 #include <filesystem>
 #include <span>
 #include <string>
@@ -24,6 +25,8 @@ struct FlightPlan {
     StartPlace start = StartPlace::kRunway;
     std::chrono::minutes local_time = kDefaultLocalTime; ///< Since midnight.
     CloudCover clouds = CloudCover::kClear;
+    std::size_t slot = 0;     ///< The starting place, as in flight_start(); other players have others.
+    double ship_time_s = 0.0; ///< How long the ship has been under way. The same for all players.
 };
 
 /// The flight that the options ask for. Fails if there is no such airport.

@@ -25,6 +25,7 @@
 #include <functional>
 #include <memory>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -44,12 +45,17 @@ public:
         const Progress& progress = [](std::string_view) {});
 
     void step(const simulation::AircraftControls& controls, CombatInput input = {});
+    /// The frame that is drawn.
+    const simulation::LocalFrame& render_frame() const { return anchor_.frame(); }
     const AirCombat& combat() const { return combat_; }
     glm::dvec3 combat_position(const glm::dvec3& ecef) const {
         return anchor_.frame().position_to_local(ecef);
     }
     /// Puts the aircraft back to its start.
     void restart();
+    /// How long the ship has been under way, for all players the same. It stays where it is while the player
+    /// is near it, because a deck must not jump.
+    void set_ship_time(double seconds);
     /// Whether it crashed or landed.
     const Flight& flight() const { return flight_; }
     struct Advice {
@@ -59,7 +65,8 @@ public:
     /// The most urgent warning, or else what to do next to fly a circuit.
     Advice advice() const;
     /// Calls the tower and returns its answer.
-    TowerReply call_tower();
+    /// `others` are the other players, wherever they are.
+    TowerReply call_tower(std::span<const simulation::AircraftState> others = {});
     bool pull_up() const;
 
     /// Places the aircraft for drawing, `fraction` of the way between the last two simulation steps. If that
@@ -123,15 +130,20 @@ private:
     bool on_carrier() const;
     /// Brings the model that is shown to where the last present() placed the aircraft.
     void pose_model();
-    TowerTraffic pilot_as_traffic() const;
+    TowerTraffic as_traffic(const simulation::AircraftState& state) const;
+    TowerTraffic pilot_as_traffic() const { return as_traffic(flight_.simulation().state()); }
 
     rendering::Renderer* renderer_;
     aircraft::AircraftDefinition definition_;
     std::string aircraft_sha256_;
     std::unique_ptr<const world::TerrainFunction> terrain_; ///< In one place: others point to it.
     world::CarrierTrack track_ = world::CarrierTrack::off_sterling();
-    std::uint64_t ship_steps_ = 0; ///< Since the start: where on its course the ship is.
-    bool launched_ = false;        ///< By a catapult, and not back on land since.
+    std::uint64_t ship_steps_ = 0;       ///< Since the start: where on its course the ship is.
+    std::uint64_t first_ship_steps_ = 0; ///< Where a flight alone begins.
+    bool shared_ship_ = false;
+    StartPlace start_place_ = StartPlace::kRunway;
+    std::size_t slot_ = 0;
+    bool launched_ = false; ///< By a catapult, and not back on land since.
     world::CarrierSurface ground_;
     world::CarrierPose shown_ship_; ///< Where the last present() drew it.
     std::vector<rendering::GroundMeshId> ship_meshes_;

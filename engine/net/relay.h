@@ -8,6 +8,7 @@
 #include <deque>
 #include <optional>
 #include <span>
+#include <string>
 #include <vector>
 
 namespace circuit::net {
@@ -41,7 +42,8 @@ private:
         Address address;
         std::uint16_t id = 0;
         std::uint8_t slot = 0;
-        Profile profile;
+        Profile asked;   ///< As it came.
+        Profile profile; ///< With a name that nobody else has.
         Conditions conditions;
         std::uint16_t best_score = 0;
         double heard_s = 0.0;
@@ -56,6 +58,7 @@ private:
 
     Player* find(const Address& address);
     void join(const Address& from, const Hello& hello, double now_s, std::vector<Datagram>& out);
+    std::string free_name(const Player& player) const;
     void pass_on(Player& from, const Say& say, double now_s, std::vector<Datagram>& out);
     void tell(Player& player, Event event, double now_s, std::vector<Datagram>& out);
     void tell_others(const Player& about, Event event, double now_s, std::vector<Datagram>& out);

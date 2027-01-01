@@ -4,6 +4,7 @@
 #include "game/flight_rules.h"
 #include "game/key_list.h"
 #include "game/text_canvas.h"
+#include "game/text_entry.h"
 #include "world/airport_layout.h"
 
 #include <algorithm>
@@ -61,7 +62,9 @@ constexpr std::array<TimeOfDay, 6> kTimes{{
 }};
 constexpr std::array<std::string_view, 8> kCallsigns{
     {"VIPER 1", "COBRA 1", "DAGGER 1", "HAVOC 1", "KNIGHT 1", "RAZOR 1", "SABRE 1", "TALON 1"}};
-constexpr std::array<std::string_view, 4> kPages{{"1 MISSION", "2 AIRCRAFT", "3 PILOT", "4 SETUP"}};
+constexpr std::array<std::string_view, 5> kPages{
+    {"1 MISSION", "2 AIRCRAFT", "3 PILOT", "4 SETUP", "5 ONLINE"}};
+constexpr std::size_t kMostNameLetters = 16; ///< Fits beside the pages.
 
 /// The next one of `count` choices, from the last to the first.
 std::size_t next(std::size_t index, int direction, std::size_t count) {
@@ -163,6 +166,11 @@ const AircraftChoice& LaunchScreen::aircraft() const {
     return *std::ranges::find(aircraft_, plan_.aircraft_id, &AircraftChoice::id);
 }
 
+const AircraftChoice* LaunchScreen::flyable(std::string_view id) const {
+    const auto found = std::ranges::find(aircraft_, id, &AircraftChoice::id);
+    return found == aircraft_.end() || !found->has_model ? nullptr : &*found;
+}
+
 std::size_t LaunchScreen::airport_index() const {
     const auto& airports = world_->airfields();
     const auto found = std::ranges::find(airports, plan_.airport.ident, &world::Airfield::ident);
@@ -171,7 +179,7 @@ std::size_t LaunchScreen::airport_index() const {
 
 void LaunchScreen::show(Page page) {
     page_ = page;
-    focus_ = {Item::kFly, 0};
+    leave_line();
     drag_ = Drag::kNone;
 }
 
@@ -345,7 +353,8 @@ void LaunchScreen::describe_mission(const Layout& at) {
     top = choice_line(facts, top, {Item::kAirport, 0}, "AIRFIELD",
                       std::format("{}  {}", field.ident, upper(field.name)));
     top = choice_line(facts, top, {Item::kStart, 0}, "START", upper(words_for(plan_.start)));
-    top = choice_line(facts, top, {Item::kTime, 0}, "LOCAL TIME", upper(name_of_time(plan_.local_time)));
+    top = choice_line(facts, top, {Item::kTime, 0}, "LOCAL TIME",
+                      upper(name_of_time(plan_.local_time)) + (online_.leads ? "" : ", AS THE HOST"));
     top += 0.9F * c;
     const auto row = [&](std::string_view name, const std::string& text) {
         facts.text({c, top}, 0.8F * c, name, kFaint);
@@ -607,6 +616,143 @@ void LaunchScreen::describe_setup(const Layout& at) {
     }
 }
 
+float LaunchScreen::text_line(UiPanel& panel, float top, Item item, std::string_view name,
+                              std::string_view text) {
+    const float c = capital_;
+    const Choice choice{item, 0};
+    const glm::vec2 from(0.5F * c, top);
+    const glm::vec2 to(static_cast<float>(panel.size_px.x) - 0.5F * c, top + 2.4F * c);
+    panel.text({1.0F * c, top + 0.75F * c}, 0.84F * c, name, kFaint);
+    const glm::vec2 field(1.0F * c + std::max(9.0F * c, text_width_px(name, 0.84F * c) + c), from.y);
+    panel.fill(field, to, focused(choice) ? kFocus : kChosen);
+    // The end of a long one, where the writing goes on.
+    std::string shown = std::string(text) + (focused(choice) ? "_" : "");
+    while (shown.size() > 1 && text_width_px(shown, 0.9F * c) > to.x - field.x - 1.6F * c) {
+        shown.erase(0, 1);
+    }
+    panel.text({field.x + 0.8F * c, top + 0.75F * c}, 0.9F * c, shown, kText);
+    add_control(panel, choice, from, to, 0.0F);
+    return to.y + 0.4F * c;
+}
+
+float LaunchScreen::button(UiPanel& panel, float top, Choice choice, std::string_view name, bool primary) {
+    const float c = capital_;
+    const glm::vec2 from(0.5F * c, top);
+    const glm::vec2 to(static_cast<float>(panel.size_px.x) - 0.5F * c, top + 2.4F * c);
+    const TextColor& color = primary ? focused(choice) ? kGoFocus : kGo : focused(choice) ? kFocus : kChosen;
+    panel.fill(from, to, color);
+    panel.text_centred((from + to) / 2.0F, 0.95F * c, name, kText);
+    add_control(panel, choice, from, to, 0.0F);
+    return to.y + 0.4F * c;
+}
+
+void LaunchScreen::describe_online(const Layout& at) {
+    const float c = at.capital;
+    const float gap = 0.6F * c;
+    const float split = std::floor(at.window.x * 0.47F);
+    UiPanel& left = panel({gap, at.header + gap}, {split, at.footer - gap});
+    const float width = static_cast<float>(left.size_px.x);
+    left.text({c, 0.9F * c}, 0.9F * c, "FLY WITH FRIENDS", kAccent);
+    float top = text_line(left, 2.6F * c, Item::kName, "CALLSIGN", logbook_->callsign);
+    for (std::size_t i = 0; i < 2; ++i) {
+        const auto team = static_cast<net::Team>(i);
+        const Choice choice{Item::kTeam, i};
+        const float half = width / 2.0F;
+        const glm::vec2 from(0.5F * c + static_cast<float>(i) * half, top);
+        const glm::vec2 to(from.x + half - c, top + 3.2F * c);
+        left.fill(from, to, focused(choice) ? kFocus : kChosen);
+        if (team == team_) {
+            left.fill(from, {to.x, from.y + 0.35F * c}, team_color(team));
+        }
+        left.text_centred((from + to) / 2.0F, 1.05F * c, i == 0 ? "BLUE TEAM" : "RED TEAM",
+                          team == team_ ? team_color(team) : kFaint);
+        add_control(left, choice, from, to, 0.0F);
+    }
+    top += 4.4F * c;
+    describe_invitation(left, top);
+
+    UiPanel& right = panel({split + gap, at.header + gap}, {at.window.x - gap, at.footer - gap});
+    const glm::vec2 size(right.size_px);
+    if (!online_.joined) {
+        right.text({c, 0.9F * c}, 0.9F * c, "HOW IT WORKS", kAccent);
+        float line = 3.0F * c;
+        for (const std::string_view text :
+             {"1. ONE OF YOU HOSTS A GAME AND COPIES THE INVITATION.",
+              "2. SEND IT TO YOUR FRIENDS. THEY PASTE IT HERE AND JOIN.",
+              "3. CHOOSE A TEAM, AN AIRCRAFT AND A FIELD, AND PRESS FLY.",
+              "FRIENDS IN THE SAME NETWORK SEE THE GAME IN THE LIST, WITHOUT AN INVITATION.",
+              "THE INVITATION HOLDS THE ADDRESS OF THE HOST. GIVE IT TO FRIENDS ONLY."}) {
+            for (const std::string& part : wrapped(text, 0.85F * c, size.x - 2.0F * c)) {
+                right.text({c, line}, 0.85F * c, part, kText);
+                line += 1.6F * c;
+            }
+            line += 0.8F * c;
+        }
+        return;
+    }
+    const float teams_end = describe_teams(right, online_.roster, online_.own_id, 0.9F * c, c);
+    const float field = size.y - 3.2F * c;
+    text_line(right, field, Item::kMessage, "MESSAGE", message_);
+    // The last messages, upwards from the line to write into.
+    std::vector<std::pair<std::string, TextColor>> lines;
+    for (const Multiplayer::News& each : online_.news) {
+        for (std::string& part : wrapped(each.text, 0.85F * c, size.x - 2.0F * c)) {
+            lines.emplace_back(std::move(part),
+                               each.kind == net::Event::Kind::kToAll || each.kind == net::Event::Kind::kToTeam
+                                   ? team_color(each.team)
+                                   : kFaint);
+        }
+    }
+    constexpr std::size_t kMostLines = 7;
+    float line = field - 1.8F * c;
+    for (std::size_t i = 0; i < std::min(lines.size(), kMostLines) && line > teams_end; ++i) {
+        const auto& [text, color] = lines[lines.size() - 1 - i];
+        right.text({c, line}, 0.85F * c, text, color);
+        line -= 1.6F * c;
+    }
+}
+
+void LaunchScreen::describe_invitation(UiPanel& left, float top) {
+    const float c = capital_;
+    const float width = static_cast<float>(left.size_px.x);
+    const auto paragraph = [&](std::string_view text, const TextColor& color) {
+        for (const std::string& line : wrapped(text, 0.82F * c, width - 2.0F * c)) {
+            left.text({c, top}, 0.82F * c, line, color);
+            top += 1.5F * c;
+        }
+        top += 0.6F * c;
+    };
+    if (!online_.status.empty()) {
+        paragraph(upper(online_.status), online_.trouble ? kAmber : online_.joined ? kGreen : kText);
+    }
+    if (!online_.active) {
+        top = button(left, top, {Item::kHost, 0}, "HOST A GAME", true) + 0.8F * c;
+        top = text_line(left, top, Item::kInvitation, "INVITATION", invitation_);
+        top = button(left, top, {Item::kJoin, 0}, "JOIN WITH THE INVITATION") + 0.8F * c;
+        left.text({c, top}, 0.9F * c, "GAMES IN THIS NETWORK", kAccent);
+        top += 1.9F * c;
+        if (online_.nearby.empty()) {
+            paragraph("NONE SO FAR", kFaint);
+        }
+        constexpr std::size_t kMostShown = 4;
+        for (std::size_t i = 0; i < std::min(online_.nearby.size(), kMostShown); ++i) {
+            top = button(left, top, {Item::kJoinHere, i}, online_.nearby[i]);
+        }
+        return;
+    }
+    if (!online_.code.empty()) {
+        left.text({c, top}, 0.9F * c, "INVITATION", kAccent);
+        top += 1.9F * c;
+        for (const std::string& line : wrapped(online_.code, 1.2F * c, width - 2.0F * c)) {
+            left.text({c, top}, 1.2F * c, line, kText);
+            top += 2.1F * c;
+        }
+        top = button(left, top + 0.3F * c, {Item::kCopy, 0}, "COPY INVITATION", true) + 0.4F * c;
+        paragraph("SEND IT TO YOUR FRIENDS. THEY PASTE IT ON THIS PAGE AND JOIN.", kFaint);
+    }
+    button(left, top, {Item::kLeave, 0}, "LEAVE THE GAME");
+}
+
 void LaunchScreen::describe(const Layout& at) {
     capital_ = at.capital;
     controls_.clear();
@@ -632,6 +778,9 @@ void LaunchScreen::describe(const Layout& at) {
     case Page::kSetup:
         describe_setup(at);
         break;
+    case Page::kOnline:
+        describe_online(at);
+        break;
     }
     describe_footer(at);
     describe_header(at);
@@ -654,6 +803,57 @@ void LaunchScreen::select_airport(std::size_t index) {
     }
 }
 
+void LaunchScreen::go_to_team() {
+    if (const auto index =
+            airfield_for(team_, plan_.airport.ident, online_.roster, online_.own_id, world_->airfields())) {
+        select_airport(*index);
+        if (plan_.start == StartPlace::kCarrier) {
+            plan_.start = StartPlace::kRunway;
+        }
+    }
+}
+
+void LaunchScreen::set_online(OnlineView view) {
+    const bool arrived = !online_.joined && view.joined && !view.roster.players.empty();
+    const bool waiting = view.joined && view.roster.players.empty();
+    online_ = std::move(view);
+    if (waiting) {
+        online_.joined = false; // For this page, until it is known who is there.
+    }
+    if (arrived) {
+        go_to_team();
+    }
+    if (online_.joined && !online_.leads) {
+        plan_.local_time = std::chrono::minutes(online_.roster.conditions.local_time_min);
+    }
+}
+
+void LaunchScreen::set_invitation(std::string_view code) {
+    invitation_.clear();
+    type_into(invitation_, code, net::kMaxTextBytes);
+}
+
+std::string LaunchScreen::take_message() {
+    return std::exchange(message_, {});
+}
+
+std::string* LaunchScreen::text() {
+    switch (focus_.item) {
+    case Item::kName:
+        return &logbook_->callsign;
+    case Item::kInvitation:
+        return &invitation_;
+    case Item::kMessage:
+        return &message_;
+    default:
+        return nullptr;
+    }
+}
+
+bool LaunchScreen::wants_text() const {
+    return focus_.item == Item::kName || focus_.item == Item::kInvitation || focus_.item == Item::kMessage;
+}
+
 std::optional<LaunchScreen::Action> LaunchScreen::press(Choice choice) {
     switch (choice.item) {
     case Item::kPage:
@@ -674,6 +874,25 @@ std::optional<LaunchScreen::Action> LaunchScreen::press(Choice choice) {
         return ready() ? std::optional(Action::kFly) : std::nullopt;
     case Item::kQuit:
         return Action::kQuit;
+    case Item::kTeam:
+        team_ = static_cast<net::Team>(choice.index);
+        go_to_team();
+        return std::nullopt;
+    case Item::kHost:
+        return Action::kHost;
+    case Item::kJoin:
+        return Action::kJoin;
+    case Item::kJoinHere:
+        nearby_ = choice.index;
+        return Action::kJoinHere;
+    case Item::kCopy:
+        return Action::kCopyInvitation;
+    case Item::kLeave:
+        return Action::kLeave;
+    case Item::kName:
+    case Item::kInvitation:
+    case Item::kMessage: // A click only takes the focus.
+        return std::nullopt;
     case Item::kAirport:
     case Item::kStart:
     case Item::kTime:
@@ -702,6 +921,9 @@ std::optional<LaunchScreen::Action> LaunchScreen::change(Choice choice, int dire
         chart_changed_ = true;
         break;
     case Item::kTime: {
+        if (!online_.leads) {
+            break; // It is the host's.
+        }
         // From a time that is not in the list, to the next one that is.
         const auto later = std::ranges::upper_bound(kTimes, plan_.local_time, {}, &TimeOfDay::time);
         const auto from = std::ranges::lower_bound(kTimes, plan_.local_time, {}, &TimeOfDay::time);
@@ -751,6 +973,15 @@ std::optional<LaunchScreen::Action> LaunchScreen::change(Choice choice, int dire
     case Item::kPreset:
     case Item::kQuit:
     case Item::kFly:
+    case Item::kName:
+    case Item::kTeam:
+    case Item::kHost:
+    case Item::kInvitation:
+    case Item::kJoin:
+    case Item::kJoinHere:
+    case Item::kCopy:
+    case Item::kLeave:
+    case Item::kMessage:
         break;
     }
     return std::nullopt;
@@ -793,6 +1024,42 @@ void LaunchScreen::use_map(const input::InputState& input) {
     chart_centre_km_ = glm::clamp(chart_centre_km_, glm::dvec2(0.0), world::kMapSizeKm);
 }
 
+std::optional<LaunchScreen::Action> LaunchScreen::write(std::string& line, const input::InputState& input) {
+    if (focus_.item == Item::kName) {
+        std::string letters;
+        for (const char each : input.typed()) {
+            const auto letter = static_cast<unsigned char>(each);
+            if (std::isalnum(letter) != 0 || each == ' ' || each == '-' || each == '\b') {
+                letters.push_back(static_cast<char>(std::toupper(letter)));
+            }
+        }
+        type_into(line, letters, kMostNameLetters);
+    } else {
+        type_into(line, input.typed(), net::kMaxTextBytes);
+    }
+    if (input.pressed(Key::kEscape)) {
+        leave_line();
+    } else if (input.pressed(Key::kEnter)) {
+        if (focus_.item == Item::kMessage) {
+            return message_.empty() ? std::nullopt : std::optional(Action::kSay);
+        }
+        const bool join = focus_.item == Item::kInvitation;
+        leave_line();
+        return join ? std::optional(Action::kJoin) : std::nullopt;
+    }
+    return std::nullopt;
+}
+
+void LaunchScreen::leave_line() {
+    if (focus_.item == Item::kName) {
+        logbook_->callsign = net::cleaned(logbook_->callsign, kMostNameLetters);
+        if (logbook_->callsign.empty()) {
+            logbook_->callsign = kCallsigns.front();
+        }
+    }
+    focus_ = {Item::kFly, 0};
+}
+
 std::optional<LaunchScreen::Action> LaunchScreen::update(const input::InputState& input,
                                                          glm::uvec2 window_px) {
     const Layout at = layout(window_px);
@@ -815,18 +1082,26 @@ std::optional<LaunchScreen::Action> LaunchScreen::update(const input::InputState
     const bool over_control = hovered != controls_.end();
     // A resting mouse does not take the focus back from the keyboard.
     if (over_control && pointer != pointer_px_ && drag_ == Drag::kNone &&
-        hovered->choice.item != Item::kPage) {
+        hovered->choice.item != Item::kPage && hovered->choice.item != Item::kName &&
+        hovered->choice.item != Item::kInvitation && hovered->choice.item != Item::kMessage &&
+        !wants_text()) {
         focus_ = hovered->choice;
     }
     if (!input.orbit_button()) {
         drag_ = Drag::kNone;
     }
     std::optional<Action> action;
-    constexpr std::array<Key, 4> kPageKeys{{Key::k1, Key::k2, Key::k3, Key::k4}};
+    constexpr std::array<Key, 5> kPageKeys{{Key::k1, Key::k2, Key::k3, Key::k4, Key::k5}};
+    std::string* const line = text();
     const auto page_key = std::ranges::find_if(kPageKeys, [&](Key key) { return input.pressed(key); });
-    const int step = (pressed({Key::kDown, Key::kS}) ? 1 : 0) - (pressed({Key::kUp, Key::kW}) ? 1 : 0);
+    int step = (input.pressed(Key::kDown) ? 1 : 0) - (input.pressed(Key::kUp) ? 1 : 0);
+    if (line == nullptr && step == 0) { // Else these are letters.
+        step = (input.pressed(Key::kS) ? 1 : 0) - (input.pressed(Key::kW) ? 1 : 0);
+    }
     const int turn = (pressed({Key::kRight, Key::kD}) ? 1 : 0) - (pressed({Key::kLeft, Key::kA}) ? 1 : 0);
-    if (page_key != kPageKeys.end()) {
+    if (line != nullptr && step == 0 && !input.clicked()) {
+        action = write(*line, input);
+    } else if (line == nullptr && page_key != kPageKeys.end()) {
         show(static_cast<Page>(page_key - kPageKeys.begin()));
     } else if (step != 0) {
         std::vector<Choice> choices;
@@ -838,6 +1113,7 @@ std::optional<LaunchScreen::Action> LaunchScreen::update(const input::InputState
         }
         const auto now = std::ranges::find(choices, focus_);
         const std::size_t index = now == choices.end() ? 0 : static_cast<std::size_t>(now - choices.begin());
+        leave_line();
         focus_ = choices.at(next(index, step, choices.size()));
     } else if (turn != 0) {
         action = change(focus_, turn);
@@ -845,6 +1121,7 @@ std::optional<LaunchScreen::Action> LaunchScreen::update(const input::InputState
         action = press(focus_);
     } else if (input.clicked() && over_control) {
         const Control control = *hovered;
+        leave_line();
         focus_ = control.choice;
         action = pointer.x < control.backwards_until ? change(control.choice, -1) : press(control.choice);
     } else if (page_ == Page::kMission) {

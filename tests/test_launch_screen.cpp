@@ -244,7 +244,7 @@ TEST_CASE("The mouse reaches every page and action", "[launch]") {
         player.click({x, 28.0F});
         pages.insert(player.screen.page());
     }
-    CHECK(pages.size() == 4);
+    CHECK(pages.size() == 5);
 }
 
 TEST_CASE("Settings and callsign change on their pages", "[launch]") {
@@ -307,7 +307,7 @@ TEST_CASE("Panels lie inside every window and change only when something does", 
          {glm::uvec2(320, 240), glm::uvec2(1280, 800), glm::uvec2(800, 2000), glm::uvec2(3840, 2160)}) {
         Player player;
         player.window = window;
-        for (const Page page : {Page::kMission, Page::kAircraft, Page::kPilot, Page::kSetup}) {
+        for (const Page page : {Page::kMission, Page::kAircraft, Page::kPilot, Page::kSetup, Page::kOnline}) {
             CAPTURE(window.x, window.y, static_cast<int>(page));
             player.screen.show(page);
             player.frame();
@@ -397,4 +397,103 @@ TEST_CASE("Only an aircraft with a launch bar starts on the carrier", "[launch][
     options.aircraft = "f16c";
     options.start = StartPlace::kCarrier;
     CHECK(Player(options).screen.plan().start == StartPlace::kRunway);
+}
+
+namespace {
+
+game::OnlineView in_a_game(net::Team team, bool leads) {
+    game::OnlineView view;
+    view.active = view.joined = true;
+    view.leads = leads;
+    view.status = "You are in the game, 2 pilots";
+    view.code = "ABCDE-FGHJK-MNPQR-STVWX";
+    view.own_id = 2;
+    view.roster.conditions.local_time_min = 21 * 60;
+    view.roster.players = {{1, {"ICE", net::Team::kRed, "f22a", "RVOL"}, 912},
+                           {2, {"VIPER 1", team, "f16c", "BHAL"}, 0}};
+    return view;
+}
+
+} // namespace
+
+TEST_CASE("A name and an invitation are typed", "[launch]") {
+    Player player;
+    player.press(Key::k5);
+    REQUIRE(player.screen.page() == Page::kOnline);
+    CHECK_FALSE(player.screen.wants_text());
+    player.press(Key::kDown); // From the last one around to the first: the callsign.
+    REQUIRE(player.screen.wants_text());
+    const auto type = [&](std::string_view text, Key key = Key::kCount) {
+        player.input.begin_frame();
+        player.input.add_text(text);
+        if (key != Key::kCount) {
+            player.input.set_key(key, true);
+        }
+        const auto action = player.frame();
+        player.input.begin_frame();
+        player.input.release_all();
+        player.frame();
+        return action;
+    };
+    for (std::size_t i = 0; i < 7; ++i) {
+        type("\b");
+    }
+    // These keys mean something else when nothing is written: another page, the next line, press.
+    type("m", Key::kM);
+    type("a", Key::kA);
+    type("v", Key::kV);
+    type(" ", Key::kSpace);
+    type("1", Key::k1);
+    type("=\n", Key::kEquals); // Would break the logbook's file.
+    CHECK(player.screen.page() == Page::kOnline);
+    CHECK(player.logbook.callsign == "MAV 1");
+    CHECK(type("", Key::kEnter) == std::nullopt);
+    CHECK_FALSE(player.screen.wants_text());
+    CHECK(player.shows("MAV 1"));
+
+    for (int i = 0; i < 5; ++i) { // Callsign, both teams, hosting, invitation.
+        player.press(Key::kDown);
+    }
+    REQUIRE(player.screen.wants_text());
+    CHECK(type("abcde-fghjk", Key::kEnter) == Action::kJoin);
+    CHECK(player.screen.invitation() == "abcde-fghjk");
+    CHECK(player.logbook.callsign == "MAV 1");
+    player.screen.set_invitation("7ZZZZ");
+    CHECK(player.screen.invitation() == "7ZZZZ");
+}
+
+TEST_CASE("The mouse hosts, joins, copies and leaves", "[launch]") {
+    CHECK(clicked_everywhere(Page::kOnline) == std::set{Action::kFly, Action::kHost, Action::kJoin});
+    Player player;
+    player.screen.show(Page::kOnline);
+    player.screen.set_online(in_a_game(net::Team::kBlue, true));
+    std::set<Action> actions;
+    for (float y = 60.0F; y < 700.0F; y += 11.0F) {
+        if (const auto action = player.click({200.0F, y})) {
+            actions.insert(*action);
+        }
+    }
+    CHECK(actions == std::set{Action::kCopyInvitation, Action::kLeave});
+    CHECK(player.shows("RVOL") == false); // It stands beside the aircraft:
+    CHECK(player.shows("F22A RVOL"));
+    CHECK(player.shows("912"));
+}
+
+TEST_CASE("Joining a team leads to its friends and the host's time", "[launch]") {
+    Player player;
+    player.frame();
+    player.screen.set_team(net::Team::kRed);
+    player.screen.set_online(in_a_game(net::Team::kRed, false));
+    CHECK(player.screen.plan().airport.ident == "RVOL");
+    CHECK(player.screen.plan().local_time == std::chrono::hours(21));
+    // Another field can be chosen, but not another time.
+    player.screen.show(Page::kMission);
+    player.frame();
+    for (int i = 0; i < 4; ++i) {
+        player.press(Key::kDown);
+        player.press(Key::kRight);
+        player.screen.set_online(in_a_game(net::Team::kRed, false));
+    }
+    CHECK(player.screen.plan().airport.ident != "RVOL");
+    CHECK(player.screen.plan().local_time == std::chrono::hours(21));
 }

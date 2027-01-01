@@ -1,6 +1,7 @@
 #include "engine/net/relay.h"
 
 #include <algorithm>
+#include <format>
 #include <utility>
 
 namespace circuit::net {
@@ -91,20 +92,37 @@ void Relay::join(const Address& from, const Hello& hello, double now_s, std::vec
         added.slot = free_slot(players_);
         added.allowance = kMostAllowance;
         added.allowance_s = now_s;
-        added.profile = hello.profile;
+        added.asked = added.profile = hello.profile;
         players_.push_back(std::move(added));
         player = &players_.back();
+        player->profile.name = free_name(*player);
         tell_others(*player, {.kind = Event::Kind::kJoined}, now_s, out);
         news = true;
     }
-    news = news || player->profile != hello.profile || player->conditions != hello.conditions;
-    player->profile = hello.profile;
+    if (player->asked != hello.profile) {
+        player->asked = player->profile = hello.profile;
+        player->profile.name = free_name(*player);
+        news = true;
+    }
+    news = news || player->conditions != hello.conditions;
     player->conditions = hello.conditions;
     player->heard_s = now_s;
     out.push_back({from, encode(Welcome{player->id, player->slot})});
     if (news) {
         send_roster(now_s, out);
     }
+}
+
+std::string Relay::free_name(const Player& player) const {
+    const std::string wanted = player.asked.name.empty() ? "PILOT" : player.asked.name;
+    std::string name = wanted;
+    for (int number = 2; std::ranges::any_of(
+             players_, [&](const Player& other) { return &other != &player && other.profile.name == name; });
+         ++number) {
+        const std::string ending = std::format(" ({})", number);
+        name = wanted.substr(0, kMaxNameBytes - ending.size()) + ending;
+    }
+    return name;
 }
 
 void Relay::pass_on(Player& from, const Say& say, double now_s, std::vector<Datagram>& out) {

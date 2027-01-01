@@ -2,6 +2,7 @@
 # one, so resource lookup is the same code path in both.
 add_executable(circuit main.cpp application.cpp airfield_scene.cpp landscape.cpp hud_layer.cpp
     map_layer.cpp
+    other_aircraft.cpp
     panel_layer.cpp
     hangar_scene.cpp
     cockpit.cpp)

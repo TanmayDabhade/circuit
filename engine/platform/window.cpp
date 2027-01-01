@@ -39,6 +39,10 @@ std::optional<input::Key> key_from_scancode(SDL_Scancode code) {
         return Key::kK;
     case SDL_SCANCODE_V:
         return Key::kV;
+    case SDL_SCANCODE_Y:
+        return Key::kY;
+    case SDL_SCANCODE_TAB:
+        return Key::kTab;
     case SDL_SCANCODE_W:
         return Key::kW;
     case SDL_SCANCODE_A:
@@ -107,6 +111,14 @@ std::optional<input::Key> key_from_scancode(SDL_Scancode code) {
         return Key::kPeriod;
     case SDL_SCANCODE_F3:
         return Key::kF3;
+    case SDL_SCANCODE_F5:
+        return Key::kF5;
+    case SDL_SCANCODE_F6:
+        return Key::kF6;
+    case SDL_SCANCODE_F7:
+        return Key::kF7;
+    case SDL_SCANCODE_F8:
+        return Key::kF8;
     case SDL_SCANCODE_F12:
         return Key::kF12;
     case SDL_SCANCODE_LSHIFT:
@@ -188,8 +200,19 @@ WindowEvents Window::poll(input::InputState& input) {
             input.release_all(std::chrono::nanoseconds(event.window.timestamp));
             SDL_CaptureMouse(false);
             break;
+        case SDL_EVENT_TEXT_INPUT:
+            input.add_text(event.text.text);
+            break;
         case SDL_EVENT_KEY_DOWN:
         case SDL_EVENT_KEY_UP:
+            if (event.key.down && SDL_TextInputActive(impl_->window.get())) {
+                if (event.key.key == SDLK_BACKSPACE) {
+                    input.add_text("\b");
+                } else if (event.key.key == SDLK_V && (event.key.mod & (SDL_KMOD_GUI | SDL_KMOD_CTRL)) != 0) {
+                    const std::unique_ptr<char, decltype(&SDL_free)> pasted(SDL_GetClipboardText(), SDL_free);
+                    input.add_text(pasted ? pasted.get() : "");
+                }
+            }
             // Cmd/Ctrl/Alt combinations belong to the system. Releases always count, or a key could stick.
             if (const auto key = key_from_scancode(event.key.scancode);
                 key &&
@@ -284,6 +307,22 @@ bool Window::fullscreen() const {
 void Window::toggle_fullscreen() {
     if (!SDL_SetWindowFullscreen(impl_->window.get(), !fullscreen())) {
         core::log_warning("Could not change fullscreen: {}", SDL_GetError());
+    }
+}
+
+void Window::accept_text(bool wanted) {
+    SDL_Window* const window = impl_->window.get();
+    if (wanted == SDL_TextInputActive(window)) {
+        return;
+    }
+    if (!(wanted ? SDL_StartTextInput(window) : SDL_StopTextInput(window))) {
+        core::log_warning("Could not change text input: {}", SDL_GetError());
+    }
+}
+
+void Window::copy_text(const std::string& text) {
+    if (!SDL_SetClipboardText(text.c_str())) {
+        core::log_warning("Could not copy to the clipboard: {}", SDL_GetError());
     }
 }
 

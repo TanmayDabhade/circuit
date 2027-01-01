@@ -23,16 +23,23 @@
 #include "game/map_layer.h"
 #include "game/map_tablet.h"
 #include "game/menu.h"
+#include "game/multiplayer.h"
+#include "game/online_view.h"
+#include "game/other_aircraft.h"
 #include "game/panel.h"
 #include "game/panel_layer.h"
 #include "game/step_input.h"
+#include "game/text_entry.h"
 #include "game/visor.h"
 #include "world/terrain_function.h"
 
+#include <algorithm>
+#include <array>
 #include <chrono>
 #include <cmath>
 #include <format>
 #include <glm/ext/matrix_transform.hpp>
+#include <glm/geometric.hpp>
 #include <glm/gtc/quaternion.hpp>
 #include <optional>
 #include <ratio>
@@ -220,6 +227,16 @@ core::Result<void> run_headless(const CommandLine& options, const FlightPlan& pl
     return controls.value().finish();
 }
 
+/// One key each, as in the old simulator.
+struct QuickCall {
+    input::Key key;
+    std::string_view text;
+};
+constexpr std::array<QuickCall, 4> kQuickCalls{{{input::Key::kF5, "Ready"},
+                                                {input::Key::kF6, "Taking off"},
+                                                {input::Key::kF7, "On final"},
+                                                {input::Key::kF8, "Good flight!"}}};
+
 /// Where the player goes next.
 enum class Next { kLaunchScreen, kFlight, kQuit };
 
@@ -246,6 +263,16 @@ private:
     core::Result<Next> launch_screen();
     core::Result<Next> fly();
     void save_changes();
+    /// What the player chose, for the others.
+    net::Profile profile() const;
+    net::Conditions conditions() const;
+    void update_multiplayer();
+    /// With the place, time and ship of the game with others, if there is one.
+    FlightPlan shared_plan();
+
+    /// Names over the other aircraft, the latest messages and the roster.
+    void show_others(OnlineOverlay& overlay, std::span<const OtherPilot> others, const AirfieldScene& scene,
+                     const rendering::CameraView& camera, bool show_roster) const;
 
     core::Result<rendering::Renderer> create_renderer(rendering::GraphicsQuality quality) const {
         return rendering::Renderer::create(
@@ -272,11 +299,22 @@ private:
     platform::HeadTracker head_tracker_; ///< Lives as long as the window, so macOS asks once.
     Settings saved_settings_;
     Logbook saved_logbook_;
+    Multiplayer multiplayer_;
     input::InputState input_;
 };
 
 core::Result<void> WindowedGame::run() {
     Next next = options_->skip_menu ? Next::kFlight : Next::kLaunchScreen;
+    launch_->set_team(options_->team);
+    if (options_->host) {
+        multiplayer_.host(profile(), conditions());
+    } else if (options_->join) {
+        launch_->set_invitation(*options_->join);
+        multiplayer_.join(*options_->join, profile(), conditions());
+    }
+    if (options_->host || options_->join) {
+        launch_->show(LaunchScreen::Page::kOnline);
+    }
     while (next != Next::kQuit) {
         const auto done = next == Next::kFlight ? fly() : launch_screen();
         save_changes();
@@ -308,6 +346,49 @@ void WindowedGame::save_changes() {
     }
 }
 
+net::Profile WindowedGame::profile() const {
+    return {net::cleaned(logbook_->callsign, net::kMaxNameBytes), launch_->team(),
+            launch_->plan().aircraft_id, launch_->plan().airport.ident};
+}
+
+net::Conditions WindowedGame::conditions() const {
+    return {static_cast<std::uint16_t>(launch_->plan().local_time.count()),
+            static_cast<std::uint8_t>(menu_.settings().clouds)};
+}
+
+void WindowedGame::update_multiplayer() {
+    if (net::Client* const client = multiplayer_.client()) {
+        client->set_profile(profile());
+        client->set_conditions(conditions());
+    }
+    multiplayer_.update();
+}
+
+FlightPlan WindowedGame::shared_plan() {
+    FlightPlan plan = launch_->plan();
+    plan.clouds = menu_.settings().clouds;
+    // After --join with a flight on the command line there was no time yet.
+    const auto until = Clock::now() + std::chrono::seconds(5);
+    while (multiplayer_.active() && multiplayer_.client()->roster().players.empty() && Clock::now() < until) {
+        multiplayer_.update();
+        std::this_thread::sleep_for(std::chrono::milliseconds(10));
+    }
+    const net::Client* const client = multiplayer_.client();
+    if (client == nullptr || client->roster().players.empty()) {
+        return plan;
+    }
+    plan.slot = client->slot();
+    plan.ship_time_s = multiplayer_.game_time_s().value_or(0.0);
+    if (!client->leads()) {
+        const net::Conditions& shared = client->roster().conditions;
+        plan.local_time = std::chrono::minutes(shared.local_time_min);
+        if (shared.clouds < kCloudCoverNames.size()) {
+            plan.clouds = static_cast<CloudCover>(shared.clouds);
+        }
+    }
+    return plan;
+}
+
 core::Result<Next> WindowedGame::launch_screen() {
     auto renderer = create_renderer(rendering::GraphicsQuality::kLow);
     if (!renderer) {
@@ -329,12 +410,32 @@ core::Result<Next> WindowedGame::launch_screen() {
         head_tracker_.listen(launch.settings().head_tracking_gain > 0.0);
         launch.offer_head_tracking(describe(head_tracker_.state()));
         const LaunchScreen::Page page_before = launch.page();
+        if (page_before == LaunchScreen::Page::kOnline) {
+            multiplayer_.look_around();
+        }
+        update_multiplayer();
+        launch.set_online(online_view(multiplayer_));
         const auto action = launch.update(input_, window_->pixel_size());
+        window_->accept_text(launch.wants_text());
         menu_.set_settings(launch.settings());
+        if (action == LaunchScreen::Action::kHost) {
+            multiplayer_.host(profile(), conditions());
+        } else if (action == LaunchScreen::Action::kJoin) {
+            multiplayer_.join(launch.invitation(), profile(), conditions());
+        } else if (action == LaunchScreen::Action::kJoinHere) {
+            multiplayer_.join_nearby(launch.nearby(), profile(), conditions());
+        } else if (action == LaunchScreen::Action::kLeave) {
+            multiplayer_.leave();
+        } else if (action == LaunchScreen::Action::kCopyInvitation) {
+            window_->copy_text(multiplayer_.code());
+        } else if (action == LaunchScreen::Action::kSay) {
+            multiplayer_.say(net::Say::Kind::kToAll, launch.take_message());
+        }
         if (action == LaunchScreen::Action::kQuit) {
             return Next::kQuit;
         }
         if (action == LaunchScreen::Action::kFly) {
+            window_->accept_text(false);
             return Next::kFlight;
         }
         if (action == LaunchScreen::Action::kFullscreen) {
@@ -381,13 +482,45 @@ core::Result<Next> WindowedGame::launch_screen() {
     }
 }
 
+void WindowedGame::show_others(OnlineOverlay& overlay, std::span<const OtherPilot> others,
+                               const AirfieldScene& scene, const rendering::CameraView& camera,
+                               bool show_roster) const {
+    constexpr double kTagsToM = 40'000.0;
+    constexpr double kNewsS = 12.0;
+    overlay.tags.clear();
+    for (const OtherPilot& other : others) {
+        const double away_m =
+            glm::distance(other.state.position_ecef_m, scene.displayed_state().position_ecef_m);
+        const auto at =
+            in_window(scene.combat_position(other.state.position_ecef_m), camera, window_->pixel_size());
+        if (at && away_m < kTagsToM) {
+            const AircraftChoice* const type = launch_->flyable(other.aircraft);
+            const std::string name = type == nullptr ? std::string() : type->name;
+            overlay.tags.push_back(
+                {*at, tag_text(other, name.substr(0, name.find(' ')), away_m), other.team});
+        }
+    }
+    overlay.news.clear();
+    const double now_s = Multiplayer::now_s();
+    for (const Multiplayer::News& each : multiplayer_.news()) {
+        if (now_s - each.time_s < (overlay.typed ? 5.0 * kNewsS : kNewsS)) {
+            overlay.news.push_back(each);
+        }
+    }
+    const net::Client* const client = multiplayer_.client();
+    overlay.show_roster = show_roster && client != nullptr;
+    if (client != nullptr) {
+        overlay.roster = client->roster();
+        overlay.own_id = client->id();
+    }
+}
+
 core::Result<Next> WindowedGame::fly() {
     const CommandLine& options = *options_;
     platform::Window& window = *window_;
     Menu& menu = menu_;
     input::InputState& input = input_;
-    FlightPlan plan = launch_->plan();
-    plan.clouds = menu.settings().clouds;
+    const FlightPlan plan = shared_plan();
 
     const Clock::time_point load_began = Clock::now();
     auto created_renderer = create_renderer(menu.settings().quality);
@@ -395,6 +528,10 @@ core::Result<Next> WindowedGame::fly() {
         return created_renderer.error();
     }
     rendering::Renderer& renderer = created_renderer.value();
+    auto online_layer = PanelLayer::load(renderer, *resources_, kOnlinePanels); // Under the rest.
+    if (!online_layer) {
+        return online_layer.error();
+    }
     auto map_layer = MapLayer::load(renderer, *resources_); // Before the menu, which covers it.
     if (!map_layer) {
         return map_layer.error();
@@ -406,6 +543,7 @@ core::Result<Next> WindowedGame::fly() {
     HudLayer& hud = created_hud.value();
     bool close_requested = false;
     const auto show_progress = [&](std::string_view what) {
+        update_multiplayer(); // Or the others would think that this player is gone.
         const platform::WindowEvents events = window.poll(input);
         close_requested = close_requested || events.close_requested;
         if (events.pixel_size_changed) {
@@ -506,6 +644,11 @@ core::Result<Next> WindowedGame::fly() {
     std::chrono::nanoseconds previous_input_time = platform::input_time();
     Next next = Next::kQuit;
     bool arm_clicked = false;
+    OtherAircraft other_aircraft(renderer, *resources_);
+    OnlineOverlay overlay;
+    std::string online_status = multiplayer_.status();
+    int landings_told = logbook_->landings;
+    Clock::time_point next_traffic = Clock::now();
 
     while (true) {
         // Read before polling: every key change up to this moment is then in this frame or an earlier one.
@@ -518,7 +661,24 @@ core::Result<Next> WindowedGame::fly() {
         if (events.close_requested) {
             break;
         }
-        // The frame that opens or closes the menu belongs to it, so no key counts twice.
+        update_multiplayer();
+        // The frame that opens or closes the menu belongs to it, so no key counts twice. So for the line of
+        // a message.
+        const bool writing = overlay.typed.has_value();
+        if (writing) {
+            type_into(*overlay.typed, input.typed(), net::kMaxTextBytes);
+            const bool send = input.pressed(input::Key::kEnter);
+            if (send && !overlay.typed->empty()) {
+                multiplayer_.say(overlay.to_team ? net::Say::Kind::kToTeam : net::Say::Kind::kToAll,
+                                 *overlay.typed);
+            }
+            if (send || input.pressed(input::Key::kEscape) || !multiplayer_.joined()) {
+                overlay.typed.reset();
+                window.accept_text(false);
+                step_input.resume(input);
+            }
+            input = input.without_keys();
+        }
         const bool in_menu = menu.is_open() || input.pressed(input::Key::kEscape);
         if (menu.is_open()) {
             const auto action = menu.update(input, window.pixel_size());
@@ -548,6 +708,7 @@ core::Result<Next> WindowedGame::fly() {
         } else if (input.pressed(input::Key::kEscape)) {
             menu.set_fullscreen(window.fullscreen());
             menu.open_pause(controls.value().may_restart());
+            step_input.resume(input); // The flight goes on if there are others, and nobody holds a key.
             hud.show_message({}, false);
         }
         if (!in_menu && input.pressed(input::Key::kM) && !(map.is_open() && input.down(input::Key::kShift))) {
@@ -555,9 +716,25 @@ core::Result<Next> WindowedGame::fly() {
             next_map = now;
         }
         const bool map_has_mouse = !in_menu && map.update(input, window.pixel_size());
+        // With others the flight goes on behind the menu.
+        const bool paused = in_menu && !multiplayer_.active();
         const input::InputState flight_input = in_menu         ? no_input
                                                : map_has_mouse ? input.without_mouse()
                                                                : input;
+        if (multiplayer_.joined()) {
+            if (flight_input.pressed(input::Key::kEnter) || flight_input.pressed(input::Key::kY)) {
+                overlay.typed = "";
+                overlay.to_team = flight_input.pressed(input::Key::kY);
+                window.accept_text(true);
+                step_input.resume(input);
+            }
+            for (const QuickCall& call : kQuickCalls) {
+                if (flight_input.pressed(call.key)) {
+                    multiplayer_.say(net::Say::Kind::kToAll,
+                                     std::format("{}, {}", call.text, plan.airport.ident));
+                }
+            }
+        }
         if (flight_input.pressed(input::Key::kH))
             show_panel = !show_panel;
         if (events.panel_closed)
@@ -606,7 +783,11 @@ core::Result<Next> WindowedGame::fly() {
         }
 
         if (flight_input.pressed(input::Key::kT) && !scene.flight().crash()) {
-            const auto reply = scene.call_tower();
+            std::vector<simulation::AircraftState> traffic;
+            for (const OtherPilot& other : multiplayer_.pilots()) {
+                traffic.push_back(other.state);
+            }
+            const auto reply = scene.call_tower(traffic);
             announcement = reply.text;
             calls.tower(reply.clearance);
             sound.open_radio();
@@ -639,7 +820,7 @@ core::Result<Next> WindowedGame::fly() {
             }
         }
 
-        const auto frame = scheduler.advance(in_menu ? std::chrono::nanoseconds(0) : elapsed);
+        const auto frame = scheduler.advance(paused ? std::chrono::nanoseconds(0) : elapsed);
         if (frame.dropped.count() > 0) {
             core::log_debug("Simulation skipped {} ms to catch up",
                             std::chrono::duration_cast<std::chrono::milliseconds>(frame.dropped).count());
@@ -677,6 +858,39 @@ core::Result<Next> WindowedGame::fly() {
                             simulation::kStepSeconds);
             }
         }
+        multiplayer_.fly(scene.flight().simulation().state(), scene.bay_opening(),
+                         scene.flight().crash().has_value(), frame.steps);
+        if (logbook_->landings != landings_told) {
+            landings_told = logbook_->landings;
+            multiplayer_.say(net::Say::Kind::kLanding, logbook_->recent.back().airport,
+                             logbook_->recent.back().score);
+        }
+        if (const auto ship_time_s = multiplayer_.game_time_s()) {
+            scene.set_ship_time(*ship_time_s);
+        }
+        if (std::string status = multiplayer_.status(); status != online_status) {
+            const net::Client* const client = multiplayer_.client();
+            online_status = std::move(status);
+            if (client == nullptr || client->status() == net::Client::Status::kReconnecting) {
+                announcement = online_status;
+                announced_until = now + kAnnouncementTime;
+                next_message = now;
+            }
+        }
+        std::vector<OtherPilot> others = multiplayer_.pilots();
+        for (OtherPilot& other : others) {
+            if (launch_->flyable(other.aircraft) == nullptr) {
+                other.aircraft = "f16c"; // From another game, or made up.
+            }
+        }
+        if (now >= next_traffic && now >= announced_until) {
+            next_traffic = now + std::chrono::seconds(1);
+            if (auto traffic = traffic_warning(scene.flight().simulation().state(), others)) {
+                announcement = std::move(*traffic);
+                announced_until = now + std::chrono::seconds(4);
+                next_message = now;
+            }
+        }
         if (commands.speed_brake != shown_commands.speed_brake ||
             commands.hook_down != shown_commands.hook_down) {
             const auto& has = scene.configuration();
@@ -696,7 +910,7 @@ core::Result<Next> WindowedGame::fly() {
         if (const auto shown = cockpit.show_hook(commands.hook_down); !shown) {
             return shown.error();
         }
-        const double volume = in_menu || scene.flight().crash() ? 0.0 : menu.settings().volume;
+        const double volume = paused || scene.flight().crash() ? 0.0 : menu.settings().volume;
         SoundState heard = sound_state(scene.configuration(), scene.flight().simulation().state(), volume);
         heard.helmet = camera.pilot() != nullptr ? 1.0 : 0.0;
         sound.set(heard);
@@ -732,12 +946,15 @@ core::Result<Next> WindowedGame::fly() {
             std::this_thread::sleep_for(kHiddenPollInterval);
             continue;
         }
-        scene.move_bays(in_menu ? 0.0 : std::chrono::duration<double>(elapsed).count());
+        scene.move_bays(paused ? 0.0 : std::chrono::duration<double>(elapsed).count());
         if (const auto moved = scene.present(frame.interpolation)) {
             camera.carry(*moved);
         }
         if (const auto updated = scene.update_landscape(Landscape::Wait::kNo); !updated) {
             return updated.error();
+        }
+        if (const auto drawn = other_aircraft.update(others, scene.render_frame()); !drawn) {
+            return drawn.error();
         }
         if (show_panel && now >= next_panel) {
             show_panel = window.show_panel(instrument_panel(scene.displayed_state()));
@@ -758,6 +975,11 @@ core::Result<Next> WindowedGame::fly() {
                 const auto point = ownship(opponent);
                 contacts.push_back(
                     {"BANDIT", point.position_km, point.heading_rad, point.altitude_ft, Side::kRed});
+            }
+            for (const OtherPilot& other : others) {
+                const Ownship there = ownship(other.state);
+                contacts.push_back({other.name, there.position_km, there.heading_rad, there.altitude_ft,
+                                    other.team == net::Team::kBlue ? Side::kBlue : Side::kRed});
             }
             const world::FieldFrame& ship = scene.carrier().ship;
             contacts.push_back({.callsign = "CVN",
@@ -795,8 +1017,10 @@ core::Result<Next> WindowedGame::fly() {
         renderer.set_light_transmission(visor.transmission());
         renderer.set_camera(camera.view());
         hud.show_combat(scene, camera.view(), !in_menu && !map.is_open());
+        show_others(overlay, others, scene, camera.view(), !in_menu && input.down(input::Key::kTab));
+        online_layer.value().update(online_panels(overlay, window.pixel_size()));
         scene.choose_detail();
-        const double elapsed_s = in_menu ? 0.0 : std::chrono::duration<double>(elapsed).count();
+        const double elapsed_s = paused ? 0.0 : std::chrono::duration<double>(elapsed).count();
         hands.follow(commands, elapsed_s);
         local_time_h += elapsed_s / 3600.0;
         update_cockpit(cockpit, scene, hands, camera, local_time_h, elapsed_s);
@@ -834,6 +1058,7 @@ core::Result<Next> WindowedGame::fly() {
     core::log_info("The flight ends after {} frames in {:.1f} s ({:.1f} fps)", frames_drawn, seconds,
                    frames_drawn / seconds);
     window.hide_panel();
+    window.accept_text(false);
     if (const auto finished = controls.value().finish(); !finished) {
         return finished.error();
     }

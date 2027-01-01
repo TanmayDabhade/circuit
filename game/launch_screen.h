@@ -5,6 +5,7 @@
 #include "game/chart.h"
 #include "game/flight_plan.h"
 #include "game/logbook.h"
+#include "game/online_view.h"
 #include "game/settings.h"
 #include "game/ui_panel.h"
 #include "world/carrier.h"
@@ -35,8 +36,14 @@ public:
         kFullscreen, ///< settings().fullscreen changed; so for the volume.
         kVolume,
         kQuit,
+        kHost,     ///< Open a game for others; so for the next ones.
+        kJoin,     ///< With invitation().
+        kJoinHere, ///< The game nearby() of the network.
+        kLeave,
+        kCopyInvitation,
+        kSay, ///< message().
     };
-    enum class Page { kMission, kAircraft, kPilot, kSetup };
+    enum class Page { kMission, kAircraft, kPilot, kSetup, kOnline };
 
     /// `world` and `logbook` must outlive it. `plan` is the first choice, with one of `aircraft`.
     LaunchScreen(const Settings& settings, FlightPlan plan, std::vector<AircraftChoice> aircraft,
@@ -49,6 +56,8 @@ public:
 
     const FlightPlan& plan() const { return plan_; }
     const AircraftChoice& aircraft() const;
+    /// Null for one that this game cannot draw, whatever somebody else says they fly.
+    const AircraftChoice* flyable(std::string_view id) const;
     /// Whether this aircraft can fly with this load.
     bool ready() const { return !obstacle().has_value(); }
     const Settings& settings() const { return settings_; }
@@ -57,6 +66,18 @@ public:
 
     /// Offers to follow the player's head on the setup page. `status` says how the headphones are doing.
     void offer_head_tracking(std::string_view status) { head_status_ = status; }
+
+    /// What the online page shows. Time of day, and the airfield when a game or a side is joined, follow it.
+    void set_online(OnlineView view);
+    /// Whether typing writes into a line now.
+    bool wants_text() const;
+    net::Team team() const { return team_; }
+    void set_team(net::Team team) { team_ = team; }
+    const std::string& invitation() const { return invitation_; }
+    void set_invitation(std::string_view code);
+    std::size_t nearby() const { return nearby_; }
+    /// What the player wrote, which empties the line.
+    std::string take_message();
 
     Page page() const { return page_; }
     void show(Page page);
@@ -84,6 +105,15 @@ private:
         kVisor,
         kClouds,
         kHeadTracking,
+        kName,
+        kTeam,
+        kHost,
+        kInvitation,
+        kJoin,
+        kJoinHere,
+        kCopy,
+        kLeave,
+        kMessage,
         kQuit,
         kFly,
     };
@@ -114,6 +144,11 @@ private:
     void describe_aircraft(const Layout& layout);
     void describe_pilot(const Layout& layout);
     void describe_setup(const Layout& layout);
+    void describe_online(const Layout& layout);
+    void describe_invitation(UiPanel& panel, float top);
+    /// A line to write into. Returns where the next line begins.
+    float text_line(UiPanel& panel, float top, Item item, std::string_view name, std::string_view text);
+    float button(UiPanel& panel, float top, Choice choice, std::string_view name, bool primary = false);
     /// Makes room on the screen for a panel between two points of the window.
     UiPanel& panel(glm::vec2 from, glm::vec2 to, bool glass = false);
     /// A line with a name and a value that has others before and after it. Returns where the next line
@@ -129,6 +164,13 @@ private:
     /// Back to the runway if the chosen aircraft does not fit the catapults.
     void leave_carrier_if_needed();
     void select_airport(std::size_t index);
+    /// With the friends, or at least not among the others.
+    void go_to_team();
+    /// The line that has the focus, if it is one to write into.
+    std::string* text();
+    std::optional<Action> write(std::string& line, const input::InputState& input);
+    /// Gives the focus back.
+    void leave_line();
     std::size_t airport_index() const;
     void use_map(const input::InputState& input);
     ChartView chart_view() const;
@@ -157,6 +199,12 @@ private:
     world::CarrierTrack track_ = world::CarrierTrack::off_sterling();
     world::MapPositionKm chart_centre_km_{0.0};
     double chart_width_km_ = 420.0;
+
+    OnlineView online_;
+    net::Team team_ = net::Team::kBlue;
+    std::string invitation_;
+    std::string message_;
+    std::size_t nearby_ = 0;
 
     Orbit orbit_;
     std::string head_status_; ///< Empty if this computer cannot follow a head.

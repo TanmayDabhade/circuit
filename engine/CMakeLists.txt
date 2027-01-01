@@ -17,10 +17,14 @@ add_library(circuit_net STATIC
     net/address.cpp
     net/client.cpp
     net/invitation.cpp
+    net/nearby_games.cpp
     net/protocol.cpp
     net/relay.cpp
-    net/track.cpp)
-target_link_libraries(circuit_net PUBLIC circuit_options glm::glm)
+    net/relay_host.cpp
+    net/track.cpp
+    net/udp_socket.cpp)
+find_package(Threads REQUIRED)
+target_link_libraries(circuit_net PUBLIC circuit_core PRIVATE Threads::Threads $<$<PLATFORM_ID:Windows>:ws2_32>)
 
 if(CIRCUIT_BUILD_APP)
     # SDL and Filament stay private: headers under engine/ do not expose them.

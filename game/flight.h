@@ -34,6 +34,11 @@ public:
 
     /// Back to the start. The next flight does not depend on the last.
     void restart();
+    /// The same from another start, on the same field.
+    void restart(const FlightStart& start) {
+        start_ = start;
+        restart();
+    }
     void update_stores(const simulation::AircraftConfiguration& c) {
         simulation_.update_stores(c.payload_mass_kg, c.aero.cd_zero, c.response.approach_m_s);
     }

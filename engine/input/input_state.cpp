@@ -5,6 +5,7 @@ namespace circuit::input {
 void InputState::begin_frame() {
     pressed_.fill(false);
     key_changes_.clear();
+    typed_.clear();
     axis_moved_.fill(false);
     axis_changes_.clear();
     mouse_motion_ = glm::vec2(0.0F);
@@ -17,6 +18,15 @@ InputState InputState::without_mouse() const {
     result.orbit_button_ = result.clicked_ = false;
     result.mouse_motion_ = {};
     result.wheel_ = 0.0F;
+    return result;
+}
+
+InputState InputState::without_keys() const {
+    InputState result = *this;
+    result.down_.fill(false);
+    result.pressed_.fill(false);
+    result.key_changes_.clear();
+    result.typed_.clear();
     return result;
 }
 

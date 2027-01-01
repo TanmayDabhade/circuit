@@ -42,6 +42,10 @@ public:
     bool show_panel(core::Image image);
     void hide_panel();
     void toggle_fullscreen();
+    /// While `wanted`, what is typed arrives as InputState::typed(), and Cmd+V or Ctrl+V pastes.
+    void accept_text(bool wanted);
+    /// Puts text where other programs can paste it from.
+    void copy_text(const std::string& text);
     bool fullscreen() const;
     void set_title(const std::string& title);
 

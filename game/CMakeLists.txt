@@ -38,6 +38,9 @@ add_library(circuit_game_logic STATIC
     hud.cpp
     detail_level.cpp
     menu.cpp
+    multiplayer.cpp
+    online_view.cpp
+    text_entry.cpp
     orbit_camera.cpp
     panel.cpp
     head_tracking.cpp
@@ -58,7 +61,7 @@ add_library(circuit_game_logic STATIC
     tower.cpp
     visor.cpp
     warnings.cpp)
-target_link_libraries(circuit_game_logic PUBLIC circuit_aircraft circuit_core circuit_simulation circuit_world)
+target_link_libraries(circuit_game_logic PUBLIC circuit_aircraft circuit_core circuit_net circuit_simulation circuit_world)
 
 if(CIRCUIT_BUILD_APP)
     include(Application.cmake)

@@ -5,6 +5,8 @@
 #include <cstddef>
 #include <glm/vec2.hpp>
 #include <span>
+#include <string>
+#include <string_view>
 #include <vector>
 
 namespace circuit::input {
@@ -52,7 +54,13 @@ enum class Key {
     kJ,
     kK,
     kV,
+    kY,
+    kTab,
     kF3,
+    kF5,
+    kF6,
+    kF7,
+    kF8,
     kF12,
     kShift,
     kEnter,
@@ -90,6 +98,8 @@ public:
         clicked_ = clicked_ || (down && !orbit_button_);
         orbit_button_ = down;
     }
+    /// Text that was typed or pasted, as the keyboard layout has it. A backspace is the character '\b'.
+    void add_text(std::string_view text) { typed_ += text; }
     void set_pointer(glm::vec2 position_px) { pointer_px_ = position_px; }
     void add_mouse_motion(glm::vec2 points) { mouse_motion_ += points; }
     void add_wheel(float steps) { wheel_ += steps; }
@@ -107,7 +117,10 @@ public:
     /// The same without buttons, motion and wheel of the mouse, for when something over the picture uses
     /// them.
     InputState without_mouse() const;
+    /// The same without keys and text, for when they write something. Sticks, levers and the mouse stay.
+    InputState without_keys() const;
 
+    const std::string& typed() const { return typed_; }
     /// What happened to the keys in this frame, in order. Key repeat is left out.
     std::span<const KeyChange> key_changes() const { return key_changes_; }
     /// -1, 0 or 1 from a pair of keys.
@@ -133,6 +146,7 @@ private:
     std::array<bool, static_cast<std::size_t>(Key::kCount)> down_{};
     std::array<bool, static_cast<std::size_t>(Key::kCount)> pressed_{};
     std::vector<KeyChange> key_changes_;
+    std::string typed_;
     std::array<float, static_cast<std::size_t>(Axis::kCount)> axes_{};
     std::array<bool, static_cast<std::size_t>(Axis::kCount)> axis_moved_{};
     std::vector<AxisChange> axis_changes_;

@@ -3,9 +3,9 @@
 A native flight simulator for macOS and Windows, written in C++20. The goal of the first full release is one complete
 circuit: start, taxi, take off, fly the pattern and land.
 
-The launch screen has four pages, on the keys `1` to `4`: **Mission** with a map to pick the airfield from and a picture of
-it, **Aircraft** with the 3D model and what hangs on its stations, **Pilot** with your grade and logbook, and
-**Setup**. **Fly**, or Enter, loads the airport and the world. The aircraft starts on the runway in chase view. Hold `=` to
+The launch screen has five pages, on the keys `1` to `5`: **Mission** with a map to pick the airfield from and a picture of
+it, **Aircraft** with the 3D model and what hangs on its stations, **Pilot** with your grade and logbook, **Setup**, and
+**Online** for flying with friends. **Fly**, or Enter, loads the airport and the world. The aircraft starts on the runway in chase view. Hold `=` to
 reach full throttle, then hold **Down Arrow** to pull back. The nose rises as airspeed builds. Ease off after liftoff.
 Press `8` to return to chase view. `Circuit --airport BSTR --start air` skips the launch screen and begins in level
 flight, `--start stand` on the apron, and `--aircraft f18c --start carrier` on the catapult of the ship: hold `=` until it fires, then Down.
@@ -18,6 +18,17 @@ Fields with runways of 2,400 m or longer have two parallel runways. The tower, t
 aids use the one nearest the apron. Use the end links to taxi manually to the other. Green lights mark
 taxiway A and blue lights mark the edges. The striped MX areas at each end of the apron have stationary
 support vehicles. These are scenery and do not perform repairs or refuelling.
+
+### Flying with friends
+
+One of you opens the **Online** page (`5`), chooses a team and clicks **Host a game**, then **Copy invitation**, and sends the code.
+The others paste it on the same page with Cmd+V or Ctrl+V and click **Join**. Games in the same network are also listed there, without a
+code. Then everybody picks an aircraft and a field and presses Fly. Up to 16 can fly together, on two teams.
+
+In flight, `Enter` writes to all, `Y` to your team, `F5` to `F8` send a quick call, and `Tab` shows who is there. The names of the others
+stand over their aircraft and on the map (`M`) in the colour of their team. Players cannot collide with or hit each other.
+
+The host's computer must be reachable: in the same network this works by itself, from the internet only through a VPN that all share.
 
 ### Flight audio
 
