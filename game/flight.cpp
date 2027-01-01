@@ -2,6 +2,7 @@
 
 #include "game/flight_step.h"
 #include "simulation/simulation_clock.h"
+#include "world/carrier.h"
 
 #include <algorithm>
 #include <cmath>
@@ -51,6 +52,12 @@ std::optional<CrashCause> Flight::judge_step(const simulation::SurfaceQuery& gro
     const simulation::GeodeticPosition position = simulation::geodetic_from_ecef(now.position_ecef_m);
     const simulation::SurfaceSample below = ground.sample(position);
 
+    const bool on_deck = deck != nullptr && below.kind == simulation::SurfaceKind::kDeck;
+    if (on_deck && wire_ == 0 && std::ranges::any_of(simulation_.events().events(), [](const auto& event) {
+            return event.kind == simulation::SimulationEventKind::kCableCaught;
+        })) {
+        wire_ = wire_caught(*deck);
+    }
     for (const simulation::SimulationEvent& event : simulation_.events().events()) {
         if (event.kind != simulation::SimulationEventKind::kSurfaceContact) {
             continue;
@@ -59,18 +66,26 @@ std::optional<CrashCause> Flight::judge_step(const simulation::SurfaceQuery& gro
             return cause;
         }
         if (airborne_s_ >= kFlownS) {
-            const bool on_deck = deck != nullptr && below.kind == simulation::SurfaceKind::kDeck;
             const world::FieldFrame& strip = on_deck ? *deck : runway_;
             double offset = strip.position_to_local(now.position_ecef_m).x;
             if (below.kind == simulation::SurfaceKind::kRunway &&
                 std::abs(offset - start_.parallel_m) < std::abs(offset))
                 offset -= start_.parallel_m;
-            landing_ = Landing{event.value, offset, 0, on_deck};
+            landing_ = Landing{event.value, offset, 0, on_deck, 0};
             landing_open_ = true;
         }
         if (landing_open_ && landing_) {
             Landing& landing = *landing_;
             landing.sink_m_s = std::max(landing.sink_m_s, event.value);
+        }
+    }
+    if (landing_open_ && landing_) {
+        Landing& landing = *landing_;
+        if (landing.on_deck) {
+            landing.wire = wire_;
+            landing.score =
+                pass_score(grade_pass(landing.wire, landing.sink_m_s, landing.centreline_offset_m));
+        } else {
             landing.score = landing_score(landing.sink_m_s, landing.centreline_offset_m);
         }
     }
@@ -78,6 +93,9 @@ std::optional<CrashCause> Flight::judge_step(const simulation::SurfaceQuery& gro
     if (airborne_s_ >= kFlownS) {
         has_flown_ = true;
         landing_open_ = false;
+        if (now.cable_braking_m_s2 == 0.0) {
+            wire_ = 0;
+        }
     }
 
     const simulation::AircraftConfiguration& aircraft = simulation_.configuration();
@@ -98,11 +116,24 @@ std::optional<CrashCause> Flight::judge_step(const simulation::SurfaceQuery& gro
     return std::nullopt;
 }
 
+int Flight::wire_caught(const world::FieldFrame& deck) const {
+    const simulation::AircraftState& now = simulation_.state();
+    const auto& hook = simulation_.configuration().hook;
+    if (!hook) {
+        return 0;
+    }
+    const glm::dvec3 tip_ecef_m = now.position_ecef_m + now.ecef_from_body * hook->tip_body_m;
+    // The frame has its origin in the middle of the landing area and -Z along it.
+    return 1 + world::carrier::nearest_wire(world::carrier::landing_length_m() / 2.0 -
+                                            deck.position_to_local(tip_ecef_m).z);
+}
+
 void Flight::restart() {
     simulation_.reset(start_.state);
     airborne_s_ = 0.0;
     has_flown_ = false;
     landing_open_ = false;
+    wire_ = 0;
     crash_.reset();
     landing_.reset();
 }

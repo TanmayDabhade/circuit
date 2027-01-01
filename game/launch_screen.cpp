@@ -1,6 +1,7 @@
 #include "game/launch_screen.h"
 
 #include "aircraft/stores.h"
+#include "game/flight_rules.h"
 #include "game/key_list.h"
 #include "game/text_canvas.h"
 #include "world/airport_layout.h"
@@ -543,7 +544,12 @@ void LaunchScreen::describe_pilot(const Layout& at) {
     }
     for (std::size_t i = book.recent.size(); i-- > 0;) {
         const LogEntry& entry = book.recent[i];
-        log.text({c, top}, 0.9F * c, entry.airport, kText);
+        log.text({c, top}, 0.9F * c,
+                 entry.wire ? std::format(
+                                  "{} {}", entry.airport,
+                                  name_of(grade_pass(*entry.wire, entry.sink_m_s, entry.centreline_offset_m)))
+                            : entry.airport,
+                 kText);
         if (entry.crashed) {
             log.text_right({ends[2], top}, 0.9F * c, "AIRCRAFT LOST", kRed);
         } else {

@@ -75,6 +75,11 @@ DeckPositionM from_landing_area(double along_m, double right_m) {
     return DeckPositionM(kLandingStartM, 0.0) + ahead * along_m + right * right_m;
 }
 
+int nearest_wire(double along_m) {
+    return static_cast<int>(
+        std::clamp(std::round((along_m - kFirstWireM) / kWireSpacingM), 0.0, kWires - 1.0));
+}
+
 double landing_length_m() {
     // The left edge runs at 9 degrees into the port edge of the deck, which is straight there.
     const DeckPositionM left = from_landing_area(0.0, -kLandingWidthM / 2.0);

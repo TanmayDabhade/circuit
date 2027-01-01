@@ -126,6 +126,59 @@ int landing_score(double sink_m_s, double centreline_offset_m) {
     return static_cast<int>(std::lround(std::max(score, 0.0)));
 }
 
+PassGrade grade_pass(int wire, double sink_m_s, double centreline_offset_m) {
+    if (wire == 0) {
+        return PassGrade::kBolter;
+    }
+    struct Row {
+        PassGrade grade;
+        int first_wire, last_wire;
+        double least_sink_m_s, most_sink_m_s, offset_m;
+    };
+    // Estimated. The glide slope ends at the third wire with a sink of 3 to 4 m/s, depending on the weight.
+    constexpr Row kRows[] = {{PassGrade::kPerfect, 3, 3, 2.5, 4.5, 1.0},
+                             {PassGrade::kOk, 2, 3, 2.0, 5.5, 2.5},
+                             {PassGrade::kFair, 2, 4, 1.0, 6.5, 5.0}};
+    const auto* row = std::ranges::find_if(kRows, [&](const Row& limits) {
+        return wire >= limits.first_wire && wire <= limits.last_wire && sink_m_s >= limits.least_sink_m_s &&
+               sink_m_s <= limits.most_sink_m_s && std::abs(centreline_offset_m) <= limits.offset_m;
+    });
+    return row == std::end(kRows) ? PassGrade::kNoGrade : row->grade;
+}
+
+std::string_view name_of(PassGrade grade) {
+    switch (grade) {
+    case PassGrade::kPerfect:
+        return "PERFECT";
+    case PassGrade::kOk:
+        return "OK";
+    case PassGrade::kFair:
+        return "FAIR";
+    case PassGrade::kBolter:
+        return "BOLTER";
+    case PassGrade::kNoGrade:
+        return "NO GRADE";
+    }
+    return "";
+}
+
+int pass_score(PassGrade grade) {
+    // 200 for each of the Navy's points: 5, 4, 3, 2.5 and 2.
+    switch (grade) {
+    case PassGrade::kPerfect:
+        return 1000;
+    case PassGrade::kOk:
+        return 800;
+    case PassGrade::kFair:
+        return 600;
+    case PassGrade::kBolter:
+        return 500;
+    case PassGrade::kNoGrade:
+        return 400;
+    }
+    return 0;
+}
+
 std::string_view landing_quality(double sink_m_s) {
     const double feet_per_minute = sink_m_s / kFeetPerMinute;
     if (feet_per_minute < 250.0) {

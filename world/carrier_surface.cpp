@@ -51,9 +51,7 @@ CarrierSurface::arresting_cable(const simulation::GeodeticPosition& position) co
     const glm::dvec2 from_start = deck_from_ship(*place) - carrier::from_landing_area(0.0);
     const double along_m =
         glm::dot(from_start, carrier::from_landing_area(1.0) - carrier::from_landing_area(0.0));
-    const double wire = std::clamp(std::round((along_m - carrier::kFirstWireM) / carrier::kWireSpacingM), 0.0,
-                                   carrier::kWires - 1.0);
-    const double wire_m = carrier::kFirstWireM + wire * carrier::kWireSpacingM;
+    const double wire_m = carrier::kFirstWireM + carrier::nearest_wire(along_m) * carrier::kWireSpacingM;
     const double half_m = carrier::kLandingWidthM / 2.0;
     return simulation::ArrestingCable{
         .from_ecef_m = carrier_.deck_to_ecef(carrier::from_landing_area(wire_m, -half_m)),

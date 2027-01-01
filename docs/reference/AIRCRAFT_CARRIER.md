@@ -73,10 +73,25 @@ With the hook down and the ship nearer than the airport of the flight, the head-
 at the end of the hook. Full deflection is 6 degrees to the side and 1.4 in height, received within 20 degrees and 20 NM. Only the
 range has a source [9]; the angles are estimated.
 
+## Grades
+
+The logbook grades a pass at the ship instead of scoring it as a landing on a runway, where a firm touchdown costs points: nobody flares
+over a deck. The limits are **estimated**; the worst of the three decides.
+
+| Grade | Navy's points [12] | Ours | Wire | Sink | From the centreline |
+| --- | --- | --- | --- | --- | --- |
+| Perfect (the Navy's underlined OK) | 5 | 1,000 | 3 | 2.5 to 4.5 m/s | up to 1 m |
+| OK | 4 | 800 | 2 or 3 | 2 to 5.5 m/s | up to 2.5 m |
+| Fair | 3 | 600 | 2 to 4 | 1 to 6.5 m/s | up to 5 m |
+| Bolter: no wire | 2.5 | 500 | | | |
+| No grade | 2 | 400 | any | harder or softer | farther |
+
+A real officer grades the whole approach, we only its end. A wave-off (1 point) is not noticed, and a cut pass (0) is a crash here.
+
 ## Not simulated
 
 Steam, blast deflectors that rise, the sound of the catapult, wind, waves that move the ship, the burble behind it, an officer who talks the pilot down, other ships and aircraft on deck, a bolter's
-touch on the throttle, and a tower on the ship. One can taxi off the edge. Landings still get points as on a runway.
+touch on the throttle, and a tower on the ship. One can taxi off the edge.
 
 ## Sources
 
@@ -93,3 +108,4 @@ touch on the throttle, and a tower on the ship. One can taxi off the edge. Landi
 9. https://navyaviation.tpub.com/14342A/Automatic-Landing-System-238.html
 10. https://navyaviation.tpub.com/14310/css/Chapter-4-Steam-Powered-Catapults-135.htm
 11. https://en.wikipedia.org/wiki/Aircraft_catapult, as quoted by a search.
+12. https://navyflightmanuals.tpub.com/P-1238/Grading-Passes-19.htm, as quoted by a search.
