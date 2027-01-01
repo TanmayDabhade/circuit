@@ -145,6 +145,8 @@ Version 0.0.1 is not tagged or released. It waits for validation on Windows.
 
 ### Fixed
 
+- Looking up the edge of the carrier's deck read one place before a list. Only debug builds on Windows noticed, and their tests then waited
+  for a click for hours. Every test now has a time limit, and on Windows such a stop goes to the log.
 - The throttle of the F-16C went through the edge of the cockpit at every setting. Its arm now bends inwards, and a gloved finger
   fits between the grip and the rail. The levers of the other jets have that room too.
 - Shapes of the jets: smooth canopy rims instead of a few straight bars, smoky instead of brown glass on the F-22A and the F-35A, inlet bumps of the
