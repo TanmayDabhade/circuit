@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstddef>
 #include <glm/geometric.hpp>
 
 namespace circuit::world {
@@ -37,10 +38,12 @@ constexpr std::array<EdgePoint, 8> kStarboard{{{0.0, 22.0},
 constexpr double kLandingStartM = 6.0; ///< Of its centreline at the stern, to starboard. Estimated.
 
 double side_at(std::span<const EdgePoint> edge, double forward_m) {
-    const auto next =
-        std::ranges::find_if(edge.subspan(1), [&](const EdgePoint& p) { return p.forward_m >= forward_m; });
-    const EdgePoint& b = *next;
-    const EdgePoint& a = *(next - 1);
+    std::size_t next = 1;
+    while (next + 1 < edge.size() && edge[next].forward_m < forward_m) {
+        ++next;
+    }
+    const EdgePoint& b = edge[next];
+    const EdgePoint& a = edge[next - 1];
     return std::lerp(a.side_m, b.side_m, (forward_m - a.forward_m) / (b.forward_m - a.forward_m));
 }
 
