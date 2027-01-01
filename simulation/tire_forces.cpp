@@ -6,6 +6,10 @@
 
 namespace circuit::simulation {
 namespace {
+/// Of a wheel's grip that full brake uses. A locked wheel has none left to keep it straight, so anti-skid
+/// systems, and pilots without one, brake a little less. The share is estimated.
+constexpr double kBrakeShare = 0.9;
+
 struct Contact {
     glm::dvec3 forward;
     glm::dvec3 right;
@@ -33,9 +37,10 @@ TireResult resolve_tires(const std::array<StrutInput, 3>& gear, const std::array
             steer = std::atan2(glm::dot(velocity, right), glm::dot(velocity, forward));
         }
         const double grip = p.grip[i] * support[i].normal_n;
-        contacts[i] = {std::cos(steer) * forward + std::sin(steer) * right,
-                       std::cos(steer) * right - std::sin(steer) * forward, grip,
-                       std::min(grip, brakes[i] * grip + p.rolling_coefficient * support[i].normal_n)};
+        contacts[i] = {
+            std::cos(steer) * forward + std::sin(steer) * right,
+            std::cos(steer) * right - std::sin(steer) * forward, grip,
+            std::min(grip, brakes[i] * kBrakeShare * grip + p.rolling_coefficient * support[i].normal_n)};
     }
     TireResult result;
     // P05: solve wheel velocities rather than imposing a heading rate. Each projected

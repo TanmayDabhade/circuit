@@ -50,6 +50,20 @@ void rotate_on_runway(const AircraftConfiguration& c, AircraftState& s, const En
     rate += kStepSeconds * (authority * balance + 3 * (target - rate));
 }
 
+// Fin and rudder on the runway: the yaw response of flight.rs step_air, as a moment that grows with dynamic
+// pressure. Without it nothing holds the nose straight once the brakes have moved the weight onto the nose
+// wheel.
+void steer_by_air_on_runway(const AircraftConfiguration& c, AircraftState& s, const EnvironmentState& air,
+                            double speed_m_s) {
+    if (!c.ground_rig || c.response.reference_m_s <= 0)
+        return;
+    const double ratio = std::min(speed_m_s / c.response.reference_m_s, 1.5);
+    const double pressure = ratio * ratio * air.air_density_kg_m3 / 1.225;
+    const double yaw = (s.rudder * c.response.yaw_rad_s + 2.2 * s.sideslip_rad) * ratio;
+    auto& rate = s.angular_velocity_body_rad_s.y;
+    rate += kStepSeconds * 4 * pressure * (-yaw - rate);
+}
+
 void advance_pose(AircraftState& state, double dt) {
     state.position_ecef_m += state.velocity_ecef_m_s * dt;
 
@@ -131,13 +145,15 @@ void AircraftSimulation::step(const AircraftControls& controls, const Environmen
         acceleration += applied;
         state.load_factor =
             glm::dot(applied, state.ecef_from_body * glm::dvec3(0, 1, 0)) / kStandardGravityM_s2;
-        if (state.on_ground)
+        if (state.on_ground) {
             rotate_on_runway(configuration_, state, environment, acceleration,
                              -gravity_ecef / kStandardGravityM_s2, total_kg);
-        else
+            steer_by_air_on_runway(configuration_, state, environment, loads.speed_m_s);
+        } else {
             advance_rates(configuration_, state, environment, loads, acceleration,
                           -gravity_ecef / kStandardGravityM_s2, kStandardGravityM_s2,
                           1.0 / glm::length(state.position_ecef_m), kStepSeconds, state.since_liftoff_s);
+        }
     }
 
     // Semi-implicit Euler: velocity first, then position with the new velocity.

@@ -15,7 +15,12 @@ struct CircuitPosition {
     double speed_m_s = 0.0;
     double gear_extension = 1.0;
     bool on_ground = true;
+    double mass_kg = 0.0; ///< Zero if not known: then the guide uses the speeds of the definition.
 };
+
+/// The speed of the final approach. A jet is landed at one angle of attack, so the speed follows the weight;
+/// the definition has it for a quarter of the fuel. Light aircraft are flown at the speed in their handbook.
+double approach_speed_m_s(const simulation::AircraftConfiguration& aircraft, double mass_kg);
 
 /// What to fly now.
 struct CircuitTarget {
@@ -49,20 +54,23 @@ public:
 
 private:
     double glide_path_m() const;
+    /// The speeds, and the sizes that follow from them.
+    void set_approach_speed(double approach_m_s);
 
+    simulation::AircraftConfiguration aircraft_;
     double half_runway_m_;
     double runway_heading_rad_;
     double elevation_m_;
-    double approach_m_s_;
-    double rotation_m_s_;
     bool jet_;
     bool retractable_gear_;
     bool flap_lever_;
-    double cruise_m_s_;
-    double turn_radius_m_;
-    double width_m_;
     double height_m_;
-    double final_m_; ///< Length of the straight final leg, to the threshold.
+    double approach_m_s_ = 0.0;
+    double rotation_m_s_ = 0.0;
+    double cruise_m_s_ = 0.0;
+    double turn_radius_m_ = 0.0;
+    double width_m_ = 0.0;
+    double final_m_ = 0.0; ///< Length of the straight final leg, to the threshold.
 
     Leg leg_ = Leg::kTakeoff;
     CircuitPosition now_;

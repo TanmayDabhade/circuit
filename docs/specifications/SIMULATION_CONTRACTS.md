@@ -80,6 +80,8 @@ With gear down, sweep unloaded tire paths to the earliest hit. Apply wheel react
 remaining time and on subsequent supported ticks. The suspension controls roll and reacts to pitch on the
 runway. Back stick commands rotation above 85% of the estimated rotation speed. The estimate
 uses forward airspeed, current mass, air density, flap lift and the configured pitch limit.
+On the runway fin and rudder turn the aircraft as in the air, weighted with the dynamic pressure, so that it stays straight at
+speed. Full brake uses 90% of a wheel's grip, like an anti-skid system; the rest holds it sideways. That share is estimated.
 The main wheels unload as lift and thrust build. Wheel release preserves velocity.
 The state tracks seconds since liftoff up to three seconds for the pitch gain transition.
 Crash classification remains pending.

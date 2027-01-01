@@ -110,6 +110,10 @@ Version 0.0.1 is not tagged or released. It waits for validation on Windows.
 
 ### Fixed
 
+- A touch of the pedals under full brakes no longer spins a jet around on the runway. Full brakes leave the wheels some grip to steer
+  with, and the fin keeps the nose straight at speed.
+- The guide gave every jet one approach speed, however heavy. Now it follows the weight: with full bombs the F-35A was sent
+  down final below its stall speed. Its approach speed is the published 152 knots now, not 136, and that of the F-22A 146.
 - The guide gave heights above the airfield, while the altimeter shows them above the sea. Whoever followed it came in low: by 150 ft
   at Halden, by 2,950 ft at Kamen.
 - The guide said "lined up" up to 40 m beside the runway's line, also over the threshold. It turned onto final too late for the
