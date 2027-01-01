@@ -38,8 +38,8 @@ pod_low = curve([(8.9, 1.28), (9.4, 1.12), (11.0, 1.08), (12.4, 1.16), (13.7, 1.
 pod_power = line([(8.9, 2.9), (12.0, 3.0), (15.95, 2.0)])
 POD_END = 15.95
 
-LEX = [(3.35, 0.50), (3.6, 0.74), (4.0, 0.93), (4.8, 0.97), (5.7, 1.03), (6.6, 1.19), (7.6, 1.36), (8.75, 1.36), (10.2, 1.28), (11.4, 1.05)]
-lex_y = curve([(3.35, 2.24), (5.0, 2.32), (8.0, 2.40), (10.2, 2.41), (11.4, 2.42)])
+LEX = [(3.05, 0.50), (3.3, 0.58), (3.6, 0.69), (4.0, 0.82), (4.4, 0.91), (4.8, 0.97), (5.7, 1.03), (6.6, 1.19), (7.6, 1.36), (8.75, 1.36), (10.2, 1.28), (11.4, 1.05)]
+lex_y = curve([(3.05, 2.20), (3.35, 2.24), (5.0, 2.32), (8.0, 2.40), (10.2, 2.41), (11.4, 2.42)])
 
 WING_LE = [(1.0, 8.62), (1.36, 8.75), (5.5, 10.85)]
 WING_TE = [(1.0, 12.90), (5.5, 12.68)]
@@ -226,8 +226,9 @@ FROM_ABOVE = lambda p: (p[0], p[2] + ORIGIN_S)
 BRAKE = [(0.36, 11.85), (0.24, 13.35), (-0.24, 13.35), (-0.36, 11.85)]  # w, s.
 
 
-def canopy_outline():
+def canopy_outline(detail=0):
     half = [(0.0, 3.02), (0.18, 3.07), (0.32, 3.22), (0.43, 3.65), (0.49, 4.4), (0.505, 5.1), (0.47, 5.8), (0.35, 6.3), (0.0, 6.55)]
+    half = af.smooth_outline(half, detail)
     return half + [(-w, s) for w, s in half[-2:0:-1]]
 
 
@@ -267,6 +268,17 @@ def build(detail, report):
     pod.fan(ducts[-1][::-1], "dark")
     pod.fan(ducts[-1], "dark")
 
+    # The plate between fuselage and inlet, which keeps the slow air near the skin out of the engine.
+    splitter = Shape()
+    plate = lambda w: [at(w, 2.20, 8.00), at(w, 1.42, 8.22), at(w, 1.36, 9.20), at(w, 2.26, 9.20)]
+    outer, inner = plate(0.685), plate(0.665)
+    splitter.fan(outer[::-1], "skin")
+    splitter.fan(inner, "skin")
+    for i in range(4):
+        splitter.quad(inner[i], outer[i], outer[(i + 1) % 4], inner[(i + 1) % 4], "skin")
+        splitter.quad(inner[i], inner[(i + 1) % 4], outer[(i + 1) % 4], outer[i], "skin")
+    pod += splitter
+
     # --- Doors, cut from the skin
     down = (0.0, -1.0, 0.0)
     half, start, stop = NOSE_DOOR[1][0], NOSE_DOOR[0][1], NOSE_DOOR[2][1]
@@ -291,10 +303,11 @@ def build(detail, report):
     nozzle.rings([pod_section(POD_END, around), circle(POD_END + 0.03, 0.415)], "metal", closed=True)
     nozzle.rings([circle(s, r) for s, r in ((15.98, 0.415), (16.2, 0.40), (16.45, 0.355), (16.66, 0.305))], "nozzle", closed=True)
     inside = Shape()
-    inside.rings([circle(s, r) for s, r in ((16.66, 0.305), (16.66, 0.285), (16.3, 0.30), (15.6, 0.36))][1:], "hot", closed=True)
+    inside.rings([circle(s, r) for s, r in ((16.66, 0.305), (16.66, 0.285), (16.3, 0.30), (15.6, 0.40), (14.7, 0.38))][1:], "hot", closed=True)
     nozzle.rings([circle(16.66, 0.305), circle(16.662, 0.285)], "nozzle", closed=True)
     nozzle += inside
-    nozzle.fan(circle(15.6, 0.36)[::-1], "hot")
+    nozzle.fan(circle(14.7, 0.38)[::-1], "dark")
+    nozzle += af.flame_holder(middle(14.95), 0.36, around)
     fixed.triangles += nozzle.triangles + nozzle.mirrored().triangles
 
     # --- Wings and tails
@@ -353,7 +366,7 @@ def build(detail, report):
     made.others["Speed_Brake"] = (shape, *rest)
 
     # --- Canopy
-    hole = canopy_outline()
+    hole = canopy_outline(detail)
     fore.cut(hole, FROM_ABOVE, (0.0, 1.0, 0.0))
     fixed.triangles += fore.triangles
 
@@ -373,10 +386,12 @@ def build(detail, report):
     fixed.triangles += tub.triangles + tub.reversed().triangles
     glass_top = curve([(3.02, 2.655), (3.6, 2.88), (4.1, 3.09), (4.65, 3.29), (5.2, 3.39), (5.8, 3.36), (6.4, 3.22), (6.9, 3.10)])
     # The frame of the glass reaches further back than the opening, over the hump of the spine.
-    half_w = line(sorted((s, w) for w, s in hole if w >= 0 and s < 6.0) + [(6.4, 0.38), (6.95, 0.27)])
+    half_w = curve(sorted((s, w) for w, s in canopy_outline(2) if w >= 0 and s < 6.0) + [(6.4, 0.38), (6.95, 0.27)])
+    near = sorted((s, w) for w, s in hole if w >= 0 and s < 3.7)
+    half_w = lambda s, far=half_w, close=line(near): close(s) if s < near[-1][0] else far(s)
     rows = []
     n = count(14, 6)
-    for s in af.with_breaks(spread(3.02, 6.95, count(22, 9)), [4.62]):
+    for s in af.with_breaks([s for s, _ in near] + spread(near[-1][0], 6.95, count(20, 8))[1:], [4.62]):
         w = max(half_w(s), 0.004)
         base = skin_y(w, s)
         top = max(glass_top(s), base + 0.002)
@@ -395,9 +410,8 @@ def build(detail, report):
     fixed.fan(rows[-1][1][::-1], "frame")
     if detail < 2:
         rails = {side: [row[0 if side < 0 else -1] for _, row in rows] for side in (-1, 1)}
-        pieces = [pair for chain in (*rails.values(), bow, rows[-1][1]) for pair in zip(chain, chain[1:])]
-        for p, q in pieces:
-            fixed += rod(p, q, 0.022, "frame", 6 if detail == 0 else 4)
+        for path, across in ((rails[-1][::-1] + rails[1][1:], (0.0, 1.0, 0.0)), (bow, (0.0, 0.0, 1.0)), (rows[-1][1], (0.0, 0.0, 1.0))):
+            fixed += af.tube(path, 0.022, "frame", 6 if detail == 0 else 4, across=across)
 
     # --- Landing gear
     # Nose: forward into its bay, straight up. Two wheels and the bar that hooks on the catapult.

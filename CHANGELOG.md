@@ -113,6 +113,11 @@ Version 0.0.1 is not tagged or released. It waits for validation on Windows.
 
 ### Fixed
 
+- Shapes of the jets: smooth canopy rims instead of a few straight bars, smoky instead of brown glass on the F-22A and the F-35A, inlet bumps of the
+  F-35A that grow out of the nose, nozzles that one can look into, no gap before the nozzles of the F-22A, a plate beside the inlets of the
+  F/A-18C, and letters made of lines instead of squares.
+- The pylons of the F-16C no longer stick out ahead of the wing.
+- The launch screen shows seat and panels under the canopy instead of an empty tub.
 - A touch of the pedals under full brakes no longer spins a jet around on the runway. Full brakes leave the wheels some grip to steer
   with, and the fin keeps the nose straight at speed.
 - The guide gave every jet one approach speed, however heavy. Now it follows the weight: with full bombs the F-35A was sent

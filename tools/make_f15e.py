@@ -214,8 +214,9 @@ FROM_ABOVE = lambda p: (p[0], p[2] + ORIGIN_S)
 BRAKE = [(0.40, 9.7), (0.34, 12.1), (-0.34, 12.1), (-0.40, 9.7)]  # w, s.
 
 
-def canopy_outline():
+def canopy_outline(detail=0):
     half = [(0.0, 3.17), (0.20, 3.32), (0.36, 3.65), (0.48, 4.10), (0.55, 4.80), (0.57, 5.60), (0.55, 6.35), (0.47, 7.00), (0.32, 7.50), (0.0, 7.82)]
+    half = af.smooth_outline(half, detail)
     return half + [(-w, s) for w, s in half[-2:0:-1]]
 
 
@@ -288,10 +289,11 @@ def build(detail, report):
     nozzle.rings([pod_section(POD_END, around), circle(POD_END + 0.03, 0.505)], "metal", closed=True)
     nozzle.rings([circle(s, r) for s, r in ((17.33, 0.505), (17.6, 0.50), (17.85, 0.46), (18.08, 0.40))], "nozzle", closed=True)
     inside = Shape()
-    inside.rings([circle(s, r) for s, r in ((18.08, 0.40), (18.08, 0.38), (17.7, 0.38), (16.9, 0.44))][1:], "hot", closed=True)
+    inside.rings([circle(s, r) for s, r in ((18.08, 0.40), (18.08, 0.38), (17.7, 0.38), (16.9, 0.48), (16.0, 0.46))][1:], "hot", closed=True)
     nozzle.rings([circle(18.08, 0.40), circle(18.082, 0.38)], "nozzle", closed=True)
     nozzle += inside
-    nozzle.fan(circle(16.9, 0.44)[::-1], "hot")
+    nozzle.fan(circle(16.0, 0.46)[::-1], "dark")
+    nozzle += af.flame_holder(middle(16.25), 0.44, around)
     fixed.triangles += nozzle.triangles + nozzle.mirrored().triangles
 
     # --- Wings and tails
@@ -360,7 +362,7 @@ def build(detail, report):
     made.others["Hook"] = af.arresting_hook(at(0.0, 1.48, 14.75), at(0.0, 1.66, 17.30), sides)
 
     # --- Canopy
-    hole = canopy_outline()
+    hole = canopy_outline(detail)
     fore.cut(hole, FROM_ABOVE, (0.0, 1.0, 0.0))
     fixed.triangles += fore.triangles
 
@@ -380,10 +382,12 @@ def build(detail, report):
     fixed.triangles += tub.triangles + tub.reversed().triangles
     glass_top = curve([(3.17, 2.822), (3.58, 3.06), (4.17, 3.34), (4.75, 3.55), (5.34, 3.68), (6.0, 3.71), (6.5, 3.69), (7.1, 3.57), (7.7, 3.39), (8.15, 3.25)])
     # The frame of the glass reaches further back than the opening, over the hump of the spine.
-    half_w = line(sorted((s, w) for w, s in hole if w >= 0 and s < 6.9) + [(7.5, 0.40), (8.15, 0.28)])
+    half_w = curve(sorted((s, w) for w, s in canopy_outline(2) if w >= 0 and s < 6.9) + [(7.5, 0.40), (8.15, 0.28)])
+    near = sorted((s, w) for w, s in hole if w >= 0 and s < 4.0)
+    half_w = lambda s, far=half_w, close=line(near): close(s) if s < near[-1][0] else far(s)
     rows, bows = [], []
     n = count(14, 6)
-    for s in af.with_breaks(spread(3.17, 8.15, count(24, 9)), [4.38, 6.02]):
+    for s in af.with_breaks([s for s, _ in near] + spread(near[-1][0], 8.15, count(22, 8))[1:], [4.38, 6.02]):
         w = max(half_w(s), 0.004)
         base = skin_y(w, s)
         top = max(glass_top(s), base + 0.002)
@@ -402,19 +406,10 @@ def build(detail, report):
     fixed.fan(rows[-1][1][::-1], "frame")
     if detail < 2:
         rails = {side: [row[0 if side < 0 else -1] for _, row in rows] for side in (-1, 1)}
-        pieces = [pair for chain in (*rails.values(), rows[-1][1]) for pair in zip(chain, chain[1:])]
-        for p, q in pieces:
-            fixed += rod(p, q, 0.022, "frame", 6 if detail == 0 else 4)
-        for bow in bows:  # Each is one bent tube: separate rods would leave notches between them.
-            turn = [2 * math.pi * k / (6 if detail == 0 else 4) for k in range(6 if detail == 0 else 4)]
-            rings = []
-            for i, p in enumerate(bow):
-                before, after = bow[max(i - 1, 0)], bow[min(i + 1, len(bow) - 1)]
-                away = unit((before[1] - after[1], after[0] - before[0], 0.0))
-                rings.append([(p[0] + 0.022 * math.cos(a) * away[0], p[1] + 0.022 * math.cos(a) * away[1], p[2] + 0.022 * math.sin(a)) for a in turn])
-            tube = Shape()
-            tube.rings(rings, "frame", closed=True)
-            fixed += tube
+        sides_of = 6 if detail == 0 else 4
+        fixed += af.tube(rails[-1][::-1] + rails[1][1:], 0.022, "frame", sides_of)
+        for bow in (*bows, rows[-1][1]):
+            fixed += af.tube(bow, 0.022, "frame", sides_of, across=(0.0, 0.0, 1.0))
         # The seat of the weapon systems officer, and the top of the panel in front of it.
         fixed += box(at(-0.24, 2.30, 6.98), at(0.24, 3.12, 7.14), "frame")
         fixed += box(at(-0.15, 3.12, 6.98), at(0.15, 3.32, 7.12), "tyre")

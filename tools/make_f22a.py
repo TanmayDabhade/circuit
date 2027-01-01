@@ -267,9 +267,10 @@ FROM_SIDE = lambda p: (p[2] + ORIGIN_S, p[1])
 HOOK_BAY = [(0.0, 13.25), (0.13, 13.25), (0.13, 15.45), (0.0, 15.45)]  # w, s.
 
 
-def canopy_outline():
+def canopy_outline(detail=0):
     # Pointed in front and behind, straight sides.
     half = [(0.0, 2.62), (0.30, 3.05), (0.45, 3.55), (0.49, 4.2), (0.47, 4.85), (0.36, 5.3), (0.0, 5.62)]
+    half = af.smooth_outline(half, detail)
     return half + [(-w, s) for w, s in half[-2:0:-1]]
 
 
@@ -277,7 +278,7 @@ def build(detail, report):
     fine = {0: 1.0, 1: 0.55, 2: 0.32}[detail]
     count = lambda n, least=1: max(round(n * fine), least)
     # Gold in the coating of the glass, which keeps radar out.
-    made = af.Assembly(af.materials(glass=(0.30, 0.21, 0.09)), sheets(detail))
+    made = af.Assembly(af.materials(glass=(0.11, 0.105, 0.085)), sheets(detail))
     fixed = Shape()
 
     # --- Fuselage
@@ -418,29 +419,46 @@ def build(detail, report):
     fixed.triangles += boom.triangles + boom.mirrored().triangles + spine.triangles + spine.mirrored().triangles
 
     # --- Nozzles: two flaps between fixed side walls
-    outline = [(0.19, 15.50), (1.20, 15.50), (1.20, 16.45), (0.695, 17.02), (0.19, 16.45)]
+    across = spread(0.19, 1.20, {0: 8, 1: 4, 2: 2}[detail])
+    end_s = line([(0.19, 16.45), (0.695, 17.02), (1.20, 16.45)])
 
-    def flap(outer, inner):
+    def flap(outer, inner, deck):
+        """Its front edge follows the deck, so that nothing is open between the two; behind, it is flat."""
+        slab = lambda pair, s: pair[0] + (pair[1] - pair[0]) * (s - 15.5) / 1.52
+
+        def row(w, pair, skin):
+            points = []
+            for part in (0.0, 0.12, 0.35, 0.7, 1.0):
+                s = 15.5 + (end_s(w) - 15.5) * part
+                bend = max(0.0, 1 - part / 0.35) if skin else 0.0
+                points.append(at(w, slab(pair, s) + (deck(w) - pair[0]) * bend, s))
+            return points
+
         shape = Shape()
-        height = lambda pair, s: pair[0] + (pair[1] - pair[0]) * (s - 15.5) / 1.52
-        a = [at(w, height(outer, s), s) for w, s in outline]
-        b = [at(w, height(inner, s), s) for w, s in outline]
+        a = [row(w, outer, True) for w in across]
+        b = [row(w, inner, False) for w in across]
+        outside, inside = Shape(), Shape()
+        outside.rings(a, "nozzle")
+        inside.rings(b, "hot")
         upper = outer[0] > inner[0]
-        shape.fan(a[::-1] if upper else a, "nozzle")
-        shape.fan(b if upper else b[::-1], "hot")
-        for i in range(len(a)):
-            j = (i + 1) % len(a)
-            shape.quad(*((a[i], a[j], b[j], b[i]) if upper else (a[j], a[i], b[i], b[j])), "nozzle")
+        shape += outside.reversed() if upper else outside
+        shape += inside if upper else inside.reversed()
+        for strip in ([r[-1] for r in a], [r[-1] for r in b]), (a[0], b[0]), (a[-1], b[-1]):
+            edge = Shape()
+            edge.rings(list(strip), "nozzle")
+            shape += edge
+            shape += edge.reversed()
         return shape
 
-    movers["Nozzle_Upper"] = flap((2.17, 1.96), (2.05, 1.90))
-    movers["Nozzle_Lower"] = flap((1.27, 1.52), (1.39, 1.58))
+    deck = lambda w: main_edge_y(15.5) + (main_top(15.5) - main_edge_y(15.5)) * crown(w / main_edge_w(15.5)) - 0.004
+    movers["Nozzle_Upper"] = flap((2.17, 1.96), (2.05, 1.90), deck)
+    movers["Nozzle_Lower"] = flap((1.27, 1.52), (1.39, 1.58), lambda w: main_low_y(15.5) - 0.012 * (1 - w / 1.3) * 3 + 0.004)
     for w in (0.17, 1.20):
         plate = box(at(w, 1.36, 15.5), at(w + 0.025, 2.08, 16.2), "nozzle")
         fixed.triangles += plate.triangles + plate.mirrored().triangles
 
     # --- Canopy
-    hole = canopy_outline()
+    hole = canopy_outline(detail)
     fore.cut(hole, FROM_ABOVE, (0.0, 1.0, 0.0))
     fixed.triangles += fore.triangles
     # Behind the opening: a dark tub under the cockpit that the game builds.
@@ -463,7 +481,7 @@ def build(detail, report):
     glass, frame = Shape(), Shape()
     rows = []
     n = count(14, 6)
-    for s in spread(2.62, 5.62, count(18, 7)):
+    for s in sorted({s for _, s in hole}):
         w = max(half_w(s), 0.004)
         base = edge_y(w, s)
         top = max(glass_top(s), base + 0.002)
@@ -477,9 +495,8 @@ def build(detail, report):
     glass.rings(rows, "glass")
     made.parts["Canopy"] = glass
     rail = [at(w * 1.02, edge_y(w, s) + 0.004, s) for w, s in hole]
-    for p, q in zip(rail, rail[1:] + rail[:1]):
-        if detail < 2:
-            frame += rod(p, q, 0.022, "frame", 6 if detail == 0 else 4)
+    if detail < 2:
+        frame += af.tube(rail, 0.018, "frame", 6 if detail == 0 else 4, closed=True)
     fixed.triangles += frame.triangles
 
     # Lights on the wing tips.

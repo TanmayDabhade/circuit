@@ -299,6 +299,66 @@ def rod(a, b, radius, paint, sides=10, radius_end=None):
     return shape
 
 
+def tube(path, radius, paint, sides, across=(0.0, 1.0, 0.0), closed=False):
+    """A bent rod in one piece: separate rods would leave notches between them. `across` is never along the path."""
+    rings = []
+    for i, p in enumerate(path):
+        before = path[i - 1] if i or closed else p
+        after = path[(i + 1) % len(path)] if i + 1 < len(path) or closed else p
+        u = unit(cross(sub(after, before), across))
+        v = unit(cross(u, sub(after, before)))
+        turn = [2 * math.pi * k / sides for k in range(sides)]
+        rings.append([add(add(p, u, radius * math.cos(a)), v, radius * math.sin(a)) for a in turn])
+    shape = Shape()
+    shape.rings(rings + rings[:1] if closed else rings, paint, closed=True)
+    return shape
+
+
+def smooth_outline(half, detail, pointed=False):
+    """The right half of a symmetric outline from its front on the centreline to its back, (w, s), as a smooth and convex
+    curve through the given points. `pointed` leaves a corner behind."""
+    flip = lambda p: (-p[0], p[1])
+    last = (2 * half[-1][0] - half[-2][0], 2 * half[-1][1] - half[-2][1]) if pointed else flip(half[-2])
+    line_of = [flip(half[1])] + half + [last]
+    steps = {0: 6, 1: 3, 2: 1}[detail]
+    points = []
+    for a, b, c, d in zip(line_of, line_of[1:], line_of[2:], line_of[3:]):
+        knots = [0.0]
+        for p, q in ((a, b), (b, c), (c, d)):  # Centripetal Catmull-Rom, which makes no loops.
+            knots.append(knots[-1] + math.hypot(q[0] - p[0], q[1] - p[1]) ** 0.5)
+        for i in range(steps):
+            x = knots[1] + (knots[2] - knots[1]) * i / steps
+            blend = lambda p, q, k, m: mix(p, q, (x - knots[k]) / (knots[m] - knots[k]))
+            low, mid, high = blend(a, b, 0, 1), blend(b, c, 1, 2), blend(c, d, 2, 3)
+            points.append(blend(blend(low, mid, 0, 2), blend(mid, high, 1, 3), 1, 2))
+    points.append(half[-1])
+    points = [(max(w, 0.0), s) for w, s in points]
+    bent = True
+    while bent:  # Shape.cut needs a convex outline.
+        bent = False
+        for i in range(1, len(points) - 1):
+            (w0, s0), (w1, s1), (w2, s2) = points[i - 1 : i + 2]
+            if (w1 - w0) * (s2 - s0) - (s1 - s0) * (w2 - w0) < -1e-12 or s2 <= s1:
+                del points[i]
+                bent = True
+                break
+    return points
+
+
+def flame_holder(middle, radius, sides):
+    """What can be seen deep inside a nozzle: two rings and the cone behind the turbine."""
+    shape = Shape()
+    ring = lambda r, z: [add(middle, (-r * math.cos(2 * math.pi * i / sides), r * math.sin(2 * math.pi * i / sides), z)) for i in range(sides)]
+    for r in (0.42 * radius, 0.78 * radius):
+        shape.rings([ring(r - 0.03 * radius, 0.0), ring(r - 0.06 * radius, 0.05), ring(r + 0.06 * radius, 0.05), ring(r + 0.03 * radius, 0.0)], "nozzle", closed=True)
+    shape += shape.reversed()
+    cone = Shape()
+    cone.rings([ring(0.30 * radius, 0.0), ring(0.02 * radius, 0.35 * radius)], "nozzle", closed=True)
+    shape += cone
+    shape += cone.reversed()
+    return shape
+
+
 def box(low, high, paint):
     shape = Shape()
     x0, y0, z0 = low
@@ -405,27 +465,26 @@ class Wing:
 
 # --- Paint ----------------------------------------------------------------------------------------------------------
 
+# Each letter as lines on a field 4 wide and 6 high, x to the right and y down, with corners cut like stencilled codes.
 LETTERS = {
-    "0": ["01110", "10001", "10011", "10101", "11001", "10001", "01110"],
-    "1": ["00100", "01100", "00100", "00100", "00100", "00100", "01110"],
-    "2": ["01110", "10001", "00001", "00110", "01000", "10000", "11111"],
-    "3": ["11110", "00001", "00001", "01110", "00001", "00001", "11110"],
-    "4": ["00010", "00110", "01010", "10010", "11111", "00010", "00010"],
-    "5": ["11111", "10000", "11110", "00001", "00001", "10001", "01110"],
-    "8": ["01110", "10001", "10001", "01110", "10001", "10001", "01110"],
-    "A": ["01110", "10001", "10001", "11111", "10001", "10001", "10001"],
-    "C": ["01110", "10001", "10000", "10000", "10000", "10001", "01110"],
-    "E": ["11111", "10000", "10000", "11110", "10000", "10000", "11111"],
-    "F": ["11111", "10000", "10000", "11110", "10000", "10000", "10000"],
-    "H": ["10001", "10001", "10001", "11111", "10001", "10001", "10001"],
-    "I": ["01110", "00100", "00100", "00100", "00100", "00100", "01110"],
-    "L": ["10000", "10000", "10000", "10000", "10000", "10000", "11111"],
-    "N": ["10001", "11001", "10101", "10101", "10011", "10001", "10001"],
-    "R": ["11110", "10001", "10001", "11110", "10100", "10010", "10001"],
-    "S": ["01111", "10000", "10000", "01110", "00001", "00001", "11110"],
-    "U": ["10001", "10001", "10001", "10001", "10001", "10001", "01110"],
-    "V": ["10001", "10001", "10001", "10001", "10001", "01010", "00100"],
-    "Y": ["10001", "10001", "01010", "00100", "00100", "00100", "00100"],
+    "0": [[(1, 0), (3, 0), (4, 1), (4, 5), (3, 6), (1, 6), (0, 5), (0, 1), (1, 0)]],
+    "1": [[(1, 1), (2, 0), (2, 6)]],
+    "2": [[(0, 1), (1, 0), (3, 0), (4, 1), (4, 2.3), (0, 6), (4, 6)]],
+    "3": [[(0, 1), (1, 0), (3, 0), (4, 1), (4, 2), (3, 3), (1.5, 3)], [(3, 3), (4, 4), (4, 5), (3, 6), (1, 6), (0, 5)]],
+    "4": [[(3, 6), (3, 0), (0, 4.2), (4, 4.2)]],
+    "5": [[(4, 0), (0, 0), (0, 2.5), (3, 2.5), (4, 3.5), (4, 5), (3, 6), (1, 6), (0, 5)]],
+    "8": [[(1, 3), (0, 2), (0, 1), (1, 0), (3, 0), (4, 1), (4, 2), (3, 3), (1, 3), (0, 4), (0, 5), (1, 6), (3, 6), (4, 5), (4, 4), (3, 3)]],
+    "A": [[(0, 6), (0, 2), (2, 0), (4, 2), (4, 6)], [(0, 4), (4, 4)]],
+    "C": [[(4, 1), (3, 0), (1, 0), (0, 1), (0, 5), (1, 6), (3, 6), (4, 5)]],
+    "F": [[(4, 0), (0, 0), (0, 6)], [(0, 3), (3, 3)]],
+    "H": [[(0, 0), (0, 6)], [(4, 0), (4, 6)], [(0, 3), (4, 3)]],
+    "L": [[(0, 0), (0, 6), (4, 6)]],
+    "N": [[(0, 6), (0, 0), (4, 6), (4, 0)]],
+    "R": [[(0, 6), (0, 0), (3, 0), (4, 1), (4, 2), (3, 3), (0, 3)], [(2, 3), (4, 6)]],
+    "S": [[(4, 1), (3, 0), (1, 0), (0, 1), (0, 2), (1, 3), (3, 3), (4, 4), (4, 5), (3, 6), (1, 6), (0, 5)]],
+    "U": [[(0, 0), (0, 5), (1, 6), (3, 6), (4, 5), (4, 0)]],
+    "V": [[(0, 0), (2, 6), (4, 0)]],
+    "Y": [[(0, 0), (2, 3), (4, 0)], [(2, 3), (2, 6)]],
 }
 
 
@@ -494,15 +553,11 @@ class Sheet:
         """`place` is the upper left corner."""
         cell = height / 7.0
         for number, letter in enumerate(text):
-            if letter == " ":
-                continue
-            for row, bits in enumerate(LETTERS[letter]):
-                for column, bit in enumerate(bits):
-                    if bit == "1":
-                        corner = lambda i, j: tuple(
-                            place[k] + ((6 * number + column + i) * right[k] + (row + j) * down[k]) * cell for k in (0, 1)
-                        )
-                        self.fill([corner(0, 0), corner(1, 0), corner(1, 1), corner(0, 1)], color)
+            for points in ([] if letter == " " else LETTERS[letter]):
+                where = lambda x, y: tuple(
+                    place[k] + ((6 * number + x + 0.5) * right[k] + (y + 0.5) * down[k]) * cell for k in (0, 1)
+                )
+                self.stroke([where(x, y) for x, y in points], 1.05 * cell, color)
 
     def star(self, centre, radius, dark, light, up=(0.0, -1.0)):
         """The national insignia in two shades: a star in a disc with bars."""

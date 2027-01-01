@@ -35,12 +35,15 @@ private:
         double size = 1.0; ///< Compared with the F-16C.
         aircraft::ModelDefinition definition;
         std::vector<rendering::NodeId> bays;
+        std::vector<rendering::GroundMeshId>
+            cockpit; ///< Seat, panels and controls at rest; no live displays.
     };
 
     HangarScene(rendering::Renderer& renderer, const core::ResourceStore& resources)
         : renderer_(&renderer), resources_(&resources) {}
 
     core::Result<Parked> park(const std::string& id) const;
+    void show(const Parked& parked, bool visible);
     core::Result<void> hang(const aircraft::Loadout& loadout);
 
     rendering::Renderer* renderer_;
