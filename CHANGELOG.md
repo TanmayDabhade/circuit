@@ -10,6 +10,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions fol
   Games in the same network are listed without one. Everybody chooses the blue or the red team. In flight there are the others'
   aircraft with moving gear and flaps, their names, their places on the map, messages (Enter to all, Y to the team, F5 to F8 for quick
   calls), the roster with the best landings (Tab), and a tower that knows about them. Players cannot collide with or hit each other.
+- Invitations work over the internet where the host's router opens a port when asked, by UPnP or NAT-PMP. For others there is
+  `--public-address`.
 - Three destroyers and a cruiser sail with the carrier. One follows behind as the plane guard. They are solid, so keep clear of them.
 - Grades for landings on the carrier, on the scale of the Navy: perfect, OK, fair, bolter and no grade, by wire, sink and line. The
   screen and the logbook name the grade; before, a good trap scored like a bad landing.

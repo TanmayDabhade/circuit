@@ -749,6 +749,9 @@ void LaunchScreen::describe_invitation(UiPanel& left, float top) {
         }
         top = button(left, top + 0.3F * c, {Item::kCopy, 0}, "COPY INVITATION", true) + 0.4F * c;
         paragraph("SEND IT TO YOUR FRIENDS. THEY PASTE IT ON THIS PAGE AND JOIN.", kFaint);
+        if (!online_.reach.empty()) {
+            paragraph(upper(online_.reach), kFaint);
+        }
     }
     button(left, top, {Item::kLeave, 0}, "LEAVE THE GAME");
 }

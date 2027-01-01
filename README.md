@@ -28,7 +28,10 @@ code. Then everybody picks an aircraft and a field and presses Fly. Up to 16 can
 In flight, `Enter` writes to all, `Y` to your team, `F5` to `F8` send a quick call, and `Tab` shows who is there. The names of the others
 stand over their aircraft and on the map (`M`) in the colour of their team. Players cannot collide with or hit each other.
 
-The host's computer must be reachable: in the same network this works by itself, from the internet only through a VPN that all share.
+Over the internet, Circuit asks the host's router to open a port; the page says whether it did. If not, forward UDP port 47800 to the
+host's computer in the settings of the router, and start the host's game with `Circuit --host --public-address ADDRESS`, the address of
+your connection on the internet. Where the provider shares one address among its customers, let somebody else host. The first time,
+macOS or Windows may ask whether Circuit may accept connections: allow it.
 
 ### Flight audio
 

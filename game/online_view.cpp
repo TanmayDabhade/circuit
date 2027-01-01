@@ -110,6 +110,21 @@ OnlineView online_view(Multiplayer& multiplayer) {
     view.trouble = multiplayer.trouble();
     view.status = multiplayer.status();
     view.code = multiplayer.code();
+    if (const auto router = multiplayer.router()) {
+        switch (*router) {
+        case net::PortMapping::State::kAsking:
+            view.reach = "Asking your router to let friends in from the internet. Wait before you copy";
+            break;
+        case net::PortMapping::State::kOpen:
+            view.reach = "It works from anywhere on the internet";
+            break;
+        case net::PortMapping::State::kRefused:
+            view.reach =
+                "It works in this network only. Your router did not open a port for the internet. The "
+                "README says how to do it by hand";
+            break;
+        }
+    }
     if (const net::Client* const client = multiplayer.client()) {
         view.leads = client->roster().players.empty() || client->leads();
         view.own_id = client->id();

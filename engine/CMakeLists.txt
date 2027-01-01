@@ -16,8 +16,10 @@ target_link_libraries(circuit_core PUBLIC circuit_options glm::glm)
 add_library(circuit_net STATIC
     net/address.cpp
     net/client.cpp
+    net/http.cpp
     net/invitation.cpp
     net/nearby_games.cpp
+    net/port_mapping.cpp
     net/protocol.cpp
     net/relay.cpp
     net/relay_host.cpp

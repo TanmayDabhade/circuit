@@ -19,6 +19,20 @@ HOST or JOIN nothing is sent. Opening the ONLINE page begins to listen for games
 | How does it stop | The destructor sets the flag and joins. The thread wakes at least every 20 ms, says goodbye to everybody and ends |
 | Failure | No socket: the page says why, and the game goes on alone |
 
+**The router.** A second thread, `net::PortMapping`, asks it for a port, because routers take seconds to answer and the picture must not
+wait for them.
+
+| Question | Answer |
+| --- | --- |
+| What does it do | UPnP, else NAT-PMP; renews the port every half hour |
+| What is shared | An atomic state, an atomic flag to stop, and the address behind a mutex |
+| Who owns it | `Multiplayer`, while it hosts |
+| How does it stop | The destructor sets the flag and joins. It ends within 0.1 s, or up to 1 s later if the router is slow to close the port |
+| Failure | The page says that the game works in its own network only |
+
+Nothing outside the home is asked. Asking a server on the internet for our address, or a relay of our own, would cost money or depend on
+others; the router knows it.
+
 Players cannot collide with or hit each other: nobody in this design could decide it fairly. See "What it does not do" in
 [MULTIPLAYER.md](../reference/MULTIPLAYER.md).
 

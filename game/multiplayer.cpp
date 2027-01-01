@@ -182,7 +182,8 @@ void Multiplayer::start(std::vector<net::Address> relays, std::uint32_t token, c
     client_ = std::make_unique<net::Client>(std::move(relays), token, profile, conditions, now_s());
 }
 
-void Multiplayer::host(const net::Profile& profile, const net::Conditions& conditions) {
+void Multiplayer::host(const net::Profile& profile, const net::Conditions& conditions,
+                       FromOutside from_outside) {
     leave();
     auto relay = net::RelayHost::start(profile.name);
     if (!relay) {
@@ -191,7 +192,14 @@ void Multiplayer::host(const net::Profile& profile, const net::Conditions& condi
         return;
     }
     relay_ = std::move(relay).value();
-    const net::Invitation& invitation = relay_->invitation();
+    net::Invitation invitation = relay_->invitation();
+    if (from_outside.address) {
+        invitation.public_ip = from_outside.address->ip;
+        invitation.public_port = from_outside.address->port;
+    } else if (from_outside.routers && invitation.home_ip != 0) {
+        mapping_ = std::make_unique<net::PortMapping>(invitation.port, invitation.home_ip,
+                                                      *std::move(from_outside.routers));
+    }
     core::log_info("Hosting a game on port {}", invitation.port);
     code_ = invitation.addresses().empty() ? std::string() : net::code_of(invitation);
     start({{net::kLoopbackIp, invitation.port}}, invitation.token, profile, conditions);
@@ -229,6 +237,7 @@ void Multiplayer::leave() {
         send(out);
     }
     client_.reset();
+    mapping_.reset();
     relay_.reset(); // Tells the others, if it was ours.
     socket_.reset();
     code_.clear();
@@ -261,6 +270,14 @@ void Multiplayer::send(const std::vector<net::Datagram>& out) const {
 }
 
 void Multiplayer::update() {
+    if (relay_ && mapping_) {
+        if (const auto address = mapping_->address()) {
+            net::Invitation invitation = relay_->invitation();
+            invitation.public_ip = address->ip;
+            invitation.public_port = address->port;
+            code_ = net::code_of(invitation);
+        }
+    }
     std::array<std::uint8_t, 2048> buffer{};
     constexpr int kMostAtOnce = 2000;
     const double now = now_s();
@@ -343,6 +360,10 @@ std::vector<OtherPilot> Multiplayer::pilots() const {
                           state->crashed});
     }
     return result;
+}
+
+std::optional<net::PortMapping::State> Multiplayer::router() const {
+    return mapping_ ? std::optional(mapping_->state()) : std::nullopt;
 }
 
 std::string Multiplayer::status() const {
