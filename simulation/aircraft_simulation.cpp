@@ -1,6 +1,7 @@
 #include "simulation/aircraft_simulation.h"
 
 #include "simulation/aerodynamics.h"
+#include "simulation/catapult.h"
 #include "simulation/geodesy.h"
 #include "simulation/propulsion.h"
 #include "simulation/rotation.h"
@@ -173,8 +174,10 @@ void AircraftSimulation::step(const AircraftControls& controls, const Environmen
         state.load_factor =
             glm::dot(applied, state.ecef_from_body * glm::dvec3(0, 1, 0)) / kStandardGravityM_s2;
         if (state.on_ground) {
-            rotate_on_runway(configuration_, state, environment, acceleration,
-                             -gravity_ecef / kStandardGravityM_s2, total_kg);
+            if (state.catapult == CatapultPhase::kFree) { // The launch bar holds the nose down.
+                rotate_on_runway(configuration_, state, environment, acceleration,
+                                 -gravity_ecef / kStandardGravityM_s2, total_kg);
+            }
             steer_by_air_on_runway(configuration_, state, environment, loads.speed_m_s);
         } else {
             advance_rates(configuration_, state, environment, loads, acceleration,
@@ -192,6 +195,20 @@ void AircraftSimulation::step(const AircraftControls& controls, const Environmen
         } else {
             acceleration -= over_ground / speed_over_ground_m_s * state.cable_braking_m_s2;
         }
+    }
+
+    if (wheeled && state.on_ground) {
+        const CatapultPhase before = state.catapult;
+        acceleration = pull_by_catapult(configuration_, state, command, environment, surface, acceleration);
+        if (state.catapult == CatapultPhase::kStroke && before != CatapultPhase::kStroke) {
+            events_.push({SimulationEventKind::kCatapultFired, snapshot_.clock.tick, state.catapult_end_m_s});
+        } else if (before == CatapultPhase::kStroke && state.catapult == CatapultPhase::kFree) {
+            const auto deck = surface.sample(geodetic_from_ecef(state.position_ecef_m));
+            events_.push({SimulationEventKind::kCatapultLetGo, snapshot_.clock.tick,
+                          glm::length(state.velocity_ecef_m_s - deck.velocity_ecef_m_s)});
+        }
+    } else {
+        state.catapult = CatapultPhase::kFree;
     }
 
     // Semi-implicit Euler: velocity first, then position with the new velocity.

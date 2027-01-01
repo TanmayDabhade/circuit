@@ -375,3 +375,148 @@ TEST_CASE("The ship is drawn where it is solid", "[world][carrier]") {
     CHECK(lights.positions.size() % 4 == 0);
     CHECK(lights.positions.size() / 4 > 60);
 }
+
+TEST_CASE("The catapults fit on the deck", "[world][carrier][catapult]") {
+    using namespace world::carrier;
+    REQUIRE(catapults().size() == 4);
+    for (const CatapultTrack& track : catapults()) {
+        CHECK_THAT(glm::distance(track.from, track.to), WithinAbs(kStrokeM, 1e-9));
+        // Main wheels 3.1 m apart, and the tail with its hook behind the shuttle.
+        const DeckPositionM way = glm::normalize(track.to - track.from);
+        for (const double side : {-1.6, 1.6}) {
+            CHECK(on_deck(track.to + DeckPositionM(way.y, -way.x) * side));
+            CHECK(on_deck(track.from - way * 11.0 + DeckPositionM(way.y, -way.x) * side));
+        }
+    }
+}
+
+namespace {
+
+/// A Hornet on a catapult, as a flight from the ship starts on the first one.
+simulation::AircraftSimulation on_catapult(const Sea& sea, const simulation::AircraftConfiguration& aircraft,
+                                           std::size_t index, double short_of_shuttle_m = 0.0) {
+    const world::carrier::CatapultTrack& track = world::carrier::catapults()[index];
+    const glm::dvec2 way = glm::normalize(track.to - track.from);
+    // The nose wheel is 4.62 m ahead of the origin: wheels.nose_forward_m.
+    const auto place = on_deck(sea.now(), track.from - way * (4.62 + short_of_shuttle_m));
+    const double heading = sea.now().ship.heading_rad() + std::atan2(way.x, way.y);
+    return {aircraft, simulation::parked_state(aircraft, place, heading, sea.surface)};
+}
+
+} // namespace
+
+TEST_CASE("A catapult throws a Hornet off the ship fast enough to fly", "[simulation][carrier][catapult]") {
+    using namespace world::carrier;
+    // With missiles, and at the published 51,900 lb at most.
+    for (const double payload_kg : {670.0, 51'900 * 0.45359237 - 10'400.0 - 4'930.0}) {
+        for (std::size_t i = 0; i < catapults().size(); ++i) {
+            const double pull = i % 2 == 0 ? 0.4 : 1.0; // The key gives all of it.
+            CAPTURE(payload_kg, i, pull);
+            auto aircraft = hornet();
+            aircraft.payload_mass_kg = payload_kg;
+            Sea sea;
+            auto sim = on_catapult(sea, aircraft, i);
+            simulation::AircraftControls controls;
+            controls.throttle = 1.0;
+            double end_m_s = 0.0;
+            double lowest_m = 1e9;
+            int stroke_steps = 0;
+            for (int step = 0; step < 60 * 15; ++step) {
+                sea.step(sim, controls);
+                stroke_steps += sim.state().catapult == simulation::CatapultPhase::kStroke ? 1 : 0;
+                for (const auto& event : sim.events().events()) {
+                    if (event.kind == simulation::SimulationEventKind::kCatapultLetGo) {
+                        end_m_s = event.value;
+                        controls.pitch = pull; // The pilot takes the stick.
+                        const glm::dvec2 origin(deck_place(sea.now(), sim.state().position_ecef_m));
+                        // It is noticed up to a step after the end, and seen here a step later.
+                        const double behind_m = glm::distance(origin, catapults()[i].to);
+                        CHECK(behind_m < 4.62 + 0.1);
+                        CHECK(behind_m > 4.62 - 2.0 * end_m_s / 60.0 - 0.1);
+                    }
+                }
+                if (end_m_s > 0.0) {
+                    lowest_m = std::min(lowest_m, deck_place(sea.now(), sim.state().position_ecef_m).z);
+                }
+            }
+            // Not more than the catapult has: 80,000 lb at 140 knots. The struts add a little.
+            const double most = std::sqrt(2.0 * kCatapultEnergyJ / (15'330.0 + payload_kg));
+            CHECK(end_m_s > 55.0);
+            CHECK(end_m_s < most + 0.5);
+            // At an even pull the stroke takes 2 L / v.
+            CHECK_THAT(stroke_steps / 60.0, WithinAbs(2.0 * kStrokeM / end_m_s, 0.1));
+            // It sinks by less than half the height of the deck, then climbs away.
+            CHECK(lowest_m - aircraft.origin_height_m > -kDeckHeightM / 2.0);
+            CHECK(deck_place(sea.now(), sim.state().position_ecef_m).z > 100.0);
+            CHECK_FALSE(sim.state().on_ground);
+        }
+    }
+}
+
+TEST_CASE("The catapult waits for full throttle and free brakes", "[simulation][carrier][catapult]") {
+    const auto aircraft = hornet();
+    Sea sea;
+    auto sim = on_catapult(sea, aircraft, 0);
+    const auto run = [&](double throttle, double brake, double seconds) {
+        simulation::AircraftControls controls;
+        controls.throttle = throttle;
+        controls.brake_left = controls.brake_right = brake;
+        for (int i = 0; i < static_cast<int>(seconds * 60.0); ++i) {
+            sea.step(sim, controls);
+        }
+    };
+    run(0.0, 0.0, 5.0);
+    CHECK(sim.state().catapult == simulation::CatapultPhase::kHeld);
+    const glm::dvec3 before = deck_place(sea.now(), sim.state().position_ecef_m);
+    run(0.9, 0.0, 5.0);
+    run(1.0, 1.0, 5.0);
+    run(1.0, 0.0, 1.9);
+    CHECK(sim.state().catapult == simulation::CatapultPhase::kHeld);
+    // Held back against 158 kN. Only the struts give.
+    CHECK_THAT(glm::distance(before, deck_place(sea.now(), sim.state().position_ecef_m)),
+               WithinAbs(0.0, 0.1));
+    run(1.0, 0.0, 0.3);
+    CHECK(sim.state().catapult == simulation::CatapultPhase::kStroke);
+
+    // Without a launch bar, and behind the shuttle, nothing takes hold.
+    auto other = aircraft;
+    other.launch_bar = false;
+    Sea calm;
+    auto without = on_catapult(calm, other, 0);
+    auto behind = on_catapult(calm, aircraft, 0, 3.0);
+    for (int i = 0; i < 60; ++i) {
+        calm.step(without, {});
+        behind.step({}, {}, calm.surface);
+    }
+    CHECK(without.state().catapult == simulation::CatapultPhase::kFree);
+    CHECK(behind.state().catapult == simulation::CatapultPhase::kFree);
+}
+
+TEST_CASE("A flight starts on the catapult of the ship", "[game][carrier][catapult]") {
+    Sea sea;
+    const auto pose = sea.now();
+    const world::Airfield& airport = terrain().airfields().front();
+    const world::FieldFrame field = game::field_frame(airport);
+    REQUIRE((game::start_from_name("carrier") == game::StartPlace::kCarrier));
+    const auto start =
+        game::flight_start(game::StartPlace::kCarrier, hornet(), airport, field, sea.surface, &pose);
+    REQUIRE(start);
+    auto flight = game::Flight::create(hornet(), start.value(), field).value();
+    simulation::AircraftControls controls;
+    for (int i = 0; i < 60 * 15; ++i) {
+        sea.surface.move_to(sea.now());
+        const world::FieldFrame deck = sea.surface.carrier().landing_area();
+        controls.throttle = i > 60 ? 1.0 : 0.0;
+        controls.pitch = i > 60 * 6 ? 0.4 : 0.0;
+        flight.step(controls, sea.surface, &deck);
+        ++sea.steps;
+        REQUIRE_FALSE(flight.crash());
+    }
+    CHECK(flight.has_flown());
+
+    auto without_bar = hornet();
+    without_bar.launch_bar = false;
+    CHECK_FALSE(
+        game::flight_start(game::StartPlace::kCarrier, without_bar, airport, field, sea.surface, &pose));
+    CHECK_FALSE(game::flight_start(game::StartPlace::kCarrier, hornet(), airport, field, sea.surface));
+}

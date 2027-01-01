@@ -19,6 +19,7 @@ public:
     simulation::SurfaceSample sample(const simulation::GeodeticPosition& position) const override;
     std::optional<simulation::ArrestingCable>
     arresting_cable(const simulation::GeodeticPosition& position) const override;
+    std::optional<simulation::Catapult> catapult(const simulation::GeodeticPosition& position) const override;
 
 private:
     TerrainSurface ground_;

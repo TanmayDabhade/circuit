@@ -308,8 +308,8 @@ TextColor ReliefPicture::color_at(const world::MapPositionKm& position) const {
 }
 
 core::Image area_chart(const ReliefPicture& relief, const ChartView& view,
-                       const std::vector<world::Airfield>& airfields, std::size_t selected,
-                       float capital_px) {
+                       const std::vector<world::Airfield>& airfields, std::size_t selected, float capital_px,
+                       const std::optional<ShipMark>& ship) {
     TextCanvas canvas(view.size_px);
     canvas.paint([&](glm::vec2 px) { return relief.color_at(view.map_from_px(px)); });
     graticule(canvas, view, capital_px);
@@ -362,6 +362,18 @@ core::Image area_chart(const ReliefPicture& relief, const ChartView& view,
         if (named[i]) {
             label(canvas, at + glm::vec2(0.0F, below), 0.8F * capital_px, airfield.ident, color);
         }
+    }
+    if (ship) {
+        // A circle with a line ahead, as on the map in flight.
+        const glm::vec2 at(view.px_from_map(ship->position_km));
+        const TextColor color = chart_color(Side::kBlue);
+        if (ship->selected) {
+            canvas.circle(at, 1.55F * radius, 1.2F * stroke, {0.80F, 0.05F, 0.60F, 1.0F});
+        }
+        canvas.disc(at, radius, {0.97F, 0.97F, 0.94F, 0.9F});
+        canvas.circle(at, radius, stroke, color);
+        canvas.line(at, at + direction(ship->course_rad) * radius * 2.2F, 1.4F * stroke, color);
+        label(canvas, at + glm::vec2(0.0F, below), 0.8F * capital_px, "CVN", color);
     }
     const glm::vec2 corner(view.size_px);
     scale_bar(canvas, {1.0F * capital_px, corner.y - 1.0F * capital_px}, capital_px,

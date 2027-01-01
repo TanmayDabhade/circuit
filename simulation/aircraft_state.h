@@ -12,6 +12,12 @@ struct WheelState {
     double slip_m_s = 0;
 };
 
+enum class CatapultPhase {
+    kFree,   ///< Not on a catapult.
+    kHeld,   ///< The launch bar is in the shuttle, and a holdback keeps the aircraft where it is.
+    kStroke, ///< On its way.
+};
+
 /// The authoritative state of one aircraft at the end of a step.
 ///
 /// Body axes: +X right wing, +Y up through the canopy, -Z out of the nose. The origin is the point the asset
@@ -39,6 +45,10 @@ struct AircraftState {
     double hook = 0.0;        ///< Arresting hook: 0 is up, 1 is down.
     /// How hard an arresting cable brakes the aircraft. Zero while it has caught none.
     double cable_braking_m_s2 = 0.0;
+
+    CatapultPhase catapult = CatapultPhase::kFree;
+    double catapult_ready_s = 0.0; ///< Since when full throttle and free brakes ask for the launch.
+    double catapult_end_m_s = 0.0; ///< Over the deck, where the stroke ends.
 
     double trailing_edge_flap_rad = 0.0;
     double leading_edge_flap_rad = 0.0;

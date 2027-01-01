@@ -2,6 +2,7 @@
 
 #include "engine/core/result.h"
 #include "simulation/aircraft_simulation.h"
+#include "world/carrier.h"
 #include "world/field_frame.h"
 #include "world/terrain_function.h"
 
@@ -11,12 +12,13 @@
 namespace circuit::game {
 
 enum class StartPlace {
-    kRunway, ///< Standing on the centreline at the near end, facing along the runway.
-    kStand,  ///< Parked at the middle of the apron, facing the taxiway.
-    kAir,    ///< Level flight 600 m above the field, 6 km before the runway's middle, towards it.
+    kRunway,  ///< Standing on the centreline at the near end, facing along the runway.
+    kStand,   ///< Parked at the middle of the apron, facing the taxiway.
+    kAir,     ///< Level flight 600 m above the field, 6 km before the runway's middle, towards it.
+    kCarrier, ///< On the first catapult of the ship. Only for aircraft with a launch bar.
 };
 
-/// "runway", "stand" or "air".
+/// "runway", "stand", "air" or "carrier".
 std::optional<StartPlace> start_from_name(std::string_view name);
 std::string_view name_of(StartPlace start);
 
@@ -29,9 +31,12 @@ struct FlightStart {
 /// The frame of the airport's runway in the world.
 world::FieldFrame field_frame(const world::Airfield& airport);
 
-/// `field` is the frame of the airport's runway. Fails if the aircraft cannot fly level at the start's speed.
+/// `field` is the frame of the airport's runway, `carrier` the place of the ship if there is one; then
+/// `ground` has its deck. Fails if the aircraft cannot fly level at the start's speed, or cannot start from
+/// the ship.
 core::Result<FlightStart> flight_start(StartPlace place, const simulation::AircraftConfiguration& aircraft,
                                        const world::Airfield& airport, const world::FieldFrame& field,
-                                       const simulation::SurfaceQuery& ground);
+                                       const simulation::SurfaceQuery& ground,
+                                       const world::CarrierPose* carrier = nullptr);
 
 } // namespace circuit::game

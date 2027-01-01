@@ -6,6 +6,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions fol
 
 ### Added
 
+- Catapults on the carrier. Choose the F/A-18C and START: ON THE CARRIER on the launch screen, or click the ship on its chart
+  (`--start carrier`). Full throttle with the brakes off fires the catapult after two seconds; then hold Down to climb. After a landing
+  one can taxi to a catapult and fly again.
 - Parallel runways and end links at 12 airfields. All 22 gain maintenance bays, operations buildings, perimeter fencing, service vehicles, green taxi lights and weathered concrete.
 
 - An aircraft carrier under way off Sterling Naval Air Station, to land on with the F/A-18C: a solid deck that moves, four wires, a

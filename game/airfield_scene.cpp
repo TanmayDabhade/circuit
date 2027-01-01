@@ -80,8 +80,9 @@ core::Result<AirfieldScene> AirfieldScene::load(rendering::Renderer& renderer,
     if (!aircraft_bytes) {
         return aircraft_bytes.error();
     }
+    const world::CarrierPose ship = world::CarrierTrack::off_sterling().pose(0.0);
     const auto start = flight_start(plan.start, definition.value().configuration, plan.airport, field,
-                                    world::TerrainSurface(*terrain));
+                                    world::CarrierSurface(world::TerrainSurface(*terrain), ship), &ship);
     if (!start) {
         return start.error();
     }
@@ -214,12 +215,14 @@ bool AirfieldScene::on_carrier() const {
 }
 
 bool AirfieldScene::approaching_carrier() const {
-    const auto& hook = definition_.configuration.hook;
+    return definition_.configuration.hook && displayed_.hook > 0.0 && near_carrier();
+}
+
+bool AirfieldScene::near_carrier() const {
     const auto away_m = [&](const world::FieldFrame& from) {
         return glm::length(from.position_to_local(displayed_.position_ecef_m));
     };
-    return hook && displayed_.hook > 0.0 && !displayed_.on_ground &&
-           away_m(shown_ship_.ship) < away_m(field_);
+    return !displayed_.on_ground && away_m(shown_ship_.ship) < away_m(field_);
 }
 
 void AirfieldScene::refresh_stores() {
@@ -247,6 +250,12 @@ void AirfieldScene::step(const simulation::AircraftControls& controls, CombatInp
     const world::FieldFrame deck = ground_.carrier().landing_area();
     flight_.step(controls, ground_, &deck);
     const simulation::AircraftState& state = flight_.simulation().state();
+    if (state.catapult == simulation::CatapultPhase::kStroke) {
+        launched_ = true;
+    } else if (launched_ && state.on_ground && !on_carrier() &&
+               glm::length(deck.position_to_local(state.position_ecef_m)) > world::carrier::kLengthM) {
+        launched_ = false; // Back on land.
+    }
     if (flight_.crash())
         combat_ = {};
     else if (input.arm || combat_.armed()) {
@@ -311,9 +320,31 @@ AirfieldScene::Advice AirfieldScene::advice() const {
     }
     if (combat_.armed())
         return {combat_.status(loadout_, bay_opening_ >= 1.0 && bays_open_)};
+    if (launched_ && !flight_.crash()) {
+        // Also on the last metres between the shuttle and the edge of the deck.
+        constexpr double kRollingM_s = 30.0;
+        const simulation::AircraftState& state = flight_.simulation().state();
+        const double over_deck_m_s =
+            glm::length(state.velocity_ecef_m_s - ground_.carrier().velocity_ecef_m_s);
+        if (state.catapult == simulation::CatapultPhase::kStroke ||
+            (state.on_ground && state.cable_braking_m_s2 == 0.0 && state.hook == 0.0 &&
+             over_deck_m_s > kRollingM_s)) {
+            return {"Hold Down to raise the nose"};
+        }
+    }
     if (on_carrier()) {
-        return {flight_.simulation().state().cable_braking_m_s2 > 0.0 ? "Caught: throttle back"
-                                                                      : "On the ship: J raises the hook"};
+        const simulation::AircraftState& state = flight_.simulation().state();
+        if (state.catapult == simulation::CatapultPhase::kHeld) {
+            return {state.catapult_ready_s > 0.0 ? "Stand by: the catapult fires"
+                                                 : "On the catapult: hold = for full throttle, brakes off"};
+        }
+        if (state.cable_braking_m_s2 > 0.0) {
+            return {"Caught: throttle back"};
+        }
+        return {state.hook > 0.0 ? "On the ship: J raises the hook"
+                : definition_.configuration.launch_bar
+                    ? "Taxi slowly onto the start of a catapult to fly again"
+                    : "On the ship"};
     }
     if (approaching_carrier()) {
         const RunwaySight sight = runway_sight();
@@ -325,6 +356,17 @@ AirfieldScene::Advice AirfieldScene::advice() const {
                 : std::format("Ship {:.1f} NM, bearing {:03.0f}: come in from behind it",
                               sight.distance_m / 1852.0,
                               std::fmod(glm::degrees(sight.bearing_rad) + 360.0, 360.0))};
+    }
+    if (launched_ && near_carrier() && definition_.configuration.hook) {
+        constexpr double kClimbOutM = 1000.0;
+        const RunwaySight sight =
+            carrier_sight(displayed_, definition_.configuration.hook->tip_body_m, shown_ship_);
+        if (displayed_.gear_extension > 0.0 && sight.distance_m < kClimbOutM) {
+            return {"Hold Down to climb, then raise the gear with G"};
+        }
+        return {std::format(
+            "Ship {:.1f} NM, bearing {:03.0f}. To land on it: behind it, gear G and hook J down",
+            sight.distance_m / 1852.0, std::fmod(glm::degrees(sight.bearing_rad) + 360.0, 360.0))};
     }
     const TowerTraffic pilot = pilot_as_traffic();
     const bool off_runway = std::abs(pilot.position_m.x) > airfield_.runway_width_m() / 2.0;
@@ -349,6 +391,7 @@ void AirfieldScene::restart() {
     }
     flight_.restart();
     ship_steps_ = 0;
+    launched_ = false;
     guide_ = CircuitGuide(definition_.configuration, airfield_.length_m, airfield_.heading_rad,
                           airfield_.elevation_m);
     tower_ = Tower(airfield_);

@@ -5,6 +5,7 @@
 #include "simulation/standard_atmosphere.h"
 #include "world/airport_layout.h"
 
+#include <cmath>
 #include <format>
 #include <glm/geometric.hpp>
 
@@ -20,7 +21,8 @@ constexpr double kAirSpeedFactor = 1.7;
 } // namespace
 
 std::optional<StartPlace> start_from_name(std::string_view name) {
-    for (const StartPlace place : {StartPlace::kRunway, StartPlace::kStand, StartPlace::kAir}) {
+    for (const StartPlace place :
+         {StartPlace::kRunway, StartPlace::kStand, StartPlace::kAir, StartPlace::kCarrier}) {
         if (name == name_of(place)) {
             return place;
         }
@@ -34,6 +36,8 @@ std::string_view name_of(StartPlace start) {
         return "stand";
     case StartPlace::kAir:
         return "air";
+    case StartPlace::kCarrier:
+        return "carrier";
     case StartPlace::kRunway:
         break;
     }
@@ -46,8 +50,24 @@ world::FieldFrame field_frame(const world::Airfield& airport) {
 
 core::Result<FlightStart> flight_start(StartPlace place, const simulation::AircraftConfiguration& aircraft,
                                        const world::Airfield& airport, const world::FieldFrame& field,
-                                       const simulation::SurfaceQuery& ground) {
+                                       const simulation::SurfaceQuery& ground,
+                                       const world::CarrierPose* carrier) {
     FlightStart start;
+    if (place == StartPlace::kCarrier) {
+        if (carrier == nullptr || !aircraft.launch_bar || !aircraft.ground_rig) {
+            return core::Error{std::format("The {} cannot start from a catapult", aircraft.name)};
+        }
+        const world::carrier::CatapultTrack& track = world::carrier::catapults().front();
+        const glm::dvec2 way = glm::normalize(track.to - track.from);
+        // The nose wheel stands on the shuttle.
+        const simulation::GroundRig& rig = *aircraft.ground_rig;
+        const double nose_ahead_m = -(rig.centre_from_origin_body_m + rig.struts[0].arm_body_m).z;
+        const auto position =
+            simulation::geodetic_from_ecef(carrier->deck_to_ecef(track.from - way * nose_ahead_m));
+        start.state = simulation::parked_state(
+            aircraft, position, carrier->ship.heading_rad() + std::atan2(way.x, way.y), ground);
+        return start;
+    }
     start.parallel_m = world::parallel_runway_m(airport);
     if (place == StartPlace::kRunway) {
         const auto position = simulation::geodetic_from_ecef(
