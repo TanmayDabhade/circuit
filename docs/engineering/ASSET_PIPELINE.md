@@ -125,21 +125,25 @@ done
 
 ## Aircraft made in code
 
-`tools/make_f22a.py` writes the whole F-22A: hull, wings, moving surfaces, gear, weapon bays with their doors, glass and paint, at
-three levels of detail. It needs only Python's standard library, which is why the shape can be reviewed and changed like other code.
-What several aircraft need, such as curves, wings, wheels, a palette of paints and the glTF writer, is in `tools/airframe.py`.
+`tools/make_f22a.py` and `tools/make_f18c.py` each write a whole aircraft: hull, wings, moving surfaces, gear, doors, glass and paint, at
+three levels of detail. They need only Python's standard library, which is why the shape can be reviewed and changed like other code.
+What several aircraft need, such as curves, wings, wheels, openings with doors, a palette of paints and the glTF writer, is in `tools/airframe.py`.
 
 ```sh
 python3 tools/make_f22a.py assets/aircraft/f22a      # prints the moving parts for aircraft.cfg
+python3 tools/make_f18c.py assets/aircraft/f18c
 ```
 
-Dimensions and their sources: `docs/reference/F22A.md`.
+Dimensions and their sources: `docs/reference/F22A.md` and `F18C.md`.
 
 | File | Triangles | SHA-256 |
 | --- | --- | --- |
 | `f22a_lod0.glb` | 17,593 | `2ed79cb7789eeadcd2016f85d05c019bee5e8d2c13078dc2287a66ab68415b84` |
 | `f22a_lod1.glb` | 7,801 | `763eb03d49d3db7d5a6f1ada42ccdab622f8760acb6ce156a3dda2e502c22c09` |
 | `f22a_lod2.glb` | 5,025 | `58c006c040f62ec238742fb1e906cb43f40c8fada117d942331a919c3ad7c7f0` |
+| `f18c_lod0.glb` | 20,997 | `ff0621339ede1ca359d72b948a558a7a6d786a10f95f7d7a49d2d85f22254371` |
+| `f18c_lod1.glb` | 8,391 | `eabb1dd128d80d1fc02c827495b9d3944480091975633885a63f04725cd4e81f` |
+| `f18c_lod2.glb` | 4,709 | `793e9da59aba2f0831a2112e913ccf81e9b171c6822046f55bbe2c4e9a39c52b` |
 
 ## Materials
 

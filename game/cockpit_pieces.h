@@ -1,8 +1,12 @@
 #pragma once
 
+#include "engine/core/mesh_data.h"
 #include "game/cockpit_layout.h"
+#include "game/cockpit_mesh.h"
+#include "game/cockpit_readings.h"
 #include "game/solid_builder.h"
 
+#include <glm/mat4x4.hpp>
 #include <glm/vec2.hpp>
 #include <span>
 #include <vector>
@@ -34,7 +38,27 @@ void add_seat(SolidBuilder& solid);
 /// Box and column of the stick on the right console, with the armrest behind it.
 void add_side_stick_box(SolidBuilder& solid);
 void add_pedal_rails(SolidBuilder& solid);
+/// Black, between the instrument panel and the windshield.
+struct DeckStation {
+    double z_m;
+    double half_m;
+    double edge_height_m;
+    double middle_height_m;
+};
+void add_deck(SolidBuilder& solid, std::span<const DeckStation> stations);
 /// Light from the sky hardly reaches the foot well. The renderer's shadows do not know that.
 void darken_depths(core::MeshData& mesh);
+
+// What the glass cockpits share: two throttles, and the gear handle at the left knee.
+glm::dmat4 glass_gear_hinge();
+void add_throttle_rail(SolidBuilder& solid);
+/// The slot of the gear handle and the sockets of its lights.
+void add_gear_guide(SolidBuilder& solid);
+core::MeshData glass_part(CockpitPart part);
+PartPose glass_part_pose(CockpitPart part, const CockpitReadings& readings, double local_time_h);
+
+/// Everything above is built around the eye of the F-16C's pilot; `by` takes it to another aircraft.
+core::MeshData moved(core::MeshData mesh, const glm::dmat4& by);
+PartPose moved(PartPose pose, const glm::dmat4& by);
 
 } // namespace circuit::game

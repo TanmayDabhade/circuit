@@ -11,7 +11,7 @@ import math
 import sys
 
 import airframe as af
-from airframe import Shape, Sheet, Wing, add, box, curve, line, mix, plain, rod, spread, sub, turn_about, turn_to, turned, unit
+from airframe import Shape, Sheet, Turned, Wing, add, box, curve, line, mix, rod, spread, sub, turn_about, turn_to, turned, unit
 
 ORIGIN_S = 11.2  # Metres behind the nose tip: a little ahead of the main wheels.
 LENGTH, HALF_SPAN, HEIGHT = 18.92, 6.78, 5.08
@@ -250,66 +250,14 @@ def profile(sheet, left):
 def sheets(detail):
     scale = 106.0
     top = Sheet((2048, 1536), scale, (-0.15, -1536 / scale / 2), COLORS)
-    # On paper the nose points left: u is s and v is w.
-    turned_sheet = Turned(top)
-    plan(turned_sheet, False)
+    plan(Turned(top), False)
     under = Sheet((2048, 768), scale, (-0.15, -0.1), COLORS)
     plan(Turned(under), True)
     left = Sheet((2048, 560), scale, (-0.15, -5.25), COLORS)
     profile(left, True)
     right = Sheet((2048, 560), scale, (-19.15, -5.25), COLORS)
     profile(right, False)
-    found = {"top": top, "under": under, "left": left, "right": right}
-    for _ in range(detail):
-        found = {name: sheet.halved() for name, sheet in found.items()}
-    s = lambda p: p[2] + ORIGIN_S
-    return {
-        "top": (found["top"], lambda p: (s(p), p[0])),
-        "under": (found["under"], lambda p: (s(p), abs(p[0]))),
-        "left": (found["left"], lambda p: (s(p), -p[1])),
-        "right": (found["right"], lambda p: (-s(p), -p[1])),
-    }
-
-
-class Turned:
-    """Draws in (w, s) on a sheet that has s to the right and w down. Seen from above with the nose to the left, the
-    right wing is on the upper half: w grows downwards, so the picture is a mirror image that the model turns back."""
-
-    def __init__(self, sheet):
-        self.sheet = sheet
-
-    def fill(self, points, color):
-        self.sheet.fill([(s, w) for w, s in points], color)
-
-    def stroke(self, points, width, color, closed=False):
-        self.sheet.stroke([(s, w) for w, s in points], width, color, closed)
-
-    def saw(self, start, end, tooth, width, color):
-        self.sheet.saw(start[::-1], end[::-1], tooth, width, color)
-
-    def text(self, place, height, text, color):
-        # Read from behind: letters run to the right wing, their tops point forward.
-        self.sheet.text(place[::-1], height, text, color, (0.0, 1.0), (1.0, 0.0))
-
-    def star(self, centre, radius, dark, light):
-        self.sheet.star(centre[::-1], radius, dark, light, (-1.0, 0.0))
-
-
-MATERIALS = {
-    "skin": plain((1.0, 1.0, 1.0), 0.0, 0.52),
-    "metal": plain((0.42, 0.43, 0.44), 0.9, 0.35),
-    "white": plain((0.62, 0.62, 0.60), 0.0, 0.5),
-    "tyre": plain((0.022, 0.022, 0.024), 0.0, 0.9),
-    "dark": plain((0.012, 0.012, 0.014), 0.0, 0.9),
-    "duct": plain((0.10, 0.105, 0.11), 0.0, 0.7),
-    "nozzle": plain((0.10, 0.10, 0.105), 0.35, 0.55),
-    "hot": plain((0.040, 0.037, 0.035), 0.1, 0.8),
-    "frame": plain((0.13, 0.145, 0.16), 0.0, 0.5),
-    "red": plain((0.6, 0.02, 0.01), 0.0, 0.3),
-    "green": plain((0.01, 0.42, 0.10), 0.0, 0.3),
-    # Gold in the coating that keeps radar out.
-    "glass": plain((0.30, 0.21, 0.09), 0.0, 0.10, 0.20, True),
-}
+    return af.wrapped({"top": top, "under": under, "left": left, "right": right}, detail, ORIGIN_S)
 
 
 FROM_ABOVE = lambda p: (p[0], p[2] + ORIGIN_S)
@@ -325,10 +273,9 @@ def canopy_outline():
 def build(detail, report):
     fine = {0: 1.0, 1: 0.55, 2: 0.32}[detail]
     count = lambda n, least=1: max(round(n * fine), least)
-    model = af.Model(MATERIALS, sheets(detail))
+    # Gold in the coating of the glass, which keeps radar out.
+    made = af.Assembly(af.materials(glass=(0.30, 0.21, 0.09)), sheets(detail))
     fixed = Shape()
-    parts = {}
-    config = []
 
     # --- Fuselage
     stations = [0.0, 0.06, 0.16, 0.32, 0.6, 1.0, 1.5, 2.1] + spread(2.6, 7.6, count(16, 6))
@@ -386,35 +333,13 @@ def build(detail, report):
         body.triangle(centre, q, p, "dark")
 
     # --- Doors, cut from the skin
-    gear, bays = [], []
-
-    def opening(skin, outlines, project, facing, inward, leaves, kind):
-        """Cuts one hole for all `outlines` and gives it a room. Each leaf has a name, the two ends of its hinge and the
-        angle to which it opens, right-handed about the first end to the second."""
-        corners = [p for outline in outlines for p in outline]
-        if len(outlines) > 1:
-            (u0, v0), (u1, v1) = (tuple(pick(p[i] for p in corners) for i in (0, 1)) for pick in (min, max))
-            corners = [(u0, v0), (u1, v0), (u1, v1), (u0, v1)]
-        cover = skin.cut(corners, project, facing)
-        skin.triangles += cover.bay(inward, "white").triangles
-        for outline, (name, hinge_a, hinge_b, open_deg) in zip(outlines, leaves):
-            piece = cover.cut(outline, project, facing) if len(outlines) > 1 else cover
-            plate = piece.thickened(0.03, "white")
-            turn = turn_about(sub(hinge_b, hinge_a), math.radians(open_deg))
-            if kind == "gear":  # The file shows the gear down and its doors open.
-                plate = plate.mapped(lambda p, turn=turn, hinge=hinge_a: turned(p, turn, hinge))
-                gear.append((name, hinge_a, (-turn[0], -turn[1], -turn[2], turn[3])))
-            else:
-                bays.append((name, hinge_a, turn))
-            parts[name] = plate
-
     down, out = (0.0, -1.0, 0.0), unit((0.815, -0.58, 0.0))
     # Nose gear: two halves, hinged outside.
     half, start, stop = NOSE_DOOR[1][0], NOSE_DOOR[0][1], NOSE_DOOR[3][1]
     for side, name in ((1, "Door_Nose_R"), (-1, "Door_Nose_L")):
         outline = NOSE_DOOR if side > 0 else [(-w, s) for w, s in NOSE_DOOR[::-1]]
         leaf = (name, at(side * half, 1.0, start), at(side * half, 1.0, stop), side * 95.0)
-        opening(fore, [outline], FROM_ABOVE, down, (0.0, 0.66, 0.0), [leaf], "gear")
+        made.opening(fore, [outline], FROM_ABOVE, down, (0.0, 0.66, 0.0), [leaf], "gear")
 
     # Everything on the right is mirrored to the left: cut there, then copy.
     def on_side(y, s):
@@ -423,20 +348,20 @@ def build(detail, report):
 
     inwards = lambda depth: tuple(-depth * v for v in out)
     leaf = ("Door_Main_R", on_side(1.72, 10.6), on_side(1.72, 12.5), 80.0)
-    opening(body, [MAIN_DOOR], FROM_SIDE, out, inwards(0.52), [leaf], "gear")
+    made.opening(body, [MAIN_DOOR], FROM_SIDE, out, inwards(0.52), [leaf], "gear")
     # Weapon bays: two leaves each, hinged outside.
     upper, lower = SIDE_BAY[0][2][1], SIDE_BAY[1][0][1]
     leaves = [
         ("Bay_Side_Upper_R", on_side(upper, 6.98), on_side(upper, 10.28), 100.0),
         ("Bay_Side_Lower_R", on_side(lower, 6.98), on_side(lower, 10.28), -100.0),
     ]
-    opening(body, SIDE_BAY, FROM_SIDE, out, inwards(0.57), leaves, "bay")
+    made.opening(body, SIDE_BAY, FROM_SIDE, out, inwards(0.57), leaves, "bay")
     under = main_low_y(8.9) - 0.03
     leaves = [
         ("Bay_Main_Inner_R", at(0.035, under, 6.95), at(0.035, under, 10.85), -92.0),
         ("Bay_Main_Outer_R", at(1.02, under, 6.95), at(1.02, under, 10.85), 100.0),
     ]
-    opening(body, MAIN_BAY, FROM_ABOVE, down, (0.0, 0.58, 0.0), leaves, "bay")
+    made.opening(body, MAIN_BAY, FROM_ABOVE, down, (0.0, 0.58, 0.0), leaves, "bay")
 
     fixed.triangles += body.triangles + body.mirrored().triangles
 
@@ -541,7 +466,7 @@ def build(detail, report):
             row.append(at(w * math.copysign(abs(x) ** 0.92, x), base + (top - base) * math.sin(angle) ** 0.85, s))
         rows.append(row)
     glass.rings(rows, "glass")
-    parts["Canopy"] = glass
+    made.parts["Canopy"] = glass
     rail = [at(w * 1.02, edge_y(w, s) + 0.004, s) for w, s in hole]
     for p, q in zip(rail, rail[1:] + rail[:1]):
         if detail < 2:
@@ -568,10 +493,10 @@ def build(detail, report):
         leg += rod(mix(pivot, axle, 0.45), add(pivot, (0, -0.06, -0.20)), 0.03, "white", sides)
         for x in (-0.09, 0.09):
             leg += rod(add(mix(pivot, axle, 0.42), (x, 0, -0.05)), add(mix(pivot, axle, 0.42), (x, 0, -0.12)), 0.055, "metal", sides)
-    parts["Gear_Nose"] = leg
-    parts["Wheel_Nose"] = af.wheel(axle, (1.0, 0.0, 0.0), 0.30, 0.22, detail)
-    gear.append(("Gear_Nose", pivot, turn_about((1, 0, 0), math.radians(97.0))))
-    gear.append(("Wheel_Nose", axle, (0, 0, 0, 1)))
+    made.parts["Gear_Nose"] = leg
+    made.parts["Wheel_Nose"] = af.wheel(axle, (1.0, 0.0, 0.0), 0.30, 0.22, detail)
+    made.gear.append(("Gear_Nose", pivot, turn_about((1, 0, 0), math.radians(97.0))))
+    made.gear.append(("Wheel_Nose", axle, (0, 0, 0, 1)))
     # Main: swings forward and turns, so that the wheel lies along the side wall.
     pivot = at(1.33, 1.62, 12.28)
     axle = at(1.615, 0.465, 11.92)
@@ -581,13 +506,13 @@ def build(detail, report):
     leg += rod(lower_end, add(axle, (0.10, 0, 0)), 0.048, "metal", sides)
     if detail < 2:
         leg += rod(mix(pivot, lower_end, 0.50), add(pivot, (-0.02, -0.02, -0.50)), 0.035, "white", sides)
-    parts["Gear_Main_R"] = leg
-    parts["Wheel_Main_R"] = af.wheel(axle, (1.0, 0.0, 0.0), 0.465, 0.29, detail)
+    made.parts["Gear_Main_R"] = leg
+    made.parts["Wheel_Main_R"] = af.wheel(axle, (1.0, 0.0, 0.0), 0.465, 0.29, detail)
     stowed = at(1.365, 1.49, 10.985)
     # The leg points at the stowed wheel, and the axle through the side wall.
     long_way = sub(axle, pivot)
     turn = turn_to(long_way, (1.0, 0.0, 0.0), sub(stowed, pivot), out)
-    gear.append(("Gear_Main_R", pivot, turn))
+    made.gear.append(("Gear_Main_R", pivot, turn))
     where = turned(axle, turn, pivot)
     direction = turned((1.0, 0.0, 0.0), turn)
     if report:
@@ -596,31 +521,16 @@ def build(detail, report):
     q = turn_to(direction, sub(stowed, pivot), out, sub(stowed, pivot)) if abs(af.dot(direction, out)) < 0.9999 else (0, 0, 0, 1)
     back = (-turn[0], -turn[1], -turn[2], turn[3])
     axis = turned(q[:3], back)
-    gear.append(("Wheel_Main_R", axle, (*axis, q[3])))
+    made.gear.append(("Wheel_Main_R", axle, (*axis, q[3])))
 
-    # --- The left side
-    model.part("Airframe", fixed)
-    flip_turn = lambda q: (q[0], -q[1], -q[2], q[3])
-    flip = lambda p: (-p[0], p[1], p[2])
-    for name, shape in movers.items():
-        model.part(name + "_L", shape.mirrored())
-        model.part(name + "_R", shape)
-    for name in list(parts):
-        if name.endswith("_R") and name[:-2] + "_L" not in parts:
-            parts[name[:-2] + "_L"] = parts[name].mirrored()
-            for group in (gear, bays):
-                group += [(name[:-2] + "_L", flip(p), flip_turn(q)) for n, p, q in group if n == name]
-    for name, shape in parts.items():
-        parent = name.replace("Wheel", "Gear") if name.startswith("Wheel") else None
-        model.part(name, shape, parent)
-
+    model = made.finish(fixed, movers)
     if report:
-        describe(gear, bays)
+        made.describe(hinge_lines())
     return model
 
 
-def describe(gear, bays):
-    number = lambda values, digits: " ".join(f"{v:.{digits}f}" for v in (round(v, digits) + 0.0 for v in values))
+def hinge_lines():
+    """The ends of each hinge, and the degrees that it turns at full elevator, aileron, rudder, trailing and leading flaps."""
     hinges = {
         "Leading_Flap": (at(2.5, wing_y(2.5), 9.24), at(6.78, wing_y(6.78), 13.10), (0, 0, 0, 0, 1)),
         "Flaperon": (at(2.98, wing_y(2.98), 14.32), at(4.5, wing_y(4.5), 14.064), (0, 20, 0, 1, 0)),
@@ -633,43 +543,8 @@ def describe(gear, bays):
     low = add(at(*FIN_ROOT, line(RUDDER_LINE)(0.16)), fin_up, 0.16)
     high = add(at(*FIN_ROOT, line(RUDDER_LINE)(3.22)), fin_up, 3.22)
     hinges["Rudder"] = (low, high, (0, 0, 30, 0, 0))
-    print("model.surfaces = " + " ".join(f"{name}_{side}" for name in hinges for side in "LR") + "\n")
-    for name, (a, b, (elevator, aileron, rudder, trailing, leading)) in hinges.items():
-        for side in "LR":
-            # From left to right on both sides, so that a positive angle lowers a rear edge; upwards for a rudder.
-            if side == "L":
-                first, second = ((-b[0], *b[1:]), (-a[0], *a[1:])) if name != "Rudder" else ((-a[0], *a[1:]), (-b[0], *b[1:]))
-                sign = 1
-            else:
-                first, second, sign = a, b, -1
-            # Right-handed about +x a rear edge (+z) goes down.
-            values = {"elevator_deg": elevator, "aileron_deg": sign * aileron, "rudder_deg": rudder}
-            values.update({"trailing_flap": trailing, "leading_flap": -leading})
-            print(f"surface.{name}_{side}.hinge_a_m = {number(first, 4)}")
-            print(f"surface.{name}_{side}.hinge_b_m = {number(second, 4)}")
-            for key, value in values.items():
-                print(f"surface.{name}_{side}.{key} = {value + 0:g}")
-            print()
-    for title, group in (("gear", gear), ("bay", bays)):
-        # Legs before their wheels.
-        group.sort(key=lambda part: ["Gear", "Whee", "Door", "Bay_"].index(part[0][:4]))
-        print(f"model.{title}_parts = " + " ".join(name for name, _, _ in group) + "\n")
-        for name, pivot, q in group:
-            size = math.sqrt(sum(v * v for v in q))
-            print(f"{title}.{name}.pivot_m = {number(pivot, 4)}")
-            door = name.startswith("Door")
-            turn = "open" if title == "bay" else "stowed"
-            print(f"{title}.{name}.{turn}_xyzw = {number([v / size for v in q], 6)}")
-            if title == "gear":
-                print(f"gear.{name}.moves_from = {0 if door else 0.25}")
-                print(f"gear.{name}.moves_to = {0.3 if door else 1}")
-            print()
+    return hinges
 
 
 if __name__ == "__main__":
-    if len(sys.argv) != 2:
-        sys.exit(__doc__)
-    for level in (0, 1, 2):
-        made = build(level, level == 0)
-        made.write(f"{sys.argv[1]}/f22a_lod{level}.glb")
-        print(f"level {level}: {made.triangles()} triangles", file=sys.stderr)
+    af.main(sys.argv, __doc__, "f22a", build)

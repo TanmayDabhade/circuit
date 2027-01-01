@@ -34,8 +34,8 @@ enum class Guidance : std::uint8_t {
     kAntiRadiation
 };
 
-/// One kind of thing to hang on the aircraft. docs/reference/F16C_STORES.md and F22A.md have
-/// the sources.
+/// One kind of thing to hang on the aircraft. docs/reference/F16C_STORES.md and the documents of
+/// the other aircraft have the sources.
 struct StoreType {
     std::string_view name; ///< "AIM-9X"
     std::string_view description;
@@ -62,6 +62,7 @@ struct StoreFit {
 enum class Mounting : std::uint8_t {
     kPylon,
     kWingTip, ///< Beside a rail at the wing tip.
+    kSide,    ///< Close against the side of the fuselage.
     kBay,     ///< Inside, where there is no drag.
     kSkin,    ///< Part of the aircraft's outline.
 };
@@ -71,6 +72,9 @@ struct StationPlace {
     glm::dvec3 hook_m{0.0}; ///< The end of the pylon or rail and the middle of the store, in body axes.
     Mounting mounting = Mounting::kPylon;
     double pylon_m = 0.0; ///< Height of a pylon that is only there with a store.
+    /// Where its top begins, from the hook. Behind the hinge of the leading edge flap, which would drop onto
+    /// it.
+    double pylon_front_m = -1.35;
 };
 
 struct LoadoutPreset;

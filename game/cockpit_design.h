@@ -44,5 +44,6 @@ struct CockpitDesign {
 const CockpitDesign& cockpit_design(std::string_view aircraft_id);
 const CockpitDesign& f16c_cockpit();
 const CockpitDesign& f22a_cockpit();
+const CockpitDesign& f18c_cockpit();
 
 } // namespace circuit::game

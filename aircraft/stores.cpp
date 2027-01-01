@@ -46,12 +46,25 @@ constexpr std::array<StationPlace, 10> kF22Stations{{
     {"P4", -4.42, {4.42, -0.62, 1.55}, Mounting::kPylon, 0.42},
 }};
 
+/// The F/A-18C: both wing tips, two pylons under each wing, both sides of the fuselage and its middle.
+constexpr std::array<StationPlace, 9> kF18Stations{{
+    {"1", 5.80, {-5.72, 0.30, 1.10}, Mounting::kWingTip},
+    {"2", 3.40, {-3.40, -0.08, 0.75}, Mounting::kPylon, 0.50, -0.38},
+    {"3", 2.24, {-2.24, -0.03, 0.35}, Mounting::kPylon, 0.50, -0.44},
+    {"4", 1.21, {-1.21, -0.35, 2.50}, Mounting::kSide},
+    {"5", 0.0, {0.0, -0.80, 0.30}, Mounting::kPylon, 0.28},
+    {"6", -1.21, {1.21, -0.35, 2.50}, Mounting::kSide},
+    {"7", -2.24, {2.24, -0.03, 0.35}, Mounting::kPylon, 0.50, -0.44},
+    {"8", -3.40, {3.40, -0.08, 0.75}, Mounting::kPylon, 0.50, -0.38},
+    {"9", -5.80, {5.72, 0.30, 1.10}, Mounting::kWingTip},
+}};
+
 /// Frontal area times a drag coefficient for body and fins.
 constexpr double drag_area(double diameter_m, double coefficient) {
     return std::numbers::pi / 4.0 * diameter_m * diameter_m * coefficient;
 }
 
-constexpr std::array<StoreType, 21> kTypes{{
+constexpr std::array<StoreType, 26> kTypes{{
     {"AIM-9M", "Sidewinder, short range", StoreRole::kAirToAir, Guidance::kInfrared, 190 * kKgPerLb, 0.0,
      drag_area(0.127, 0.6)},
     {"AIM-9X", "Sidewinder, high off-boresight", StoreRole::kAirToAir, Guidance::kInfrared, 186 * kKgPerLb,
@@ -93,6 +106,16 @@ constexpr std::array<StoreType, 21> kTypes{{
      285 * kKgPerLb, 0.0, drag_area(0.19, 0.35)},
     {"TANK 600", "External tank, 600 gal", StoreRole::kFuel, Guidance::kNone, 200.0, 600 * kKgPerGallon,
      drag_area(0.80, 0.24)},
+    {"AIM-7M", "Sparrow, medium range", StoreRole::kAirToAir, Guidance::kRadar, 510 * kKgPerLb, 0.0,
+     drag_area(0.203, 0.55)},
+    {"AGM-84D", "Harpoon, against ships", StoreRole::kAirToGround, Guidance::kRadar, 1200 * kKgPerLb, 0.0,
+     drag_area(0.343, 0.35)},
+    {"AGM-154A", "JSOW, gliding bomb", StoreRole::kAirToGround, Guidance::kSatellite, 1065 * kKgPerLb, 0.0,
+     drag_area(0.40, 0.30)},
+    {"TANK 330", "External tank, 330 gal", StoreRole::kFuel, Guidance::kNone, 135.0, 330 * kKgPerGallon,
+     drag_area(0.72, 0.24)},
+    {"AN/ASQ-228", "ATFLIR targeting pod", StoreRole::kPod, Guidance::kLaser, 420 * kKgPerLb, 0.0,
+     drag_area(0.33, 0.35)},
 }};
 
 constexpr const StoreType* type(std::string_view name) {
@@ -157,6 +180,36 @@ constexpr std::array<StoreFit, 9> kF22Fits{{
     {"TANK600", type("TANK 600"), 1, "", 100.0, 0.020, kRaptorPylons},
 }};
 
+constexpr unsigned kHornetTips = on({k1, k9});
+constexpr unsigned kHornetOuter = on({k2, k8});
+constexpr unsigned kHornetPylons = on({k2, k3, k7, k8});
+constexpr unsigned kHornetSides = on({k4, k6});
+constexpr double kTwoLaunchersKg = 130.0;
+constexpr double kTwinRackKg = 90.0;
+constexpr std::array<StoreFit, 21> kF18Fits{{
+    {"-", nullptr, 0, "", 0.0, 0.0, kHornetTips | kHornetPylons | kHornetSides | on({k5})},
+    {"AIM-9M", type("AIM-9M"), 1, "", 0.0, 0.0, kHornetTips},
+    {"AIM-9X", type("AIM-9X"), 1, "", 0.0, 0.0, kHornetTips},
+    {"2xAIM-9X", type("AIM-9X"), 2, "LAU-115", kTwoLaunchersKg, 0.025, kHornetOuter},
+    {"AIM-7M", type("AIM-7M"), 1, "", 0.0, 0.0, kHornetOuter | kHornetSides},
+    {"AIM-120C", type("AIM-120C"), 1, "", 0.0, 0.0, kHornetOuter | kHornetSides},
+    {"2xAIM-120C", type("AIM-120C"), 2, "LAU-115", kTwoLaunchersKg, 0.025, kHornetOuter},
+    {"GBU-12", type("GBU-12"), 1, "", 0.0, 0.0, kHornetPylons},
+    {"2xGBU-12", type("GBU-12"), 2, "BRU-33", kTwinRackKg, 0.020, kHornetPylons},
+    {"GBU-38", type("GBU-38"), 1, "", 0.0, 0.0, kHornetPylons},
+    {"2xGBU-38", type("GBU-38"), 2, "BRU-55", kTwinRackKg, 0.020, kHornetPylons},
+    {"GBU-32", type("GBU-32"), 1, "", 0.0, 0.0, kHornetPylons},
+    {"GBU-31", type("GBU-31"), 1, "", 0.0, 0.0, kHornetPylons},
+    {"2xMK-82", type("MK-82"), 2, "BRU-33", kTwinRackKg, 0.020, kHornetPylons},
+    {"AGM-65D", type("AGM-65D"), 1, "LAU-117", 135 * kKgPerLb, 0.010, kHornetPylons},
+    {"AGM-88C", type("AGM-88C"), 1, "LAU-118", 120 * kKgPerLb, 0.008, kHornetPylons},
+    {"AGM-84D", type("AGM-84D"), 1, "", 0.0, 0.0, kHornetPylons},
+    {"AGM-154A", type("AGM-154A"), 1, "", 0.0, 0.0, kHornetPylons},
+    {"TANK330", type("TANK 330"), 1, "", 0.0, 0.0, on({k3, k5, k7})},
+    {"ATFLIR", type("AN/ASQ-228"), 1, "", 0.0, 0.0, on({k4})},
+    {"LITENING", type("AN/AAQ-28"), 1, "", 0.0, 0.0, on({k4})},
+}};
+
 template <typename Name>
 Loadout made(const Carriage& carriage, std::initializer_list<std::pair<Name, std::string_view>> choices) {
     Loadout loadout(carriage);
@@ -168,12 +221,15 @@ Loadout made(const Carriage& carriage, std::initializer_list<std::pair<Name, std
 
 std::span<const LoadoutPreset> f16_presets();
 std::span<const LoadoutPreset> f22_presets();
+std::span<const LoadoutPreset> f18_presets();
 
-constexpr std::array<Carriage, 2> kCarriages{{
+constexpr std::array<Carriage, 3> kCarriages{{
     // Block 50, 42,300 lb.
     {"f16c", kF16Stations, kF16Fits, 19'187.0, k5R, on({k3, k4, k6, k7}), f16_presets, "3=2xGBU-12"},
     // 83,500 lb.
     {"f22a", kF22Stations, kF22Fits, 37'875.0, std::nullopt, 0, f22_presets, "L2=GBU-32"},
+    // 51,900 lb.
+    {"f18c", kF18Stations, kF18Fits, 23'541.0, k4, 0, f18_presets, "2=2xGBU-12"},
 }};
 
 std::span<const LoadoutPreset> f16_presets() {
@@ -290,6 +346,77 @@ std::span<const LoadoutPreset> f22_presets() {
                             {Raptor::kP3, "TANK600"},
                             {Raptor::kP4, "P-2xAIM-120C"}})},
         {"clean", "CLEAN", "Nothing but fuel inside", Loadout(f22)},
+    }};
+    return presets;
+}
+
+std::span<const LoadoutPreset> f18_presets() {
+    const Carriage& f18 = kCarriages[2];
+    static const std::array<LoadoutPreset, 8> presets{{
+        {"cap", "FLEET DEFENCE", "Combat air patrol: six AMRAAM, two Sidewinders and a tank",
+         made<Station>(f18, {{k1, "AIM-9X"},
+                             {k2, "2xAIM-120C"},
+                             {k4, "AIM-120C"},
+                             {k5, "TANK330"},
+                             {k6, "AIM-120C"},
+                             {k8, "2xAIM-120C"},
+                             {k9, "AIM-9X"}})},
+        {"lgb", "LGB STRIKE", "Four laser-guided bombs, their targeting pod and two tanks",
+         made<Station>(f18, {{k1, "AIM-9X"},
+                             {k2, "2xGBU-12"},
+                             {k4, "ATFLIR"},
+                             {k5, "TANK330"},
+                             {k6, "AIM-120C"},
+                             {k7, "TANK330"},
+                             {k8, "2xGBU-12"},
+                             {k9, "AIM-9X"}})},
+        {"jdam", "JDAM STRIKE", "Two 2,000 lb satellite-guided bombs and two tanks",
+         made<Station>(f18, {{k1, "AIM-9X"},
+                             {k2, "GBU-31"},
+                             {k4, "ATFLIR"},
+                             {k5, "TANK330"},
+                             {k6, "AIM-120C"},
+                             {k7, "TANK330"},
+                             {k8, "GBU-31"},
+                             {k9, "AIM-9X"}})},
+        {"ship", "ANTI-SHIP", "Two Harpoons against ships",
+         made<Station>(f18, {{k1, "AIM-9X"},
+                             {k2, "AGM-84D"},
+                             {k4, "AIM-120C"},
+                             {k5, "TANK330"},
+                             {k6, "AIM-120C"},
+                             {k8, "AGM-84D"},
+                             {k9, "AIM-9X"}})},
+        {"sead", "SEAD", "Suppression of air defences: two HARM and two gliding bombs",
+         made<Station>(f18, {{k1, "AIM-9X"},
+                             {k2, "AGM-88C"},
+                             {k3, "AGM-154A"},
+                             {k4, "AIM-120C"},
+                             {k5, "TANK330"},
+                             {k6, "AIM-120C"},
+                             {k7, "AGM-154A"},
+                             {k8, "AGM-88C"},
+                             {k9, "AIM-9X"}})},
+        {"cas", "CAS", "Close air support: Maverick, laser and satellite-guided bombs",
+         made<Station>(f18, {{k1, "AIM-9X"},
+                             {k2, "AGM-65D"},
+                             {k3, "2xGBU-12"},
+                             {k4, "LITENING"},
+                             {k5, "TANK330"},
+                             {k6, "AIM-120C"},
+                             {k7, "2xGBU-38"},
+                             {k8, "AGM-65D"},
+                             {k9, "AIM-9X"}})},
+        {"sparrow", "1991", "As in Desert Storm: Sparrow, Sidewinder and four 500 lb bombs",
+         made<Station>(f18, {{k1, "AIM-9M"},
+                             {k2, "2xMK-82"},
+                             {k3, "TANK330"},
+                             {k4, "AIM-7M"},
+                             {k6, "AIM-7M"},
+                             {k7, "TANK330"},
+                             {k8, "2xMK-82"},
+                             {k9, "AIM-9M"}})},
+        {"clean", "CLEAN", "Nothing but fuel inside", Loadout(f18)},
     }};
     return presets;
 }

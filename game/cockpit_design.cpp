@@ -8,7 +8,10 @@
 namespace circuit::game {
 
 const CockpitDesign& cockpit_design(std::string_view aircraft_id) {
-    return aircraft_id == "f22a" ? f22a_cockpit() : f16c_cockpit();
+    if (aircraft_id == "f22a") {
+        return f22a_cockpit();
+    }
+    return aircraft_id == "f18c" ? f18c_cockpit() : f16c_cockpit();
 }
 
 const CockpitDesign& f16c_cockpit() {

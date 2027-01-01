@@ -19,7 +19,7 @@ struct KnownAircraft {
 constexpr std::array<KnownAircraft, 5> kAircraft{{
     {"f16c", true},
     {"f22a", true},
-    {"f18c", false},
+    {"f18c", true},
     {"c172s", false},
     {"da40ng", false},
 }};

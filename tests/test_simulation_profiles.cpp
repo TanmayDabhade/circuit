@@ -21,7 +21,7 @@ AircraftConfiguration profile(const std::string& id) {
     const auto path = std::filesystem::path(CIRCUIT_SOURCE_DIR) / "assets/aircraft" / id / "aircraft.cfg";
     const auto loaded = circuit::aircraft::load_aircraft_configuration(path);
     REQUIRE(loaded);
-    if (id != "f16c")
+    if (id == "c172s" || id == "da40ng")
         CHECK_FALSE(circuit::aircraft::load_aircraft_definition(path));
     return loaded.value();
 }

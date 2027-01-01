@@ -53,6 +53,8 @@ struct Known {
 const std::array kFleet{
     // Fact sheets: "Mach two class with supercruise capability", more than Mach 1.5 without afterburner.
     Known{"f22a", {-0.58F, 0.02F, -8.60F}, {0.58F, 1.32F, -5.35F}, 1.5, 2.0},
+    // Navy fact file: "Mach 1.7+". It does not cruise faster than sound.
+    Known{"f18c", {-0.58F, 0.22F, -7.10F}, {0.58F, 1.45F, -3.40F}, 0.9, 1.75},
 };
 
 std::filesystem::path folder(const std::string& id) {
@@ -193,6 +195,10 @@ TEST_CASE("Each cockpit is built inside its fuselage", "[fleet]") {
             CAPTURE(mesh);
             REQUIRE_FALSE(meshes[mesh].indices.empty());
             REQUIRE(meshes[mesh].normals.size() == meshes[mesh].positions.size());
+            // The renderer refuses a mesh whose arrays differ in length.
+            REQUIRE(meshes[mesh].uvs.size() == meshes[mesh].positions.size());
+            REQUIRE(
+                (meshes[mesh].colors.empty() || meshes[mesh].colors.size() == meshes[mesh].positions.size()));
             CHECK(std::ranges::all_of(meshes[mesh].positions, [&](const glm::vec3& at) {
                 return glm::all(glm::greaterThan(at, known.cockpit_low)) &&
                        glm::all(glm::lessThan(at, known.cockpit_high));

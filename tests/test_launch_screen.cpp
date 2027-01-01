@@ -212,7 +212,7 @@ TEST_CASE("An aircraft without a 3D model is shown but cannot be flown", "[launc
         player.press(Key::kDown);
         player.press(Key::kEnter);
         CHECK(player.screen.plan().aircraft_id == id);
-        CHECK(player.screen.ready() == (id == "f16c" || id == "f22a"));
+        CHECK(player.screen.ready() == (id == "f16c" || id == "f22a" || id == "f18c"));
     }
 }
 

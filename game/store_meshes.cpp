@@ -69,7 +69,8 @@ std::vector<glm::dvec2> body(double length, double radius, double nose, double t
     return points;
 }
 
-/// Lengths and diameters: docs/reference/F16C_STORES.md and F22A.md. Fins are drawn from photographs.
+/// Lengths and diameters: docs/reference/F16C_STORES.md and those of the other aircraft. Fins are drawn from
+/// photographs.
 const std::vector<Shape>& shapes() {
     static const std::vector<Shape> all{
         {"AIM-9M",
@@ -200,6 +201,42 @@ const std::vector<Shape>& shapes() {
          kGhost,
          {{5.75, 6.35, 6.05, 6.42, 0.55, 2, 0.0, kGhost}},
          {{2.30, 2.31, kDark}, {4.05, 4.06, kDark}}},
+        {"TANK 330",
+         4.60,
+         0.36,
+         body(4.60, 0.36, 1.35, 0.02, 1.55, 0.05),
+         kGhost,
+         {},
+         {{1.55, 1.56, kDark}, {3.00, 3.01, kDark}}},
+        {"AIM-7M",
+         3.66,
+         0.1015,
+         body(3.66, 0.1015, 0.62, 0.012, 0.20, 0.08),
+         kMissileGray,
+         {{1.32, 1.72, 1.58, 1.72, 0.51, 4, 45.0, kMissileGray},
+          {3.12, 3.56, 3.32, 3.50, 0.41, 4, 45.0, kMissileGray}},
+         {{0.0, 0.50, kWhite}, {1.05, 1.08, kYellow}, {2.10, 2.13, kBrown}}},
+        {"AGM-84D",
+         3.84,
+         0.1715,
+         body(3.84, 0.1715, 0.42, 0.02, 0.45, 0.11),
+         kWhite,
+         {{1.55, 2.20, 1.90, 2.20, 0.457, 4, 45.0, kWhite}, {3.42, 3.78, 3.58, 3.78, 0.415, 4, 45.0, kWhite}},
+         {{0.0, 0.36, kMissileGray}, {0.92, 0.95, kYellow}, {3.00, 3.03, kBrown}}},
+        {"AGM-154A",
+         4.06,
+         0.20,
+         body(4.06, 0.20, 0.95, 0.05, 0.70, 0.12),
+         kGhost,
+         {{1.70, 2.35, 1.95, 2.35, 0.36, 2, 0.0, kGhost}, {3.62, 4.02, 3.75, 4.02, 0.36, 6, 0.0, kGhost}},
+         {{0.55, 0.58, kYellow}, {3.30, 3.31, kDark}}},
+        {"AN/ASQ-228",
+         1.83,
+         0.165,
+         {{0.0, 0.06}, {0.03, 0.11}, {0.10, 0.145}, {0.20, 0.165}, {1.65, 0.165}, {1.78, 0.13}, {1.83, 0.06}},
+         kGhost,
+         {},
+         {{0.0, 0.12, kGlass}, {0.42, 0.44, kDark}}},
         {"TANK 300",
          5.00,
          0.30,
@@ -314,7 +351,7 @@ glm::dmat4 at(const glm::dvec3& middle, const Shape& shape) {
 }
 
 /// Below the wing, `height_m` high, down to where the frame is. Swept in front, thin like a wing.
-void add_pylon(SolidBuilder& builder, double height_m) {
+void add_pylon(SolidBuilder& builder, double height_m, double front_m) {
     const auto slice = [&](double y, double from, double to) {
         std::vector<glm::dvec3> points;
         for (const glm::dvec2 p : {glm::dvec2(0.0, 0.0), {0.12, 0.7}, {0.35, 1.0}, {0.7, 0.8}, {1.0, 0.05}}) {
@@ -325,7 +362,7 @@ void add_pylon(SolidBuilder& builder, double height_m) {
         }
         return points;
     };
-    builder.skin({slice(height_m, -1.35, 1.25), slice(0.0, -0.75, 0.95)}, kGhost);
+    builder.skin({slice(height_m, front_m, 1.25), slice(0.0, -0.75, 0.95)}, kGhost);
 }
 
 /// Low blisters on the shoulders behind the canopy. The surface under them is that of the 3D model.
@@ -377,7 +414,7 @@ core::MeshData store_mesh(const aircraft::Loadout& loadout) {
         }
         builder.set_frame(glm::translate(glm::dmat4(1.0), end));
         if (station.pylon_m > 0.0) {
-            add_pylon(builder, station.pylon_m);
+            add_pylon(builder, station.pylon_m, station.pylon_front_m);
         }
         if (fit.type->role == aircraft::StoreRole::kAirToAir) {
             constexpr double kRail = 0.075;

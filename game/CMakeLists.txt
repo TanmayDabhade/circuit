@@ -3,11 +3,13 @@ add_library(circuit_game_logic STATIC
     circuit_guide.cpp
     cockpit_design.cpp
     cockpit_displays.cpp
+    cockpit_f18c.cpp
     cockpit_f22a.cpp
     cockpit_layout.cpp
     cockpit_panels.cpp
     cockpit_parts.cpp
     cockpit_readings.cpp
+    cockpit_shared_parts.cpp
     cockpit_structure.cpp
     command_line.cpp
     control_recording.cpp
