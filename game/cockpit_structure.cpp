@@ -298,7 +298,7 @@ void add_combiner(SolidBuilder& solid, const HudGlass& glass) {
               0.0012, kDarkMetal, 6);
 }
 
-void add_seat(SolidBuilder& solid) {
+void add_seat(SolidBuilder& solid, SeatHandles handles) {
     // ACES II: 20 inches wide at the seat, 16 at the back, whose rails lean 30 degrees. The rest is
     // estimated from pictures.
     constexpr double kHalfSeatM = 0.254;
@@ -421,36 +421,65 @@ void add_seat(SolidBuilder& solid) {
         solid.box({-0.013, 0.0068, -0.016}, {0.013, 0.0095, 0.012}, kDarkMetal);
         solid.set_frame(glm::dmat4(1.0));
     }
-    // Ejection handle between the legs: a wide flat loop on a stem, striped.
     constexpr Paint kHandle{0.70, 0.40, 0.015, 0.0, Finish::kPolymer};
-    solid.loft({{{0.0, 0.470, -3.168}, {0.016, 0.0, 0.0}, {0.0, 0.0, 0.0060}, 4.0},
-                {{0.0, 0.530, -3.180}, {0.012, 0.0, 0.0}, {0.0, 0.0, 0.0050}, 4.0},
-                {{0.0, 0.578, -3.186}, {0.011, 0.0, 0.0}, {0.0, 0.0, 0.0050}, 4.0}},
-               kHandle, 4, 24);
-    const std::array<glm::dvec3, 12> loop{{{0.0, 0.578, -3.186},
-                                           {-0.040, 0.578, -3.186},
-                                           {-0.062, 0.584, -3.187},
-                                           {-0.071, 0.600, -3.189},
-                                           {-0.064, 0.617, -3.192},
-                                           {-0.040, 0.624, -3.193},
-                                           {0.0, 0.626, -3.193},
-                                           {0.040, 0.624, -3.193},
-                                           {0.064, 0.617, -3.192},
-                                           {0.071, 0.600, -3.189},
-                                           {0.062, 0.584, -3.187},
-                                           {0.040, 0.578, -3.186}}};
-    std::vector<SolidBuilder::Section> sections;
-    for (std::size_t i = 0; i <= loop.size(); ++i) {
-        const glm::dvec3 along =
-            glm::normalize(loop.at((i + 1) % loop.size()) - loop.at((i + loop.size() - 1) % loop.size()));
-        const glm::dvec3 flat(0.0, 0.0, 0.0085);
-        sections.push_back(
-            {loop.at(i % loop.size()), flat, glm::normalize(glm::cross(along, flat)) * 0.0045, 3.0});
-    }
-    solid.loft(sections, kHandle, 5, 16);
-    for (const double x : {-0.034, -0.017, 0.0, 0.017, 0.034}) {
-        solid.box({x - 0.0042, 0.6205 - 9.0 * x * x * 0.2, -3.2022},
-                  {x + 0.0042, 0.6308 - 9.0 * x * x * 0.2, -3.1838}, kBlack);
+    if (handles == SeatHandles::kSides) {
+        // A band that rises from the front corner of each side and comes down again behind it.
+        const std::array<glm::dvec2, 7> path{{{0.535, -3.166},
+                                              {0.566, -3.160},
+                                              {0.590, -3.138},
+                                              {0.600, -3.100},
+                                              {0.598, -3.050},
+                                              {0.588, -3.005},
+                                              {0.566, -2.975}}};
+        for (const double side : {-1.0, 1.0}) {
+            std::vector<SolidBuilder::Section> band;
+            band.reserve(path.size());
+            for (std::size_t i = 0; i < path.size(); ++i) {
+                const glm::dvec2 along =
+                    glm::normalize(path.at(std::min(i + 1, path.size() - 1)) - path.at(i == 0 ? 0 : i - 1));
+                band.push_back({{side * 0.243, path.at(i).x, path.at(i).y},
+                                {side * 0.0045, 0.0, 0.0},
+                                glm::dvec3(0.0, along.y, -along.x) * (side * 0.0115),
+                                5.0});
+            }
+            solid.loft(band, kHandle, 4, 20);
+            solid.set_frame(glm::dmat4(glm::dvec4(0.0, 0.0, side, 0.0), glm::dvec4(0.0, 1.0, 0.0, 0.0),
+                                       glm::dvec4(-side, 0.0, 0.0, 0.0),
+                                       glm::dvec4(side * 0.2382, 0.5975, -3.070, 1.0)));
+            solid.text({0.0, 0.0}, 0.0002, 0.0075, "PULL TO EJECT", kBlack);
+            solid.set_frame(glm::dmat4(1.0));
+        }
+    } else {
+        // Ejection handle between the legs: a wide flat loop on a stem, striped.
+        solid.loft({{{0.0, 0.470, -3.168}, {0.016, 0.0, 0.0}, {0.0, 0.0, 0.0060}, 4.0},
+                    {{0.0, 0.530, -3.180}, {0.012, 0.0, 0.0}, {0.0, 0.0, 0.0050}, 4.0},
+                    {{0.0, 0.578, -3.186}, {0.011, 0.0, 0.0}, {0.0, 0.0, 0.0050}, 4.0}},
+                   kHandle, 4, 24);
+        const std::array<glm::dvec3, 12> loop{{{0.0, 0.578, -3.186},
+                                               {-0.040, 0.578, -3.186},
+                                               {-0.062, 0.584, -3.187},
+                                               {-0.071, 0.600, -3.189},
+                                               {-0.064, 0.617, -3.192},
+                                               {-0.040, 0.624, -3.193},
+                                               {0.0, 0.626, -3.193},
+                                               {0.040, 0.624, -3.193},
+                                               {0.064, 0.617, -3.192},
+                                               {0.071, 0.600, -3.189},
+                                               {0.062, 0.584, -3.187},
+                                               {0.040, 0.578, -3.186}}};
+        std::vector<SolidBuilder::Section> sections;
+        for (std::size_t i = 0; i <= loop.size(); ++i) {
+            const glm::dvec3 along =
+                glm::normalize(loop.at((i + 1) % loop.size()) - loop.at((i + loop.size() - 1) % loop.size()));
+            const glm::dvec3 flat(0.0, 0.0, 0.0085);
+            sections.push_back(
+                {loop.at(i % loop.size()), flat, glm::normalize(glm::cross(along, flat)) * 0.0045, 3.0});
+        }
+        solid.loft(sections, kHandle, 5, 16);
+        for (const double x : {-0.034, -0.017, 0.0, 0.017, 0.034}) {
+            solid.box({x - 0.0042, 0.6205 - 9.0 * x * x * 0.2, -3.2022},
+                      {x + 0.0042, 0.6308 - 9.0 * x * x * 0.2, -3.1838}, kBlack);
+        }
     }
     // Safety lever on the left: a flat striped blade.
     for (int i = 0; i < 6; ++i) {

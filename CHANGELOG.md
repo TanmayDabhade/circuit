@@ -113,6 +113,9 @@ Version 0.0.1 is not tagged or released. It waits for validation on Windows.
 
 ### Changed
 
+- The front cockpit of the F-15E is built anew after the official manual of a simulator: a wide hood, the up-front control with six lines,
+  round instruments that work (angle of attack, cabin height, clock and fuel among them), an engine monitor, blue-grey consoles with every
+  panel in its place, handles in yellow and black, and a seat with a handle at each side.
 - The cockpit of the F/A-18C is built anew after the official guide of a simulator: arched hood, up-front control with its option windows,
   grey-blue consoles with every panel in its place, metal throttles, a HOOK handle, five round standby instruments, mirrors on the bow, and
   its own ejection seat.
@@ -142,6 +145,8 @@ Version 0.0.1 is not tagged or released. It waits for validation on Windows.
 
 ### Fixed
 
+- Looking up the edge of the carrier's deck read one place before a list. Only debug builds on Windows noticed, and their tests then waited
+  for a click for hours. Every test now has a time limit, and on Windows such a stop goes to the log.
 - The throttle of the F-16C went through the edge of the cockpit at every setting. Its arm now bends inwards, and a gloved finger
   fits between the grip and the rail. The levers of the other jets have that room too.
 - Shapes of the jets: smooth canopy rims instead of a few straight bars, smoky instead of brown glass on the F-22A and the F-35A, inlet bumps of the

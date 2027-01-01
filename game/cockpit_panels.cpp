@@ -381,6 +381,7 @@ void add_switch(SolidBuilder& solid, const glm::dmat4& surface, const CockpitIte
         break;
     }
     case Kind::kGuarded: {
+        const Paint cover = item.color == 0 ? kCoverRed : paint_from(item.color);
         // A toggle in the middle, and over it a cover that is hinged above.
         solid.box({-x, -y, 0.0}, {x, y, 0.0014}, kDarkGray);
         solid.cylinder({0.0, 0.0}, 0.0014, 0.0045, x * 0.42, x * 0.36, kMetal, 12);
@@ -394,10 +395,10 @@ void add_switch(SolidBuilder& solid, const glm::dmat4& surface, const CockpitIte
                     ring({0.0, -length * 0.35, 0.0125}, {x * 0.95, 0.0, 0.0}, {0.0, 0.0, 0.0020}, 6.0, 20),
                     ring({0.0, -length * 0.85, 0.0130}, {x * 0.95, 0.0, 0.0}, {0.0, 0.0, 0.0018}, 6.0, 20),
                     ring({0.0, -length, 0.0105}, {x * 0.80, 0.0, 0.0}, {0.0, 0.0, 0.0014}, 6.0, 20)},
-                   kCoverRed);
+                   cover);
         for (const double side : {-1.0, 1.0}) {
             solid.box({side * x * 0.86 - 0.0007, -length * 0.85, -0.0030},
-                      {side * x * 0.86 + 0.0007, 0.002, 0.0125}, kCoverRed);
+                      {side * x * 0.86 + 0.0007, 0.002, 0.0125}, cover);
         }
         break;
     }
@@ -482,8 +483,9 @@ void add_static_item(SolidBuilder& solid, const glm::dmat4& surface, const Cockp
     const double y = h / 2.0;
     switch (item.kind) {
     case Kind::kPlate:
-        solid.box({-x + 0.0004, -y + 0.0004, 0.0}, {x - 0.0004, y - 0.0004, kPlateM}, kPlateBlack);
-        if (item.color == 1) {
+        solid.box({-x + 0.0004, -y + 0.0004, 0.0}, {x - 0.0004, y - 0.0004, kPlateM},
+                  item.color > 1 ? painted_sheet(item.color) : kPlateBlack);
+        if (item.color != 0) {
             const double inset = std::min({0.0065, x * 0.5, y * 0.5});
             for (const double sx : {-1.0, 1.0}) {
                 for (const double sy : {-1.0, 1.0}) {

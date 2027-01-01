@@ -321,6 +321,31 @@ TEST_CASE("The small pages of the F-35A follow what they show", "[fleet]") {
     CHECK(changes(Page::kSmallFuel, [](Readings& r) { r.fuel_lb = 1000.0; }));
 }
 
+TEST_CASE("The round instruments of the F-15E follow what they show", "[fleet]") {
+    const auto picture = [](game::GlassPage page, const game::CockpitReadings& r, double local_time_h) {
+        const std::array displays{game::GlassDisplay{
+            game::Surface::kMain, {0.0, 0.0}, {45.0, 45.0}, {0, 0}, {100, 100}, page, false}};
+        const std::array pages{static_cast<int>(page)};
+        return game::glass_pictures(displays, {100, 100}, 2, r, local_time_h, pages).rgba;
+    };
+    game::CockpitReadings before;
+    before.fuel_lb = 9000.0;
+    const auto changes = [&](game::GlassPage page, auto change) {
+        game::CockpitReadings after = before;
+        change(after);
+        return picture(page, after, 12.0) != picture(page, before, 12.0);
+    };
+    using Page = game::GlassPage;
+    using Readings = game::CockpitReadings;
+    CHECK(changes(Page::kAngleOfAttackDial, [](Readings& r) { r.angle_of_attack_deg = 12.0; }));
+    CHECK(changes(Page::kCabinDial, [](Readings& r) { r.cabin_altitude_ft = 8000.0; }));
+    CHECK(changes(Page::kFuelDial, [](Readings& r) { r.fuel_lb = 3000.0; }));
+    CHECK(changes(Page::kEngineDigits, [](Readings& r) { r.engine_rpm_percent = 90.0; }));
+    CHECK(picture(Page::kClockDial, before, 12.0) != picture(Page::kClockDial, before, 15.5));
+    // Twelve hours later both hands are where they were.
+    CHECK(picture(Page::kClockDial, before, 3.5) == picture(Page::kClockDial, before, 15.5));
+}
+
 TEST_CASE("Each aircraft carries only what fits, and clear of the ground", "[fleet]") {
     for (const Known& known : kFleet) {
         CAPTURE(known.id);

@@ -36,6 +36,11 @@ enum class GlassPage : std::uint8_t {
     kAirspeedDial,
     kAltitudeDial,
     kClimbDial,
+    kAngleOfAttackDial, ///< In units as those of the F-15: ten more than degrees, which is estimated.
+    kCabinDial,
+    kClockDial,
+    kFuelDial,     ///< Thousands of pounds up to what fits inside an F-15E, and all of it in digits.
+    kEngineDigits, ///< Both engines.
     // Of a display that is divided into parts.
     kStatusStrip, ///< The most important of everything, along the upper edge.
     kFlightControls,

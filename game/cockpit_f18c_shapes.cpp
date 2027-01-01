@@ -333,23 +333,7 @@ void add_panel(SolidBuilder& solid) {
     }
     // Round instruments, each in a square case.
     for (const RoundInstrument& instrument : kF18Standby) {
-        const glm::dvec2 at = instrument.middle_mm * 0.001;
-        const double r = instrument.radius_mm * 0.001;
-        solid.box({at - r - 0.0015, 0.0}, {at + r + 0.0015, 0.0022}, kPlateBlack);
-        const glm::dmat4 before = solid.frame();
-        solid.set_frame(before * glm::translate(glm::dmat4(1.0), glm::dvec3(at, 0.0022)));
-        solid.turned(std::array<glm::dvec2, 5>{{{r + 0.0008, 0.0},
-                                                {r + 0.0004, 0.0042},
-                                                {r - 0.0012, 0.0050},
-                                                {r - 0.0026, 0.0040},
-                                                {r - 0.0030, 0.0}}},
-                     kDarkGray, 40);
-        solid.set_frame(before);
-        for (const double x : {-1.0, 1.0}) {
-            for (const double y : {-1.0, 1.0}) {
-                add_screw_head(solid, at + glm::dvec2(x, y) * (r - 0.0022), 0.0022, 0.0024, kMetal);
-            }
-        }
+        add_instrument_case(solid, instrument);
     }
     // The yellow ring around the button for emergency jettison.
     solid.set_frame(main * glm::translate(glm::dmat4(1.0), glm::dvec3(mm(-290, -238), 0.0)));
@@ -725,33 +709,6 @@ void add_gear_lights(SolidBuilder& solid, bool lit) {
     }
 }
 
-constexpr glm::dvec3 kColumnFootM{0.0, 0.265, -3.31};
-constexpr glm::dvec3 kGripM{0.0, 0.560, -3.245};
-/// The grip is that of the F-16C, which comes from the F-4 as this one does, but upright and in the middle.
-const glm::dmat4 kGripPlace = glm::translate(glm::dmat4(1.0), kGripM) *
-                              glm::rotate(glm::dmat4(1.0), glm::radians(12.0), glm::dvec3(0.0, 1.0, 0.0)) *
-                              glm::translate(glm::dmat4(1.0), glm::dvec3(-0.2965, -0.545, 3.205));
-
-core::MeshData stick() {
-    SolidBuilder solid;
-    solid.rod({kColumnFootM, kGripM - glm::dvec3(0.0, 0.10, 0.03), kGripM + glm::dvec3(0.0, 0.012, 0.0)},
-              0.0165, Paint{0.10, 0.105, 0.11, 0.0, Finish::kMetal}, 18);
-    solid.rod({kGripM - glm::dvec3(0.0, 0.062, 0.012), kGripM - glm::dvec3(0.0, 0.040, 0.008)}, 0.0230,
-              kMetal, 20);
-    core::MeshData stick = solid.take();
-    const core::MeshData grip = moved(cockpit_part(CockpitPart::kStick), kGripPlace);
-    const auto first = static_cast<std::uint32_t>(stick.positions.size());
-    stick.positions.insert(stick.positions.end(), grip.positions.begin(), grip.positions.end());
-    stick.normals.insert(stick.normals.end(), grip.normals.begin(), grip.normals.end());
-    stick.uvs.insert(stick.uvs.end(), grip.uvs.begin(), grip.uvs.end());
-    stick.colors.insert(stick.colors.end(), grip.colors.begin(), grip.colors.end());
-    stick.indices.reserve(stick.indices.size() + grip.indices.size());
-    for (const std::uint32_t index : grip.indices) {
-        stick.indices.push_back(first + index);
-    }
-    return stick;
-}
-
 } // namespace
 
 glm::dmat4 f18_surface(Surface surface) {
@@ -792,7 +749,7 @@ core::MeshData f18_part(CockpitPart part) {
         add_barrel_throttles(solid, 0.052);
         return solid.take();
     case CockpitPart::kStick:
-        return stick();
+        return center_stick();
     case CockpitPart::kGearHandle:
     case CockpitPart::kGearHandleLight:
         return moved(cockpit_part(part), f18_gear_hinge() * glm::inverse(f16c_gear_hinge()));
@@ -810,16 +767,8 @@ PartPose f18_part_pose(CockpitPart part, const CockpitReadings& readings, double
     case CockpitPart::kGearHandle:
     case CockpitPart::kGearHandleLight:
         return moved(found, f18_gear_hinge() * glm::inverse(f16c_gear_hinge()));
-    case CockpitPart::kStick: {
-        const auto about = [](double angle_rad, const glm::dvec3& axis) {
-            return glm::rotate(glm::translate(glm::dmat4(1.0), kColumnFootM), angle_rad, axis) *
-                   glm::translate(glm::dmat4(1.0), -kColumnFootM);
-        };
-        PartPose stick;
-        stick.motion = about(readings.hands.pitch * glm::radians(10.0), {1.0, 0.0, 0.0}) *
-                       about(-readings.hands.roll * glm::radians(12.0), {0.0, 0.0, 1.0});
-        return stick;
-    }
+    case CockpitPart::kStick:
+        return center_stick_pose(readings);
     default:
         return found;
     }
