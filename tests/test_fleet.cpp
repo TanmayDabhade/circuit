@@ -25,7 +25,9 @@
 #include <catch_amalgamated.hpp>
 #include <cmath>
 #include <filesystem>
+#include <glm/ext/matrix_transform.hpp>
 #include <glm/geometric.hpp>
+#include <glm/gtc/quaternion.hpp>
 #include <glm/trigonometric.hpp>
 #include <glm/vector_relational.hpp>
 #include <string>
@@ -55,6 +57,8 @@ const std::array kFleet{
     Known{"f22a", {-0.58F, 0.02F, -8.60F}, {0.58F, 1.32F, -5.35F}, 1.5, 2.0},
     // Navy fact file: "Mach 1.7+". It does not cruise faster than sound.
     Known{"f18c", {-0.58F, 0.22F, -7.10F}, {0.58F, 1.45F, -3.40F}, 0.9, 1.75},
+    // Fact sheet: Mach 1.6.
+    Known{"f35a", {-0.58F, -0.05F, -7.80F}, {0.58F, 1.32F, -4.55F}, 0.9, 1.6},
 };
 
 std::filesystem::path folder(const std::string& id) {
@@ -321,5 +325,61 @@ TEST_CASE("Each aircraft carries only what fits, and clear of the ground", "[fle
                 }
             }
         }
+    }
+}
+
+TEST_CASE("The symbols in the helmet lie on the world wherever the pilot looks", "[fleet]") {
+    const game::CockpitDesign& design = game::cockpit_design("f35a");
+    REQUIRE(design.has_helmet_display);
+    game::CockpitReadings r;
+    r.velocity_body_m_s = {0.0, 0.0, -150.0};
+    const auto looking = [&](double left_deg, const glm::dvec3& lean) {
+        return glm::rotate(glm::translate(glm::dmat4(1.0), design.eye_body_m + lean), glm::radians(left_deg),
+                           glm::dvec3(0.0, 1.0, 0.0));
+    };
+    for (const glm::dvec3& lean : {glm::dvec3(0.0), glm::dvec3(0.1, -0.05, -0.2)}) {
+        // Ahead the glass stays level with the nose, so that a small turn of the head moves no symbol.
+        for (const double turn_deg : {0.0, 10.0}) {
+            const glm::dmat4 motion = game::helmet_motion(looking(turn_deg, lean), design.eye_body_m);
+            CHECK(glm::length(glm::dvec3(motion[2]) - glm::dvec3(0.0, 0.0, 1.0)) < 1e-12);
+        }
+        const auto down = [&](double deg) {
+            return game::helmet_shows(
+                glm::rotate(looking(40.0, lean), glm::radians(-deg), glm::dvec3(1.0, 0.0, 0.0)));
+        };
+        CHECK(down(10.0));
+        CHECK_FALSE(down(35.0)); // At the instruments.
+        // Level flight, looking 70 degrees to the left at a runway there, one degree above the horizon.
+        const glm::dmat4 body_from_eye = looking(70.0, lean);
+        const glm::dmat4 motion = game::helmet_motion(body_from_eye, design.eye_body_m);
+        const game::HudGlass glass = game::moved(design.hud, motion);
+        const glm::dvec3 eye(body_from_eye[3]);
+        const glm::dvec3 look = -glm::dvec3(body_from_eye[2]);
+        CHECK(glm::distance(glass.center, eye) < 0.3);
+        CHECK(glm::dot(glm::normalize(glass.center - eye), look) > std::cos(glm::radians(5.0)));
+
+        const auto ink = [&](const core::Image& image, const glm::dvec2& at) {
+            REQUIRE(at.x > 2.0);
+            REQUIRE(at.y > 2.0);
+            REQUIRE(at.x < image.width - 2.0);
+            REQUIRE(at.y < image.height - 2.0);
+            return image
+                .rgba[4 * (static_cast<std::size_t>(at.y) * image.width + static_cast<std::size_t>(at.x)) +
+                      3];
+        };
+        const glm::dvec3 aside =
+            glm::angleAxis(glm::radians(64.0), glm::dvec3(0.0, 1.0, 0.0)) * glm::dvec3(0.0, 0.0, -1.0);
+        const core::Image image = game::head_up_display(r, eye, glass, glm::dmat3(motion));
+        CHECK(ink(image, game::on_head_up_display(eye, aside, glass)) > 128); // The horizon.
+
+        r.runway = game::RunwaySight{};
+        r.runway->direction_body = glm::normalize(look + glm::dvec3(0.0, -0.02, 0.0));
+        const core::Image with_runway = game::head_up_display(r, eye, glass, glm::dmat3(motion));
+        // Half way along an edge of the diamond, whose tips are 11 pixels from its middle.
+        const glm::dvec2 edge =
+            game::on_head_up_display(eye, r.runway->direction_body, glass) + glm::dvec2(5.5, 5.5);
+        CHECK(ink(image, edge) < 128);
+        CHECK(ink(with_runway, edge) > 128);
+        r.runway.reset();
     }
 }

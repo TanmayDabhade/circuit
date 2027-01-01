@@ -31,10 +31,9 @@ core::Result<TouchdownLimits> touchdown_limits(const simulation::AircraftConfigu
         double sink_ft_min, bank_deg, nose_down_deg;
     };
     // Transcribed from the old simulator.
-    constexpr Row kRows[] = {{"f16c", 800.0, 12.0, 4.0},
-                             {"f22a", 800.0, 12.0, 4.0}, // As for the F-16C.
-                             {"f18c", 900.0, 12.0, 4.0},
-                             {"c172s", 700.0, 10.0, 3.0},
+    constexpr Row kRows[] = {{"f16c", 800.0, 12.0, 4.0},  {"f22a", 800.0, 12.0, 4.0}, // As for the F-16C.
+                             {"f35a", 800.0, 12.0, 4.0},                              // As well.
+                             {"f18c", 900.0, 12.0, 4.0},  {"c172s", 700.0, 10.0, 3.0},
                              {"da40ng", 700.0, 10.0, 3.0}};
     const auto* row = std::ranges::find(kRows, std::string_view(aircraft.id), &Row::id);
     if (row == std::end(kRows)) {

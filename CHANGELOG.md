@@ -6,6 +6,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions fol
 
 ### Added
 
+- The F-35A Lightning II can be flown. Its model is made in code (`tools/make_f35a.py`). Its cockpit has one 20 x 8 in touch display with
+  four pages, few switches and no head-up display: the symbols are in the visor of the helmet and turn with the head. Its bays open on
+  `O`, and it carries up to six 2,000 lb bombs. Choose it on the launch screen or with `--aircraft f35a`.
 - The F/A-18C Hornet can be flown. Its model is made in code (`tools/make_f18c.py`). Its cockpit has three colour displays, the up-front
   control with its keypad, digits for engines and fuel, round standby instruments and a stick between the knees that moves. Nine
   stations take, among others, Harpoon, Sparrow, JSOW, HARM and the ATFLIR pod. Pick it on the launch screen or with

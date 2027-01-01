@@ -173,13 +173,14 @@ Without options, or with only --quality and --size, Circuit begins with its laun
   --size WIDTHxHEIGHT           Window size in points, or image size with --headless
   --view NAME                   quarter, left, right, front, rear, top, runway,
                                 chase, cockpit or flyby
-  --aircraft ID                 f16c (default), f22a or f18c
+  --aircraft ID                 f16c (default), f22a, f18c or f35a
   --airport IDENT               Where to fly, such as BSTR (default BHAL). A wrong one lists all
   --start runway|stand|air      Stand on the runway or on the apron, or fly level towards the runway
   --loadout NAME                What the aircraft carries. F-16C: dca (default), bags, dogfight, lgb,
                                 jdam, sead, cas or clean. F-22A: air (default), jdam, sdb, patrol
                                 or clean. F/A-18C: cap (default), lgb, jdam, ship, sead, cas,
-                                sparrow or clean. Or station by station, such as
+                                sparrow or clean. F-35A: air (default), jdam, lgb, sdb, beast or
+                                clean. Or station by station, such as
                                 1=AIM-120C,3=2xGBU-12,5R=SNIPER
   --time HH:MM                  Time of day at the airfield (default 15:10). The sun sets
                                 at 18:00, and it is dark by 19:15

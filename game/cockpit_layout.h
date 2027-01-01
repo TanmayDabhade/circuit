@@ -43,6 +43,7 @@ enum class Kind : std::uint8_t {
     kSwitchGuard, ///< Red cover beside a switch.
     kCard,        ///< Pale card to write on.
     kLever,       ///< Flat coloured lever.
+    kTouchKey,    ///< A field of a touch display with its word.
 };
 
 /// One thing on a panel. Lengths are millimetres in the surface: x to the right and y up as the pilot sees
@@ -77,6 +78,8 @@ struct HudGlass {
     glm::dvec3 up;
     double half_width_m;
     double half_height_m;
+    /// How much larger it would look at the distance of that of the F-16C. Its picture is as fine as that.
+    double nearness = 1.0;
 };
 HudGlass hud_glass();
 

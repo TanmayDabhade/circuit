@@ -25,6 +25,7 @@ struct PageKey {
 struct CockpitDesign {
     glm::dvec3 eye_body_m{0.0}; ///< Of the pilot, with the head at rest.
     HudGlass hud;
+    bool has_helmet_display = false; ///< `hud` is in the visor and follows the head: helmet_motion().
     std::span<const CockpitItem> items;
     glm::dmat4 (*body_from_surface)(Surface) = nullptr;
     glm::dmat4 body_from_gear_hinge{1.0};
@@ -45,5 +46,6 @@ const CockpitDesign& cockpit_design(std::string_view aircraft_id);
 const CockpitDesign& f16c_cockpit();
 const CockpitDesign& f22a_cockpit();
 const CockpitDesign& f18c_cockpit();
+const CockpitDesign& f35a_cockpit();
 
 } // namespace circuit::game

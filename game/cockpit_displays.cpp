@@ -8,6 +8,7 @@
 #include <array>
 #include <cmath>
 #include <format>
+#include <glm/ext/matrix_transform.hpp>
 #include <glm/geometric.hpp>
 #include <glm/trigonometric.hpp>
 #include <limits>
@@ -196,20 +197,22 @@ void draw_counter(TextCanvas& canvas, FaceIndex face, long value) {
 /// The glass of the F-16C gets 560 by 510 pixels, a larger one more.
 glm::uvec2 hud_px(const HudGlass& glass) {
     return glm::uvec2(glm::round(glm::dvec2(glass.half_width_m, glass.half_height_m) *
-                                 glm::dvec2(560.0 / 0.158, 510.0 / 0.144) * 2.0));
+                                 glm::dvec2(560.0 / 0.158, 510.0 / 0.144) * 2.0 * glass.nearness));
 }
 
 /// Draws with directions in body axes instead of pixels.
 class HudPen {
 public:
-    HudPen(const glm::dvec3& eye, const HudGlass& glass) : eye_(eye), glass_(glass), canvas_(hud_px(glass)) {}
+    HudPen(const glm::dvec3& eye, const HudGlass& glass, const glm::dmat3& body_from_view)
+        : eye_(eye), glass_(glass), body_from_view_(body_from_view), canvas_(hud_px(glass)) {}
 
     glm::vec2 at(const glm::dvec3& direction) const { return on_head_up_display(eye_, direction, glass_); }
-    /// Degrees right of and above the nose.
+    /// Degrees right of and above the nose, or the middle of what the pilot looks at.
     glm::vec2 fixed(double right_deg, double up_deg) const {
         const double right = glm::radians(right_deg);
         const double up = glm::radians(up_deg);
-        return at({std::sin(right) * std::cos(up), std::sin(up), -std::cos(right) * std::cos(up)});
+        return at(body_from_view_ *
+                  glm::dvec3(std::sin(right) * std::cos(up), std::sin(up), -std::cos(right) * std::cos(up)));
     }
     void line(glm::vec2 from, glm::vec2 to) { canvas_.line(from, to, kLinePx, kHudGreen); }
     void text(glm::vec2 middle, float capital, std::string_view text) {
@@ -234,10 +237,12 @@ private:
     static constexpr float kLinePx = 2.0F;
     glm::dvec3 eye_;
     HudGlass glass_;
+    glm::dmat3 body_from_view_;
     TextCanvas canvas_;
 };
 
 constexpr float kHudCapitalPx = 17.0F;
+constexpr double kLooksAheadDeg = 15.0;
 
 } // namespace
 
@@ -308,8 +313,40 @@ glm::dvec2 on_head_up_display(const glm::dvec3& eye_body_m, const glm::dvec3& di
     return glm::clamp((part + 1.0) / 2.0 * glm::dvec2(hud_px(glass)), glm::dvec2(-1e5), glm::dvec2(1e5));
 }
 
-core::Image head_up_display(const CockpitReadings& r, const glm::dvec3& eye_body_m, const HudGlass& glass) {
-    HudPen pen(eye_body_m, glass);
+HudGlass helmet_glass(const glm::dvec3& eye_body_m) {
+    // 21 by 15 degrees of view, from a little above the nose to below it. Nearer than anything in a cockpit.
+    return {eye_body_m + glm::dvec3(0.0, -0.013, -0.25),
+            {1.0, 0.0, 0.0},
+            {0.0, 1.0, 0.0},
+            0.046,
+            0.034,
+            0.67 / 0.25};
+}
+
+glm::dmat4 helmet_motion(const glm::dmat4& body_from_eye, const glm::dvec3& rest_eye_body_m) {
+    const glm::dmat4 view(glm::dmat3{body_from_eye});
+    const bool ahead = view[2].z > std::cos(glm::radians(kLooksAheadDeg));
+    return glm::translate(glm::dmat4(1.0), glm::dvec3(body_from_eye[3])) * (ahead ? glm::dmat4(1.0) : view) *
+           glm::translate(glm::dmat4(1.0), -rest_eye_body_m);
+}
+
+bool helmet_shows(const glm::dmat4& body_from_eye) {
+    constexpr double kInstrumentsDeg = 22.0; // Below the nose, where the panel begins to fill the view.
+    return body_from_eye[2].y < std::sin(glm::radians(kInstrumentsDeg));
+}
+
+HudGlass moved(const HudGlass& glass, const glm::dmat4& by) {
+    HudGlass there = glass;
+    there.center = glm::dvec3(by * glm::dvec4(glass.center, 1.0));
+    there.right = glm::dmat3(by) * glass.right;
+    there.up = glm::dmat3(by) * glass.up;
+    return there;
+}
+
+core::Image head_up_display(const CockpitReadings& r, const glm::dvec3& eye_body_m, const HudGlass& glass,
+                            const glm::dmat3& body_from_view) {
+    HudPen pen(eye_body_m, glass, body_from_view);
+    const glm::dvec3 ahead = -body_from_view[2];
     // World directions in body axes: heading, then pitch, then bank.
     const auto body = [&](const glm::dvec3& local) { // x right of the nose's heading, y up, -z ahead.
         const double cp = std::cos(r.pitch_rad);
@@ -378,7 +415,7 @@ core::Image head_up_display(const CockpitReadings& r, const glm::dvec3& eye_body
     // Pitch ladder, 5 degrees apart: solid above the horizon, dashed below.
     for (int up = -90; up <= 90; up += 5) {
         const glm::dvec3 middle = world(path_right, glm::radians(static_cast<double>(up)));
-        if (glm::dot(body(middle), glm::dvec3(0.0, 0.0, -1.0)) < 0.95) {
+        if (glm::dot(body(middle), ahead) < 0.95) {
             continue; // Far outside the glass.
         }
         const glm::dvec3 across = body({std::cos(path_right), 0.0, std::sin(path_right)});
@@ -408,7 +445,17 @@ core::Image head_up_display(const CockpitReadings& r, const glm::dvec3& eye_body
         }
     }
 
-    // Fixed to the aircraft: gun cross, speed, altitude, load factor, Mach number, heading.
+    if (-ahead.z <=
+        std::cos(glm::radians(kLooksAheadDeg))) { // The horizon where the pilot looks, far from the ladder.
+        const double azimuth_rad =
+            std::atan2(glm::dot(ahead, body({1.0, 0.0, 0.0})), glm::dot(ahead, body({0.0, 0.0, -1.0})));
+        for (int right = -10; right < 10; ++right) {
+            pen.line(pen.at(body(world(azimuth_rad + glm::radians(static_cast<double>(right)), 0.0))),
+                     pen.at(body(world(azimuth_rad + glm::radians(right + 1.0), 0.0))));
+        }
+    }
+
+    // Fixed to the glass: aiming cross, speed, altitude, load factor, Mach number, heading.
     const glm::vec2 nose = pen.fixed(0.0, 0.0);
     for (const glm::vec2& arm : {glm::vec2(1.0F, 0.0F), glm::vec2(0.0F, 1.0F)}) {
         pen.line(nose + arm * 5.0F, nose + arm * 12.0F);
