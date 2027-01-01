@@ -113,6 +113,9 @@ Version 0.0.1 is not tagged or released. It waits for validation on Windows.
 
 ### Changed
 
+- The cockpit of the F-35A is built anew after photographs of the real one: light grey panels, one wide display with a strip along its
+  top, four pages and eight small ones, backup instrument and radios between the knees, sloping panels with gear handle, hook
+  button and jettison selector, a sliding throttle, its own stick, open pedals and the US16E seat. Red covers lift when clicked.
 - The landing gear of the F/A-18C takes a sink of 1,440 ft/min instead of 900. A hook may catch a cable just before the wheels touch.
 - The cockpits of all five jets look like real ones from close up: new stick and throttle grips with their hats, knobs, trigger and
   lettering; an ejection seat with fleece cushions, harness, pull handle and striped safety lever; rails, bolts, ribs and wires at the

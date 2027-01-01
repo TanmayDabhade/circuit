@@ -292,6 +292,35 @@ TEST_CASE("The keys of a glass cockpit change its displays", "[fleet]") {
     }
 }
 
+TEST_CASE("The small pages of the F-35A follow what they show", "[fleet]") {
+    const auto picture = [](game::GlassPage page, const game::CockpitReadings& r) {
+        const std::array displays{game::GlassDisplay{
+            game::Surface::kMain, {0.0, 0.0}, {62.0, 47.0}, {0, 0}, {152, 115}, page, false}};
+        const std::array pages{static_cast<int>(page)};
+        return game::glass_pictures(displays, {152, 115}, 1, r, 12.0, pages).rgba;
+    };
+    game::CockpitReadings before;
+    before.airspeed_kt = 300.0;
+    before.full_fuel_lb = 18000.0;
+    before.fuel_lb = 9000.0;
+    const auto changes = [&](game::GlassPage page, auto change) {
+        game::CockpitReadings after = before;
+        change(after);
+        return picture(page, after) != picture(page, before);
+    };
+    using Page = game::GlassPage;
+    using Readings = game::CockpitReadings;
+    CHECK(changes(Page::kStatusStrip, [](Readings& r) { r.fuel_lb = 1000.0; }));
+    CHECK(changes(Page::kStatusStrip, [](Readings& r) { r.gear_extension = 0.0; }));
+    CHECK(changes(Page::kFlightControls, [](Readings& r) { r.hands.roll = 1.0; }));
+    CHECK(changes(Page::kFlightControls, [](Readings& r) { r.hook = 1.0; }));
+    CHECK(changes(Page::kNavigation, [](Readings& r) { r.heading_rad = 1.0; }));
+    CHECK(changes(Page::kSmallAttitude, [](Readings& r) { r.bank_rad = 0.5; }));
+    CHECK(changes(Page::kSmallEngine, [](Readings& r) { r.engine_rpm_percent = 90.0; }));
+    CHECK(changes(Page::kSmallStores, [](Readings& r) { r.bay_opening = 1.0; }));
+    CHECK(changes(Page::kSmallFuel, [](Readings& r) { r.fuel_lb = 1000.0; }));
+}
+
 TEST_CASE("Each aircraft carries only what fits, and clear of the ground", "[fleet]") {
     for (const Known& known : kFleet) {
         CAPTURE(known.id);

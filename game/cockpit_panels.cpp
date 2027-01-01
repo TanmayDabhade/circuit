@@ -338,6 +338,18 @@ void add_switch(SolidBuilder& solid, const glm::dmat4& surface, const CockpitIte
     }
     case Kind::kKnob: {
         const double height = std::clamp(w * 0.55, 0.009, 0.017);
+        if (item.color != 0) {
+            const Paint paint = paint_from(item.color);
+            const double turned = h / kMm + (clicks + (held ? 0.5 : 0.0)) * 45.0;
+            solid.set_frame(glm::rotate(solid.frame(), glm::radians(-turned), glm::dvec3(0.0, 0.0, 1.0)));
+            solid.cylinder({0.0, 0.0}, 0.0, height * 0.55, x, x * 0.94, paint, 28);
+            solid.skin({ring({0.0, 0.0, height * 0.5}, {x * 0.50, 0.0, 0.0}, {0.0, x * 1.05, 0.0}, 4.0, 24),
+                        ring({0.0, 0.0, height * 1.25}, {x * 0.42, 0.0, 0.0}, {0.0, x * 1.02, 0.0}, 4.0, 24),
+                        ring({0.0, 0.0, height * 1.35}, {x * 0.32, 0.0, 0.0}, {0.0, x * 0.92, 0.0}, 4.0, 24)},
+                       paint);
+            solid.line({0.0, x * 0.25}, {0.0, x * 0.92}, height * 1.35 + kLetterM, x * 0.10, kBlack);
+            break;
+        }
         solid.cylinder({0.0, 0.0}, 0.0, 0.003, x, x, kKnobGray, 28);
         solid.cylinder({0.0, 0.0}, 0.003, height, x * 0.80, x * 0.72, kDarkGray, 28);
         const double turned = h / kMm + (clicks + (held ? 0.5 : 0.0)) * 30.0;
@@ -355,17 +367,59 @@ void add_switch(SolidBuilder& solid, const glm::dmat4& surface, const CockpitIte
         solid.cylinder({0.0, 0.0}, 0.0, 0.006 - pressed, x, x * 0.93, kDarkGray);
         add_legend(solid, item.text, w * 0.8, w * 0.8, 0.006 - pressed + kLetterM, kLettering);
         break;
-    case Kind::kTouchKey:
-        solid.box({-x, -y, 0.0030}, {x, y, 0.0033}, kKnobGray);
-        solid.box({-x + 0.0004, -y + 0.0004, 0.0033}, {x - 0.0004, y - 0.0004, 0.0034},
-                  held ? kKnobGray : kBlack);
-        add_legend(solid, item.text, w - 0.002, h - 0.006, 0.0034 + kLetterM, kLettering);
+    case Kind::kTouchKey: {
+        // A tab that the display draws: nothing stands out of the glass.
+        const Paint line = paint_from(0x1B6470, kLampGlow);
+        const double slant = y * 0.45;
+        const double z = 0.0034;
+        solid.face({glm::dvec3(-x, -y, z), {x, -y, z}, {x - slant, y, z}, {-x + slant, y, z}},
+                   held ? paint_from(0x1E5A66, kLampGlow) : kBlack);
+        solid.line({-x, -y}, {-x + slant, y}, z + kLetterM, 0.00032, line);
+        solid.line({-x + slant, y}, {x - slant, y}, z + kLetterM, 0.00032, line);
+        solid.line({x - slant, y}, {x, -y}, z + kLetterM, 0.00032, line);
+        solid.text({0.0, 0.0}, z + kLetterM, h * 0.42, item.text, paint_from(0x6FD0E0, kLampGlow));
         break;
+    }
+    case Kind::kGuarded: {
+        // A toggle in the middle, and over it a cover that is hinged above.
+        solid.box({-x, -y, 0.0}, {x, y, 0.0014}, kDarkGray);
+        solid.cylinder({0.0, 0.0}, 0.0014, 0.0045, x * 0.42, x * 0.36, kMetal, 12);
+        solid.rod({{0.0, 0.0, 0.004}, {0.0, -0.002, 0.0135}}, 0.0019, kMetal, 10);
+        solid.rod({{-x, y - 0.002, 0.005}, {x, y - 0.002, 0.005}}, 0.0019, kMetal, 10);
+        solid.set_frame(glm::rotate(glm::translate(solid.frame(), glm::dvec3(0.0, y - 0.002, 0.005)),
+                                    glm::radians(clicks % 2 == 1 ? -95.0 : 0.0), glm::dvec3(1.0, 0.0, 0.0)));
+        // Top and both sides: open below, where the finger lifts it.
+        const double length = h - 0.001;
+        solid.skin({ring({0.0, 0.002, 0.008}, {x * 0.92, 0.0, 0.0}, {0.0, 0.0, 0.0030}, 6.0, 20),
+                    ring({0.0, -length * 0.35, 0.0125}, {x * 0.95, 0.0, 0.0}, {0.0, 0.0, 0.0020}, 6.0, 20),
+                    ring({0.0, -length * 0.85, 0.0130}, {x * 0.95, 0.0, 0.0}, {0.0, 0.0, 0.0018}, 6.0, 20),
+                    ring({0.0, -length, 0.0105}, {x * 0.80, 0.0, 0.0}, {0.0, 0.0, 0.0014}, 6.0, 20)},
+                   kCoverRed);
+        for (const double side : {-1.0, 1.0}) {
+            solid.box({side * x * 0.86 - 0.0007, -length * 0.85, -0.0030},
+                      {side * x * 0.86 + 0.0007, 0.002, 0.0125}, kCoverRed);
+        }
+        break;
+    }
+    case Kind::kRocker: {
+        solid.box({-x, -y, 0.0}, {x, y, 0.0008}, kBlack);
+        solid.set_frame(
+            glm::rotate(solid.frame(), glm::radians(held ? 7.0 : 0.0), glm::dvec3(1.0, 0.0, 0.0)));
+        solid.box({-x + 0.0005, -y + 0.0005, 0.0004}, {x - 0.0005, y - 0.0005, 0.0042}, kLightGray);
+        for (const double up : {-1.0, 1.0}) {
+            solid.line({-x * 0.45, up * y * 0.38}, {0.0, up * y * 0.68}, 0.0044, 0.0005, kBlack);
+            solid.line({x * 0.45, up * y * 0.38}, {0.0, up * y * 0.68}, 0.0044, 0.0005, kBlack);
+        }
+        break;
+    }
     case Kind::kLegendKey:
         solid.box({-x, -y, 0.0}, {x, y, 0.0045 - pressed}, kKnobGray);
         solid.box({-x + 0.001, -y + 0.001, 0.0045 - pressed}, {x - 0.001, y - 0.001, 0.0055 - pressed},
-                  item.surface == Surface::kEyebrow ? kKnobGray : kDarkGray);
-        add_legend(solid, item.text, w - 0.002, h - 0.002, 0.0055 - pressed + kLetterM, kLettering);
+                  item.color != 0                     ? paint_from(item.color)
+                  : item.surface == Surface::kEyebrow ? kKnobGray
+                                                      : kDarkGray);
+        add_legend(solid, item.text, w - 0.002, h - 0.002, 0.0055 - pressed + kLetterM,
+                   item.color != 0 ? kBlack : kLettering);
         break;
     case Kind::kThumbwheel: {
         solid.box({-x - 0.0008, -y, 0.0}, {x + 0.0008, y, 0.0005}, kBlack);
@@ -448,6 +502,9 @@ void add_static_item(SolidBuilder& solid, const glm::dmat4& surface, const Cockp
     case Kind::kCounter:
         add_frame(solid, x, y, item.kind == Kind::kCounter ? 0.0016 : 0.001, 0.0018, kDarkGray);
         solid.box({-x, -y, 0.0}, {x, y, 0.0003}, kBlack);
+        if (!item.text.empty()) {
+            solid.text({0.0, 0.0}, 0.0003 + kLetterM, h * 0.6, item.text, paint_from(item.color, kLampGlow));
+        }
         break;
     case Kind::kHazard: {
         solid.box({-x, -y, 0.0}, {x, y, 0.0008}, kYellow);
@@ -507,6 +564,8 @@ void add_static_item(SolidBuilder& solid, const glm::dmat4& surface, const Cockp
     case Kind::kLegendKey:
     case Kind::kTouchKey:
     case Kind::kThumbwheel:
+    case Kind::kGuarded:
+    case Kind::kRocker:
         break; // In cockpit_switches().
     }
 }
@@ -587,6 +646,11 @@ core::MeshData cockpit_switches(const CockpitDesign& design, const SwitchPositio
 
 std::optional<std::size_t> hook_switch(const CockpitDesign& design) {
     const auto items = design.items;
+    const auto button = std::ranges::find_if(
+        items, [](const CockpitItem& item) { return item.kind == Kind::kLegendKey && item.text == "HOOK"; });
+    if (button != items.end()) {
+        return static_cast<std::size_t>(button - items.begin());
+    }
     const auto label = std::ranges::find_if(
         items, [](const CockpitItem& item) { return item.kind == Kind::kText && item.text == "HOOK"; });
     std::optional<std::size_t> best;
