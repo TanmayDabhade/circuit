@@ -113,6 +113,9 @@ Version 0.0.1 is not tagged or released. It waits for validation on Windows.
 
 ### Changed
 
+- The front cockpit of the F-15E is built anew after the official manual of a simulator: a wide hood, the up-front control with six lines,
+  round instruments that work (angle of attack, cabin height, clock and fuel among them), an engine monitor, blue-grey consoles with every
+  panel in its place, handles in yellow and black, and a seat with a handle at each side.
 - The cockpit of the F/A-18C is built anew after the official guide of a simulator: arched hood, up-front control with its option windows,
   grey-blue consoles with every panel in its place, metal throttles, a HOOK handle, five round standby instruments, mirrors on the bow, and
   its own ejection seat.

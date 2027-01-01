@@ -421,6 +421,71 @@ void draw_standby(Pen& pen, const CockpitReadings& r) {
 
 constexpr float kDialRadius = 43.0F; ///< Of a dial that fills its display.
 
+/// As far round as `to` of a turn, with a mark for every name.
+template <std::size_t kMarks>
+void draw_open_dial(Pen& pen, const std::array<std::string_view, kMarks>& names, double from, double to,
+                    double share) {
+    pen.circle({0.0F, 0.0F}, kDialRadius, kDim);
+    const auto turn = [&](double at) { return 2.0 * std::numbers::pi * std::lerp(from, to, at); };
+    for (std::size_t i = 0; i < kMarks; ++i) {
+        const double angle = turn(static_cast<double>(i) / static_cast<double>(kMarks - 1));
+        pen.line(on_rose(kDialRadius, angle), on_rose(kDialRadius - 5.0F, angle), kInk, 1.4F);
+        pen.text(on_rose(kDialRadius - 12.0F, angle), 8.0F, names.at(i), kInk);
+    }
+    const double needle = turn(std::clamp(share, 0.0, 1.0));
+    pen.line(on_rose(-7.0F, needle), on_rose(kDialRadius - 19.0F, needle), kInk, 2.6F);
+}
+
+void draw_angle_of_attack_dial(Pen& pen, const CockpitReadings& r) {
+    constexpr std::array<std::string_view, 10> kUnits{"0",  "5",  "10", "15", "20",
+                                                      "25", "30", "35", "40", "45"};
+    draw_open_dial(pen, kUnits, 0.64, -0.14, (r.angle_of_attack_deg + 10.0) / 45.0);
+    pen.text({0.0F, -11.0F}, 6.0F, "AOA", kDim);
+}
+
+void draw_cabin_dial(Pen& pen, const CockpitReadings& r) {
+    constexpr std::array<std::string_view, 6> kThousands{"0", "10", "20", "30", "40", "50"};
+    draw_open_dial(pen, kThousands, -0.5, 0.33, r.cabin_altitude_ft / 50'000.0);
+    pen.text({0.0F, 12.0F}, 5.5F, "CABIN", kDim);
+}
+
+void draw_fuel_dial(Pen& pen, const CockpitReadings& r) {
+    constexpr std::array<std::string_view, 8> kThousands{"0", "2", "4", "6", "8", "10", "12", "14"};
+    draw_open_dial(pen, kThousands, -0.36, 0.36, r.fuel_lb / 14'000.0);
+    pen.boxed({0.0F, 27.0F}, {21.0F, 7.0F}, 9.0F, std::format("{:.0f}", std::round(r.fuel_lb / 10.0) * 10.0),
+              kInk);
+}
+
+void draw_clock_dial(Pen& pen, double local_time_h) {
+    pen.circle({0.0F, 0.0F}, kDialRadius, kDim);
+    for (int i = 0; i < 12; ++i) {
+        const double angle = std::numbers::pi * i / 6.0;
+        pen.line(on_rose(kDialRadius, angle), on_rose(kDialRadius - 5.0F, angle), kInk, 1.4F);
+        pen.text(on_rose(kDialRadius - 12.0F, angle), 8.0F, std::format("{}", i == 0 ? 12 : i), kInk);
+    }
+    const double hour = std::numbers::pi * std::fmod(local_time_h, 12.0) / 6.0;
+    const double minute = 2.0 * std::numbers::pi * (local_time_h - std::floor(local_time_h));
+    pen.line({0.0F, 0.0F}, on_rose(18.0F, hour), kInk, 3.4F);
+    pen.line({0.0F, 0.0F}, on_rose(28.0F, minute), kInk, 2.2F);
+}
+
+void draw_engine_digits(Pen& pen, const CockpitReadings& r, int engines) {
+    const std::array<std::pair<std::string_view, double>, 5> rows{{
+        {"RPM", r.engine_rpm_percent},
+        {"TEMP", r.turbine_temperature_c},
+        {"FF", std::round(r.fuel_flow_pph / engines / 100.0) * 100.0},
+        {"NOZ", r.nozzle_percent},
+        {"OIL", r.oil_pressure_psi},
+    }};
+    for (std::size_t i = 0; i < rows.size(); ++i) {
+        const float y = -35.0F + 17.5F * static_cast<float>(i);
+        const std::string value = std::format("{:.0f}", rows.at(i).second);
+        pen.text({0.0F, y}, 5.5F, rows.at(i).first, kInk);
+        pen.right({-11.0F, y}, 10.0F, value, kInk);
+        pen.left({11.0F, y}, 10.0F, value, kInk);
+    }
+}
+
 void draw_radar_warning_dial(Pen& pen) {
     for (const float radius : {42.0F, 27.0F, 12.0F}) {
         pen.circle({0.0F, 0.0F}, radius, kGreen);
@@ -541,6 +606,21 @@ core::Image glass_pictures(std::span<const GlassDisplay> displays, glm::uvec2 sh
             break;
         case GlassPage::kClimbDial:
             draw_climb_dial(pen, readings);
+            break;
+        case GlassPage::kAngleOfAttackDial:
+            draw_angle_of_attack_dial(pen, readings);
+            break;
+        case GlassPage::kCabinDial:
+            draw_cabin_dial(pen, readings);
+            break;
+        case GlassPage::kClockDial:
+            draw_clock_dial(pen, local_time_h);
+            break;
+        case GlassPage::kFuelDial:
+            draw_fuel_dial(pen, readings);
+            break;
+        case GlassPage::kEngineDigits:
+            draw_engine_digits(pen, readings, engines);
             break;
         case GlassPage::kStatusStrip:
         case GlassPage::kFlightControls:

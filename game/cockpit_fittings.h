@@ -43,6 +43,14 @@ void add_dial(SolidBuilder& solid, const glm::dvec2& middle, double radius, std:
               std::initializer_list<std::string_view> numbers, double from_deg, double to_deg,
               double needle_deg);
 
+/// Where a round display is on a panel, in millimetres.
+struct RoundInstrument {
+    glm::dvec2 middle_mm;
+    double radius_mm;
+};
+/// The square case with its rim around one.
+void add_instrument_case(SolidBuilder& solid, const RoundInstrument& instrument);
+
 /// A section of a hood across the nose: half its width, the height of its edge and of its middle. It is an
 /// ellipse at a squareness of 2.
 struct HoodArch {

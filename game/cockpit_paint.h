@@ -38,6 +38,13 @@ inline Paint paint_from(std::uint32_t rgb, double glow = 0.0) {
     return {linear(16), linear(8), linear(0), glow, glow > 0.5 ? Finish::kGloss : Finish::kPolymer};
 }
 
+/// Painted metal instead of something moulded.
+inline Paint painted_sheet(std::uint32_t rgb) {
+    Paint paint = paint_from(rgb);
+    paint.finish = Finish::kPaint;
+    return paint;
+}
+
 /// The same colour with less light.
 inline Paint dimmed(Paint paint, double factor) {
     paint.r *= factor;
