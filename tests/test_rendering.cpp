@@ -213,13 +213,19 @@ TEST_CASE("Moving the render frame does not change the picture", "[rendering]") 
         const core::Image after = picture_from(anchor.frame());
         int most = 0;
         int changed = 0;
+        int beyond = 0;
         for (std::size_t i = 0; i < before.rgba.size(); ++i) {
             const int difference = std::abs(int{before.rgba[i]} - int{after.rgba[i]});
             most = std::max(most, difference);
             changed += difference > 1 ? 1 : 0;
+            beyond += difference > 3 ? 1 : 0;
         }
         INFO("largest difference " << most << ", values off by more than 1: " << changed);
-        CHECK(most <= 3);
+        // Positions are rounded differently, by up to 0.1 mm. Among the edges of thousands of crowns that now
+        // and then moves one across a sample, of which a pixel has four: a quarter of its range at most. Four
+        // pixels may do so; nothing else may differ by more than 3.
+        CHECK(beyond <= 4 * 3);
+        CHECK(most <= 64);
         CHECK(changed <= static_cast<int>(before.rgba.size() / 1000));
     }
 }
@@ -488,6 +494,30 @@ TEST_CASE("A picture on a mesh shows the right way up and can change", "[renderi
     std::ranges::fill(picture.rgba, std::uint8_t{255});
     renderer.set_picture(material.value(), picture);
     CHECK(half(true).z > 150.0F);
+}
+
+TEST_CASE("Windows of houses shine at night, and leaves do not", "[rendering]") {
+    auto renderer = make_renderer();
+    const auto material = renderer.load_material(resources().path("shaders/scenery.filamat"));
+    REQUIRE(material);
+    renderer.set_sun(glm::normalize(glm::vec3(0.0F, -0.5F, 1.0F)));
+    renderer.set_camera({glm::dmat4(1.0), 1.0});
+    const auto brightness = [&](std::uint8_t alpha) {
+        core::MeshData wall; // Without texture coordinates, as scenery is.
+        wall.positions = {
+            {-9.0F, 9.0F, -5.0F}, {9.0F, 9.0F, -5.0F}, {9.0F, -9.0F, -5.0F}, {-9.0F, -9.0F, -5.0F}};
+        wall.normals.assign(4, {0.0F, 0.0F, 1.0F});
+        wall.colors.assign(4, {140, 120, 90, alpha});
+        wall.indices = {0, 3, 2, 0, 2, 1};
+        const auto drawn = renderer.add_ground_mesh(wall, material.value());
+        REQUIRE(drawn);
+        const float red = mean_color(renderer.draw_and_capture().value(), {0, 0}, kSize).x;
+        renderer.remove_ground_mesh(drawn.value());
+        return red;
+    };
+    const float wall = brightness(0);
+    CHECK(brightness(128) > wall + 40.0F);
+    CHECK(brightness(255) < wall + 5.0F);
 }
 
 TEST_CASE("The sun shines through the canopy into the cockpit", "[rendering]") {

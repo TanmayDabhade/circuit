@@ -13,7 +13,7 @@ namespace circuit::core {
 struct MeshData {
     std::vector<glm::vec3> positions;
     std::vector<glm::vec3> normals;
-    std::vector<glm::vec2> uvs;
+    std::vector<glm::vec2> uvs; ///< None if the material does not need them.
     /// None, or one for each vertex. What the channels mean is between the mesh and its material.
     std::vector<glm::u8vec4> colors;
     std::vector<std::uint32_t> indices;

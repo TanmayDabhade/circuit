@@ -1,0 +1,43 @@
+// Trees and houses of world/scenery. The vertex colour is the square root of a linear colour; alpha is a window
+// that is lit at night, or 1 for leaves.
+material {
+    name : scenery,
+    apiLevel : 2,
+    shadingModel : lit,
+    blending : opaque,
+    requires : [ tangents, color ],
+    variables : [ local ],
+    parameters : [
+        { type : sampler2d, name : cloudMap },
+        { type : float4, name : cloudLayer },
+        { type : float3, name : cloudSun }
+    ]
+}
+
+vertex {
+    void materialVertex(inout MaterialVertexInputs material) {
+        material.local = getPosition(); // Of the tile, so that leaves stay when the render frame moves.
+    }
+}
+
+fragment {
+#include "noise.glsl"
+#include "cloud_shadow.glsl"
+
+    void material(inout MaterialInputs material) {
+        prepareMaterial(material);
+        vec4 paint = getColor();
+        vec3 color = paint.rgb * paint.rgb;
+        // Clumps of leaves, until they are smaller than a pixel.
+        float leaves = step(0.9, paint.a);
+        highp vec3 p = variable_local.xyz / 1.3;
+        float clumps = noise(p.xy + p.z * 0.71) * 0.6 + noise(p.yz * 2.3 - p.x * 0.63) * 0.4;
+        float pixel = max(length(dFdx(p)), length(dFdy(p)));
+        color *= mix(1.0, mix(0.35, 1.65, clumps), leaves * (1.0 - smoothstep(0.5, 2.0, pixel)));
+        material.baseColor.rgb = color * light_below_clouds();
+        material.roughness = 0.95;
+        material.reflectance = 0.25;
+        // As in painted.mat, but windows glow much less than signs: 20 cd/m2.
+        material.emissive = vec4(vec3(1.0, 0.72, 0.38) * paint.a * (1.0 - leaves) * min(20.0 * getExposure(), 0.5), 0.0);
+    }
+}

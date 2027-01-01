@@ -31,12 +31,15 @@ fragment {
         return mix(periodic_noise(p, 4096.0 / size), 0.5, smoothstep(0.4, 1.2, footprint));
     }
 
+    // Hedges and roads are not drawn with a ruler. world/scenery.cpp computes the same, to put things beside them.
+    highp vec2 bent(highp vec2 metres) {
+        return metres + 50.0 * (vec2(pattern(metres, 256.0), pattern(metres + 1024.0, 256.0)) - 0.5);
+    }
+
     // Farmland: strips of crops with hedges between them. Returns the colour, and in w how much is farmed.
-    vec4 farmland(highp vec2 metres) {
+    vec4 farmland(highp vec2 metres, highp vec2 plan) {
         // Blocks of 512 by 512 m, each cut into 1 to 4 fields one way or the other.
-        // Hedges are not drawn with a ruler.
-        highp vec2 bent = metres + 50.0 * (vec2(pattern(metres, 256.0), pattern(metres + 1024.0, 256.0)) - 0.5);
-        highp vec2 p = bent / 512.0;
+        highp vec2 p = plan / 512.0;
         highp vec2 block = mod(floor(p), 8.0);
         vec2 f = fract(p);
         float pick = hash(block + 17.0);
@@ -103,7 +106,8 @@ fragment {
         float distant = smoothstep(0.03, 0.25, max(length(dFdx(metres)), length(dFdy(metres))));
         float structure = clamp(mix(dot(color, luma) / kTextureMean, 1.0, distant) * mix(0.75, 1.25, pattern(metres, 16.0) * 0.6 + pattern(metres, 128.0) * 0.4), 0.3, 2.5);
         vec3 grass = mix(vec3(0.115, 0.105, 0.052), vec3(0.058, 0.082, 0.030), patches);
-        vec4 farm = farmland(metres);
+        highp vec2 plan = bent(metres);
+        vec4 farm = farmland(metres, plan);
         grass = mix(grass, farm.rgb, farm.w * (1.0 - smoothstep(0.004, 0.02, 1.0 - level)));
         // Crowns of trees, dark between them.
         float crowns = mix(pattern(metres, 8.0), pattern(metres, 32.0), 0.35);
@@ -115,6 +119,17 @@ fragment {
         land = mix(land, beach * mix(1.0 / structure, 1.0, 0.4), sand);
         land = mix(land, stone, rock);
         land *= structure;
+        // Country roads, 6 m wide with a verge, along every eighth line between blocks from north to south and every
+        // fourth from west to east. Not up mountains.
+        highp vec2 lines = plan / vec2(4096.0, 2048.0);
+        vec2 away = abs(lines - floor(lines + 0.5)) * vec2(4096.0, 2048.0);
+        float beside = min(away.x, away.y);
+        float pixel = max(length(dFdx(metres)), length(dFdy(metres)));
+        float gentle = 1.0 - smoothstep(0.02, 0.05, 1.0 - level);
+        float verge = (1.0 - smoothstep(6.0, 9.0 + pixel, beside)) * min(1.0, 14.0 / max(pixel, 1.0));
+        float road = (1.0 - smoothstep(3.0, 3.3 + pixel, beside)) * min(1.0, 7.0 / max(pixel, 1.0));
+        land = mix(land, vec3(0.085, 0.100, 0.040), verge * gentle);
+        land = mix(land, vec3(0.120, 0.117, 0.110), road * gentle);
         land = mix(land, vec3(0.78, 0.80, 0.84), snow * (1.0 - smoothstep(0.35, 0.55, 1.0 - level)));
 
         vec3 sea = mix(vec3(0.006, 0.022, 0.032), vec3(0.010, 0.030, 0.038), pattern(metres, 256.0));

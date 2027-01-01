@@ -6,6 +6,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions fol
 
 ### Added
 
+- Life on the land: woods, hedgerows, single trees, farms, and villages with a church at road crossings, whose windows are lit at
+  night. Country roads, and small hills between the airports. The quality level sets how far away they show; on high, trees and
+  houses throw shadows. One can fly through them.
 - Clouds that one can fly around, into and above. Their light follows the sun, and they shade the ground. Choose clear, few,
   scattered or broken clouds under Setup (`sky.clouds` in the settings file).
 - Spoken tower clearances, pull-up warnings, acquisition tone and a simulated incoming radar lock alert.

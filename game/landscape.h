@@ -8,6 +8,7 @@
 #include "world/terrain_streamer.h"
 
 #include <map>
+#include <optional>
 #include <vector>
 
 namespace circuit::game {
@@ -34,16 +35,18 @@ private:
     struct Piece {
         glm::dvec3 centre_ecef_m{0.0};
         rendering::GroundMeshId mesh;
+        std::optional<rendering::GroundMeshId> scenery; ///< What stands on a tile.
     };
 
     Landscape(rendering::Renderer& renderer, const world::TerrainFunction& terrain,
-              rendering::MaterialId terrain_material);
+              rendering::MaterialId terrain_material, rendering::MaterialId scenery_material);
 
     core::Result<Piece> add(const core::MeshData& mesh, const glm::dvec3& centre_ecef_m,
                             rendering::MaterialId material);
 
     rendering::Renderer* renderer_;
     rendering::MaterialId terrain_material_;
+    rendering::MaterialId scenery_material_;
     simulation::LocalFrame render_frame_;
     world::TerrainStreamer streamer_;
     std::map<world::TileKey, Piece> tiles_;

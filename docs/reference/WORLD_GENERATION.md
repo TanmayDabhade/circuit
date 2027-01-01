@@ -97,6 +97,17 @@ Circuit cuts the rectangles so that they do not overlap, and adds holding positi
 Grass, trees, sand, rock and snow blend by the cell's forest and desert, slope and height. Rock appears from slope 0.10 to 0.28; snow above
 `1000 + 1.3 y` m, so lower in the north, but not on slopes over 0.5. See `colour` in `theater/map.rs`.
 
+## Added in Circuit
+
+Not from the old simulator. All sizes are **estimated**.
+
+- Hills of up to 80 m, about 2.5 km apart, in `TerrainFunction::at`. They fade out near airports and behind the shore, and stay under the
+  ceiling of the approaches. Wheels and picture both have them.
+- Country roads on every eighth line between blocks of fields from north to south (4.1 km) and every fourth from west to east (2.0 km).
+  `shaders/terrain.mat` draws them.
+- `world/scenery` puts a tree every 16 m into woods, hedges between fields, farms beside about a quarter of the blocks, and villages at
+  three of four crossings. It computes the noise of `shaders/terrain.mat` again in C++, so a change in one needs the same in the other.
+
 ## Lessons for Circuit's terrain
 
 - **Physics and picture disagreed.** Physics asked the function, the picture interpolated a 19 m mesh, so wheels floated or sank on rough

@@ -1,6 +1,8 @@
 // After theater/mesh.rs of the Rust simulator; docs/reference/WORLD_GENERATION.md, "Tiles".
 #include "world/terrain_tiles.h"
 
+#include "world/scenery.h"
+
 #include <algorithm>
 #include <cmath>
 #include <glm/common.hpp>
@@ -178,6 +180,13 @@ TerrainTile build_tile(const TerrainFunction& terrain, const TileKey& key) {
                                     {before, hanging - 1, top, top, hanging - 1, hanging});
             }
         }
+    }
+    if (key.level >= kCoarsestSceneryLevel) {
+        const glm::dvec3 up = up_at(corner_of(key, kTileCells / 2, kTileCells / 2));
+        tile.scenery = build_scenery(
+            terrain, {&mesh, kTileCells, key.level,
+                      glm::dvec2(key.column, key.row) * (static_cast<double>(kTileCells) * cell_m), cell_m,
+                      glm::normalize(glm::cross(glm::dvec3(0.0, 0.0, 1.0), up)), up});
     }
     return tile;
 }

@@ -59,7 +59,7 @@ TEST_CASE("The port gives the 1,000 reference heights", "[world][terrain]") {
         const world::TerrainSample sample = terrain().at({x, y});
         CAPTURE(x, y);
         CHECK(sample.water == (is_water == 1));
-        worst_m = std::max(worst_m, std::abs(sample.height_m - height_m));
+        worst_m = std::max(worst_m, std::abs(sample.height_m - sample.hills_m - height_m));
         ++rows;
         water += is_water;
     }
