@@ -30,6 +30,12 @@ enum class GlassPage : std::uint8_t {
     kRadios,
     kEngineFuel, ///< Both engines, fuel and the clock in digits.
     kStandby,    ///< Airspeed, attitude and altitude as round instruments. Three times as wide as high.
+    // One round instrument each, on a square display.
+    kAttitudeDial,
+    kRadarWarningDial, ///< Rings only: nothing is simulated behind it.
+    kAirspeedDial,
+    kAltitudeDial,
+    kClimbDial,
     // Of a display that is divided into parts.
     kStatusStrip, ///< The most important of everything, along the upper edge.
     kFlightControls,

@@ -47,6 +47,7 @@ enum class Kind : std::uint8_t {
     kTouchKey,    ///< A field of a touch display with its word.
     kGuarded,     ///< A switch under a red cover, which a click lifts.
     kRocker,      ///< Pressed at its upper or lower end: brighter and darker.
+    kPaddle,      ///< A flat handle with its word on it, in a slot. A click moves it down, and up again.
 };
 
 /// One thing on a panel. Lengths are millimetres in the surface: x to the right and y up as the pilot sees

@@ -472,7 +472,8 @@ std::optional<CockpitTarget> cockpit_target(const CockpitDesign& design, const g
         }
         const double miss = glm::distance(eye_m + direction * distance, center);
         const double wide = item.kind == Kind::kLegendKey || item.kind == Kind::kThumbwheel ||
-                                    item.kind == Kind::kTouchKey || item.kind == Kind::kRocker
+                                    item.kind == Kind::kTouchKey || item.kind == Kind::kRocker ||
+                                    item.kind == Kind::kPaddle
                                 ? std::min(item.width_mm, item.height_mm)
                                 : item.width_mm;
         const double reach = std::max(wide / 2.0, 7.0) * kMetersPerMillimeter;

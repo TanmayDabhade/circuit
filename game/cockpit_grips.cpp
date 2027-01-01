@@ -403,6 +403,69 @@ void add_slab_throttles(SolidBuilder& solid, double apart_m) {
     }
 }
 
+void add_barrel_throttles(SolidBuilder& solid, double apart_m) {
+    constexpr Paint kCast{0.17, 0.175, 0.18, 0.0, Finish::kMetal};
+    constexpr double kUpM = 0.066;
+    constexpr double kRadiusM = 0.0335;
+    const double half = apart_m / 2.0;
+    const double side_m = half - 0.0012;
+    // Round across, a little longer than high; `x` is along the barrel.
+    const auto round = [&](double x, double size) {
+        return SolidBuilder::Section{
+            {x, kUpM, 0.0}, {0.0, kRadiusM * size, 0.0}, {0.0, 0.0, kRadiusM * 1.10 * size}, 2.3};
+    };
+    for (const double side : {-1.0, 1.0}) {
+        const double middle = side * half;
+        within(solid, glm::translate(glm::dmat4(1.0), glm::dvec3(middle, 0.0, 0.0)), [&] {
+            solid.loft({across(-0.004, 0.0, 0.0060, 0.0200, 5.0), across(0.020, 0.0, 0.0060, 0.0180, 5.0),
+                        across(0.040, 0.0, 0.0110, 0.0190, 4.0)},
+                       kCast, 3, 24);
+            solid.loft({round(-side_m, 0.80), round(-side_m + 0.0020, 0.93), round(-side_m + 0.0065, 0.99),
+                        round(0.0, 1.0), round(side_m - 0.0065, 0.99), round(side_m - 0.0020, 0.93),
+                        round(side_m, 0.80)},
+                       kCast, 3, 44);
+            // The band that holds the two halves of the casting together.
+            solid.loft({round(-side_m * 0.50, 0.99), round(-side_m * 0.48, 1.022),
+                        round(-side_m * 0.30, 1.022), round(-side_m * 0.28, 0.99)},
+                       kSteel, 1, 44);
+            for (const double turn : {0.5, 1.7}) {
+                const glm::dvec3 out(0.0, std::sin(turn), std::cos(turn));
+                within(solid, facing(glm::dvec3(side_m * 0.45, kUpM, 0.0) + out * (kRadiusM * 1.03), out),
+                       [&] { add_screw(solid, 0.0024); });
+            }
+        });
+    }
+    // At the inner end, under the thumb: three ribbed buttons and a switch.
+    const double inner = 2.0 * half - 0.0012;
+    const auto oval = [&](const glm::dvec3& at, double wide, double high) {
+        within(solid, facing(at, {1.0, 0.0, 0.0}), [&] {
+            solid.skin({ring({0.0, 0.0, -0.001}, {wide * 1.18, 0.0, 0.0}, {0.0, high * 1.18, 0.0}, 2.4, 28),
+                        ring({0.0, 0.0, 0.0012}, {wide * 1.14, 0.0, 0.0}, {0.0, high * 1.14, 0.0}, 2.4, 28)},
+                       kCollar);
+            solid.skin({ring({0.0, 0.0, 0.0}, {wide, 0.0, 0.0}, {0.0, high, 0.0}, 2.4, 28),
+                        ring({0.0, 0.0, 0.0046}, {wide, 0.0, 0.0}, {0.0, high, 0.0}, 2.4, 28),
+                        ring({0.0, 0.0, 0.0056}, {wide * 0.86, 0.0, 0.0}, {0.0, high * 0.86, 0.0}, 2.4, 28)},
+                       kSteel);
+            for (const double y : {-0.5, -0.17, 0.17, 0.5}) {
+                solid.box({-wide * 0.62, high * y - 0.0006, 0.0054}, {wide * 0.62, high * y + 0.0006, 0.0063},
+                          kSteel);
+            }
+        });
+    };
+    oval({inner - 0.0006, kUpM + 0.0110, 0.0100}, 0.0080, 0.0072);
+    oval({inner - 0.0006, kUpM - 0.0130, 0.0060}, 0.0078, 0.0062);
+    oval({inner - 0.0006, kUpM + 0.0060, -0.0140}, 0.0062, 0.0100);
+    // In front a hat for the fingers of each, on top the switch for the radios, and a wheel at the rear.
+    for (const double x : {-half, half}) {
+        within(solid, facing({x, kUpM - 0.004, -kRadiusM * 1.08}, {0.0, -0.1, -1.0}),
+               [&] { add_ribbed_knob(solid, 0.0075, 0.0080, 9); });
+    }
+    within(solid, facing({inner - 0.0120, kUpM + 0.0270, -0.0210}, {0.0, 0.78, -0.62}),
+           [&] { add_castle_hat(solid, 0.0070); });
+    within(solid, facing({half, kUpM + 0.0080, kRadiusM * 1.07}, {0.0, 0.25, 1.0}),
+           [&] { add_ribbed_knob(solid, 0.0085, 0.0055, 14, kDarkKnob); });
+}
+
 void add_sliding_throttle(SolidBuilder& solid) {
     // The stem in the slot, and the hull: widest low down, with a ridge along its outer side, falling away to
     // the rear and drawn up in front.

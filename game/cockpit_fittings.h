@@ -7,7 +7,9 @@
 #include <glm/mat4x4.hpp>
 #include <glm/vec2.hpp>
 #include <glm/vec3.hpp>
+#include <initializer_list>
 #include <span>
+#include <string_view>
 
 namespace circuit::game {
 
@@ -34,6 +36,26 @@ void add_screw_head(SolidBuilder& solid, const glm::dvec2& at, double z, double 
 /// A cover plate with screws along its edge.
 void add_cover(SolidBuilder& solid, const glm::dvec2& middle, const glm::dvec2& half, double z,
                const Paint& paint, int across, int along);
+
+/// A round instrument whose needle stays where it is: nothing behind it is simulated. The `numbers` are
+/// spread evenly from `from_deg` to `to_deg`, clockwise from the top. A bar in the caption breaks the line.
+void add_dial(SolidBuilder& solid, const glm::dvec2& middle, double radius, std::string_view caption,
+              std::initializer_list<std::string_view> numbers, double from_deg, double to_deg,
+              double needle_deg);
+
+/// A section of a hood across the nose: half its width, the height of its edge and of its middle. It is an
+/// ellipse at a squareness of 2.
+struct HoodArch {
+    double z_m;
+    double half_m;
+    double edge_m;
+    double middle_m;
+    double squareness;
+};
+/// From a lip over the instruments forward to the windshield, smooth across and along. The outline is on the
+/// surface `panel`, from its lower left corner over the top to the right; `middle` is inside it.
+void add_smooth_hood(SolidBuilder& solid, const glm::dmat4& panel, std::span<const glm::dvec2> outline,
+                     const glm::dvec2& middle, const Paint& paint, std::span<const HoodArch> arches);
 
 /// A rest for the arm on a console, folded down. `front` is the middle of its front end.
 void add_folded_armrest(SolidBuilder& solid, const glm::dvec2& front, const Paint& metal,
