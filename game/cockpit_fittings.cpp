@@ -114,6 +114,26 @@ void add_dial(SolidBuilder& solid, const glm::dvec2& middle, double radius, std:
     solid.set_frame(before);
 }
 
+void add_instrument_case(SolidBuilder& solid, const RoundInstrument& instrument) {
+    const glm::dvec2 at = instrument.middle_mm * 0.001;
+    const double r = instrument.radius_mm * 0.001;
+    solid.box({at - r - 0.0015, 0.0}, {at + r + 0.0015, 0.0022}, kPlateBlack);
+    const glm::dmat4 before = solid.frame();
+    solid.set_frame(before * glm::translate(glm::dmat4(1.0), glm::dvec3(at, 0.0022)));
+    solid.turned(std::array<glm::dvec2, 5>{{{r + 0.0008, 0.0},
+                                            {r + 0.0004, 0.0042},
+                                            {r - 0.0012, 0.0050},
+                                            {r - 0.0026, 0.0040},
+                                            {r - 0.0030, 0.0}}},
+                 kDarkGray, 40);
+    solid.set_frame(before);
+    for (const double x : {-1.0, 1.0}) {
+        for (const double y : {-1.0, 1.0}) {
+            add_screw_head(solid, at + glm::dvec2(x, y) * (r - 0.0022), 0.0022, 0.0024, kMetal);
+        }
+    }
+}
+
 void add_smooth_hood(SolidBuilder& solid, const glm::dmat4& panel, std::span<const glm::dvec2> outline,
                      const glm::dvec2& middle, const Paint& paint, std::span<const HoodArch> arches) {
     constexpr int kPoints = 41;

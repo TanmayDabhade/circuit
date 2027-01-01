@@ -48,7 +48,7 @@ In millimetres, width by height. `tests/test_cockpit.cpp` compares a selection w
 | --- | --- | --- |
 | Stick | A force sensor that hardly moves: 25 lb pitch, 17 lb roll | Swings 9 degrees, so that the command can be seen. **Deliberate** |
 | Pedals | About half an inch | 25 mm each way. **Deliberate**. Toes tilt 12 degrees for the brakes |
-| Throttle | On a rail along the left console | 160 mm from idle to full, at least 10 mm clear of everything beside the grip. **Estimated**. The names of the panels beside the rail are 12 to 15 mm farther in than in the drawing, to make room for it |
+| Throttle | On a rail along the left console | 160 mm from idle to full, at least 10 mm clear of everything beside the grip, the sill of the model included. **Estimated**. The names of the panels beside the rail are 12 to 15 mm farther in than in the drawing, and so is the MAX POWER switch with its guards, to make room for it |
 | Gear handle | Wheel-shaped, red light inside while the gear moves | Swings 23 degrees up and down. **Estimated** |
 
 Toggles, knobs, keys and thumbwheels move when clicked. Only the gear handle does something in the simulation: behind the other
@@ -63,6 +63,18 @@ looked at them and copied nothing.
 | Side stick, about 190 mm high | Red button, ringed trim hat, two castle hats for the thumb, one knob on the left side, a button on the right, trigger, hand rest and paddle on a bolted foot |
 | Throttle of the F-16C and F-35A, about 175 mm across | Horn, saddle for the palm, head with two ribbed knobs, cursor, range knob in front, elevation wheel, radio hat, cut-off release |
 | Two throttles of the F-22A, F/A-18C and F-15E | Our own simplification of one shape for all three |
+
+## What surrounds the panels
+
+After the named pictures of the cockpit in the same guide (pages 43 to 82), which is made for a game. Nothing was copied from it.
+
+- The instrument panel and the gear panel are black, the pedestal and the auxiliary consoles grey. The hood is round at its shoulders.
+- The frame of the canopy is a dark beam with hexagonal bolts. A grab rail runs to it from beside the instruments on each side.
+- An aircraft is drawn around the three lights of the landing gear. The stick stands in a bright socket.
+- CANOPY JETTISON on the left wall and EMERGENCY MANUAL CHUTE on the right of the seat have their words. They do nothing.
+
+Sizes and places of all of these are **estimated** to about 1 cm. A dark sleeve covers the rail of the aircraft model, which has the paint
+of the outside.
 
 ## Surfaces and light
 

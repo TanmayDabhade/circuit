@@ -1,6 +1,7 @@
 #pragma once
 
 #include "engine/core/mesh_data.h"
+#include "game/cockpit_fittings.h"
 #include "game/cockpit_layout.h"
 #include "game/cockpit_mesh.h"
 #include "game/cockpit_readings.h"
@@ -20,10 +21,6 @@ glm::dmat4 f18_surface(Surface surface);
 
 /// The round standby instruments on Surface::kMain: middle and radius in millimetres. Attitude and radar
 /// warning above, airspeed, altitude and climb below.
-struct RoundInstrument {
-    glm::dvec2 middle_mm;
-    double radius_mm;
-};
 inline constexpr std::array<RoundInstrument, 5> kF18Standby{{{{154.0, -274.0}, 24.0},
                                                              {{214.0, -274.0}, 24.0},
                                                              {{136.0, -326.0}, 21.0},

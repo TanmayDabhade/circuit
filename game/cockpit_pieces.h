@@ -6,6 +6,7 @@
 #include "game/cockpit_readings.h"
 #include "game/solid_builder.h"
 
+#include <cstdint>
 #include <glm/mat4x4.hpp>
 #include <glm/vec2.hpp>
 #include <span>
@@ -33,8 +34,9 @@ void add_console_bodies(SolidBuilder& solid);
 void add_glareshield(SolidBuilder& solid, const std::vector<glm::dvec2>& outline);
 /// The rim of the glass and the arms that hold it.
 void add_combiner(SolidBuilder& solid, const HudGlass& glass);
-/// ACES II.
-void add_seat(SolidBuilder& solid);
+/// ACES II, with a handle to pull between the legs or one at each side.
+enum class SeatHandles : std::uint8_t { kCenter, kSides };
+void add_seat(SolidBuilder& solid, SeatHandles handles = SeatHandles::kCenter);
 /// Box and column of the stick on the right console, with the armrest behind it.
 void add_side_stick_box(SolidBuilder& solid);
 void add_pedal_rails(SolidBuilder& solid);
@@ -55,6 +57,10 @@ void add_throttle_rail(SolidBuilder& solid, int throttles);
 void add_gear_guide(SolidBuilder& solid);
 core::MeshData glass_part(CockpitPart part);
 PartPose glass_part_pose(CockpitPart part, const CockpitReadings& readings, double local_time_h);
+
+/// A stick that stands between the knees, with the grip of the F-16C: that comes from the F-4, as theirs do.
+core::MeshData center_stick();
+PartPose center_stick_pose(const CockpitReadings& readings);
 
 /// Everything above is built around the eye of the F-16C's pilot; `by` takes it to another aircraft.
 core::MeshData moved(core::MeshData mesh, const glm::dmat4& by);

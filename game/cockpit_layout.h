@@ -25,7 +25,7 @@ enum class Surface : std::uint8_t {
 inline constexpr int kSurfaceCount = 8;
 
 enum class Kind : std::uint8_t {
-    kPlate,        ///< Black panel. Colour 1: with fasteners at its corners.
+    kPlate,        ///< Black panel. Colour 1: with fasteners at its corners; any other is its paint.
     kText,         ///< `height_mm` is the height of capitals.
     kColumnText,   ///< Letters below each other.
     kToggle,       ///< `width_mm` is the nut's diameter, `height_mm` the position: 1 up, 0 centre, -1 down.
@@ -45,7 +45,7 @@ enum class Kind : std::uint8_t {
     kCard,        ///< Pale card to write on.
     kLever,       ///< Flat coloured lever.
     kTouchKey,    ///< A field of a touch display with its word.
-    kGuarded,     ///< A switch under a red cover, which a click lifts.
+    kGuarded,     ///< A switch under a cover, red or in its colour, which a click lifts.
     kRocker,      ///< Pressed at its upper or lower end: brighter and darker.
     kPaddle,      ///< A flat handle with its word on it, in a slot. A click moves it down, and up again.
 };

@@ -105,6 +105,7 @@ A real officer grades the whole approach, we only its end. A wave-off (1 point) 
 ## Not simulated
 
 Steam, blast deflectors that rise, the sound of the catapult, wind, waves that move the ship, the burble behind it, an officer who talks the pilot down, aircraft on deck, a bolter's
+Steam, blast deflectors that rise, the sound of the catapult, wind, waves that move the ship, the burble behind it, an officer who talks the pilot down, other ships and aircraft on deck, a bolter's
 touch on the throttle, and a tower on the ship. One can taxi off the edge.
 
 ## Sources
