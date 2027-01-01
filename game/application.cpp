@@ -551,9 +551,9 @@ core::Result<Next> WindowedGame::fly() {
             renderer.resize(window.pixel_size());
             core::log_debug("Drawing at {}x{}", window.pixel_size().x, window.pixel_size().y);
         }
-        if (flight_input.pressed(input::Key::kU)) {
+        if (flight_input.pressed(input::Key::kU) || flight_input.pressed(input::Key::kSpace)) {
             if (options.record || options.replay || scene.displayed_state().on_ground || !jet ||
-                scene.combat().armed()) {
+                (scene.combat().armed() && flight_input.pressed(input::Key::kU))) {
                 announcement = options.record || options.replay
                                    ? "Combat unavailable during recording or replay"
                                : !jet                              ? "Jets only"
@@ -634,8 +634,7 @@ core::Result<Next> WindowedGame::fly() {
             commands = controls.value().next(keys);
             CombatInput combat{};
             if (jet && !options.record && !options.replay && !in_menu) {
-                combat = {arm_clicked || keys.pressed(input::Key::kU), keys.pressed(input::Key::kI),
-                          keys.pressed(input::Key::kSpace)};
+                combat = CombatInput::from_keys(keys, arm_clicked, scene.combat().armed());
             }
             arm_clicked = false;
             const bool locked = scene.combat().locked();
@@ -645,6 +644,13 @@ core::Result<Next> WindowedGame::fly() {
                 sound.acquired();
             if (!away && scene.combat().flying())
                 sound.launched();
+            if (away != scene.combat().flying() || combat.fire) {
+                next_message = now;
+                if (away && !scene.combat().flying() && scene.combat().armed()) {
+                    announcement = scene.combat().flash() ? "TARGET HIT" : "MISS";
+                    announced_until = now + std::chrono::seconds(1);
+                }
+            }
             if (!options.replay) { // Somebody else's flight, or an old one.
                 const Flight& flight = scene.flight();
                 keeper.step({flight.simulation().state().on_ground, flight.has_flown(),

@@ -19,6 +19,9 @@ bool buried(const glm::dvec3& position, const simulation::SurfaceQuery& ground) 
     return point.height_m <= ground.sample(point).height_m;
 }
 } // namespace
+bool AirCombat::needs_bay(const aircraft::Loadout& stores) const {
+    return waiting() && internal(stores, selected_);
+}
 void AirCombat::select(const aircraft::Loadout& stores, bool next) {
     if (!next && available(stores, station()))
         return;
@@ -31,6 +34,8 @@ void AirCombat::select(const aircraft::Loadout& stores, bool next) {
 }
 void AirCombat::step(CombatInput input, const simulation::AircraftState& pilot, aircraft::Loadout& stores,
                      bool open, const simulation::SurfaceQuery& ground) {
+    if (input.cycle || input.arm || pilot.on_ground)
+        pending_ = 0;
     if (flash_ > 0)
         --flash_;
     if (input.arm || pilot.on_ground) {
@@ -73,7 +78,7 @@ void AirCombat::step(CombatInput input, const simulation::AircraftState& pilot, 
         if (flying())
             ++misses_;
         visible_ = false;
-        elapsed_ = lock_ = 0;
+        pending_ = elapsed_ = lock_ = 0;
         delay_ = 60;
         return;
     }
@@ -112,8 +117,16 @@ void AirCombat::step(CombatInput input, const simulation::AircraftState& pilot, 
     const bool tracking =
         distance_ > 150 && distance_ < (radar_ ? 4800 : 2100) && forward > distance_ * (radar_ ? .92 : .96);
     lock_ = tracking ? std::min(lock_ + 1, 45) : 0;
-    if (!input.fire || !locked() || (internal(stores, selected_) && !open))
+    // A short tap survives acquisition and door travel, never another target or a lost track.
+    if (!tracking)
+        pending_ = 0;
+    else if (input.fire)
+        pending_ = 2 * simulation::kStepsPerSecond;
+    else if (waiting())
+        --pending_;
+    if (!waiting() || !locked() || (internal(stores, selected_) && !open))
         return;
+    pending_ = 0;
     if (!stores.release_missile(station()))
         return;
     launch_ = pilot.position_ecef_m + pilot.ecef_from_body * stores.carriage().stations[selected_].hook_m;
@@ -128,14 +141,16 @@ std::string AirCombat::status(const aircraft::Loadout& stores, bool open) const 
         return "SAFE";
     const auto score = std::format("{} HIT  {} MISS", hits_, misses_);
     if (delay_ > 0)
-        return score;
+        return (flash_ > 0 ? "TARGET HIT   " : "NEXT PASS   ") + score;
     if (!flying() && !available(stores, station()))
         return "A/A EMPTY   " + score;
     const auto& type = *stores.at(station()).type;
     const auto cue = flying()                               ? (lost_    ? "TRACK LOST"
                                                                : radar_ ? "HOLD TRACK"
                                                                         : "AWAY")
-                     : internal(stores, selected_) && !open ? "O OPEN BAY"
+                     : needs_bay(stores) && !open           ? "OPENING BAY"
+                     : waiting()                            ? "SHOT QUEUED"
+                     : internal(stores, selected_) && !open ? "SPACE OPEN AND FIRE"
                      : locked()                             ? "LOCK  FIRE"
                      : lock_                                ? "ACQUIRING"
                                                             : "SEEK";
