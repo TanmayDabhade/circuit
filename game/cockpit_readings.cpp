@@ -93,6 +93,40 @@ RunwaySight runway_sight(const simulation::AircraftState& state,
     return sight;
 }
 
+RunwaySight carrier_sight(const simulation::AircraftState& state, const glm::dvec3& hook_end_body_m,
+                          const world::CarrierPose& carrier) {
+    // docs/reference/AIRCRAFT_CARRIER.md, "Needles".
+    constexpr double kFullLineRad = glm::radians(6.0);
+    constexpr double kFullPathRad = glm::radians(1.4);
+    constexpr double kReachM = 20.0 * 1852.0;
+    constexpr double kLineHalfAngleRad = glm::radians(20.0);
+
+    const world::FieldFrame landing = carrier.landing_area();
+    const double middle_m = world::carrier::landing_length_m() / 2.0;
+    const glm::dvec3 aim(0.0, 0.0, middle_m - world::carrier::kTouchdownM);
+    const glm::dvec3 hook =
+        landing.position_to_local(state.position_ecef_m + state.ecef_from_body * hook_end_body_m);
+    // The deck of the ship is flat, and over this distance the Earth is not.
+    const double to_go_m = hook.z - aim.z;
+    const double above_m = hook.y + to_go_m * to_go_m / (2.0 * simulation::kEarthEquatorialRadiusM);
+
+    RunwaySight sight;
+    const glm::dvec3 way = landing.position_to_ecef(aim) - state.position_ecef_m;
+    sight.direction_body = glm::conjugate(state.ecef_from_body) * glm::normalize(way);
+    sight.distance_m = glm::length(way);
+    const glm::dvec3 level =
+        simulation::LocalFrame(simulation::geodetic_from_ecef(state.position_ecef_m)).vector_to_local(way);
+    sight.bearing_rad = std::atan2(level.x, -level.z);
+    sight.right_of_line_rad = std::atan2(hook.x, to_go_m);
+    sight.above_path_rad = std::atan2(above_m, to_go_m) - glm::radians(world::carrier::kGlideSlopeDeg);
+    sight.full_line_rad = kFullLineRad;
+    sight.full_path_rad = kFullPathRad;
+    sight.line_received =
+        to_go_m > 0.0 && sight.distance_m < kReachM && std::abs(sight.right_of_line_rad) < kLineHalfAngleRad;
+    sight.path_received = sight.line_received;
+    return sight;
+}
+
 CockpitReadings cockpit_readings(const simulation::AircraftConfiguration& aircraft,
                                  const simulation::AircraftState& state, const HandPositions& hands,
                                  const aircraft::Loadout& loadout) {

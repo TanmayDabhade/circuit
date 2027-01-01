@@ -214,11 +214,28 @@ std::vector<AirportLight> airport_lights(const Airfield& airfield) {
     return lights;
 }
 
+void add_light(core::MeshData& mesh, const AirportLight& light, const glm::dvec3& position_m,
+               const glm::dvec3& axis) {
+    constexpr std::array<glm::dvec2, 4> kCorners{{{-1.0, -1.0}, {1.0, -1.0}, {-1.0, 1.0}, {1.0, 1.0}}};
+    const glm::dvec3 across =
+        glm::normalize(glm::cross(axis, std::abs(axis.x) < 0.7 ? glm::dvec3(1, 0, 0) : glm::dvec3(0, 1, 0)));
+    const glm::dvec3 other = glm::cross(axis, across);
+    const auto first = static_cast<std::uint32_t>(mesh.positions.size());
+    for (const glm::dvec2& corner : kCorners) {
+        // A centimetre of size, because triangles without any have no orientation.
+        mesh.positions.emplace_back(position_m + 0.01 * (corner.x * across + corner.y * other));
+        mesh.normals.emplace_back(axis);
+        mesh.uvs.emplace_back(corner * glm::dvec2(light.intensity_cd, 1.0 + static_cast<double>(light.beam)));
+        mesh.colors.push_back(linear(light.color));
+    }
+    for (const std::uint32_t index : {0U, 1U, 2U, 2U, 1U, 3U}) {
+        mesh.indices.push_back(first + index);
+    }
+}
+
 PlacedMesh light_mesh(const Airfield& airfield, const std::vector<AirportLight>& lights) {
     const FieldFrame field(geodetic_from_map(airfield.centre_km, airfield.elevation_m), airfield.heading_rad);
     PlacedMesh placed{field.position_to_ecef(glm::dvec3(0.0)), {}};
-    core::MeshData& mesh = placed.mesh;
-    constexpr std::array<glm::dvec2, 4> kCorners{{{-1.0, -1.0}, {1.0, -1.0}, {-1.0, 1.0}, {1.0, 1.0}}};
     for (const AirportLight& light : lights) {
         glm::dvec3 place = field.position_to_ecef(light.position_m);
         if (light.beam != Beam::kApproachSlope) {
@@ -227,23 +244,7 @@ PlacedMesh light_mesh(const Airfield& airfield, const std::vector<AirportLight>&
             ground.height_m = airfield.elevation_m + light.position_m.y;
             place = simulation::ecef_from_geodetic(ground);
         }
-        const glm::dvec3 axis = field.vector_to_ecef(light.axis);
-        const glm::dvec3 across = glm::normalize(
-            glm::cross(axis, std::abs(axis.x) < 0.7 ? glm::dvec3(1, 0, 0) : glm::dvec3(0, 1, 0)));
-        const glm::dvec3 other = glm::cross(axis, across);
-        const auto first = static_cast<std::uint32_t>(mesh.positions.size());
-        for (const glm::dvec2& corner : kCorners) {
-            // A centimetre of size, because triangles without any have no orientation.
-            mesh.positions.emplace_back(place - placed.centre_ecef_m +
-                                        0.01 * (corner.x * across + corner.y * other));
-            mesh.normals.emplace_back(axis);
-            mesh.uvs.emplace_back(corner *
-                                  glm::dvec2(light.intensity_cd, 1.0 + static_cast<double>(light.beam)));
-            mesh.colors.push_back(linear(light.color));
-        }
-        for (const std::uint32_t index : {0U, 1U, 2U, 2U, 1U, 3U}) {
-            mesh.indices.push_back(first + index);
-        }
+        add_light(placed.mesh, light, place - placed.centre_ecef_m, field.vector_to_ecef(light.axis));
     }
     return placed;
 }

@@ -32,7 +32,7 @@ the other aircraft nothing limits the brake. It takes 2 s to open, control surfa
 | Cable lets go below | 0.5 m/s | Estimated |
 
 A cable lies near both ends of the runway of every military airfield. It catches when the end of the lowered hook passes over it with the wheels on the
-ground. From there the aircraft slows down evenly, by v^2 / (2 x 1,200 ft), whatever its weight, along its track. The real brake is softer at the start
+ground, or no more than 5.5 in above it. The wires of the ship: `AIRCRAFT_CARRIER.md`. From there the aircraft slows down evenly, by v^2 / (2 x 1,200 ft), whatever its weight, along its track. The real brake is softer at the start
 and pulls harder in the middle. Wheel brakes and drag still act, so it stops a little shorter. Raising the hook drops the cable. Not modelled: the
 rewinding cable, a hook that bounces over it, a limit on weight or speed, and the pull towards the middle of the runway.
 

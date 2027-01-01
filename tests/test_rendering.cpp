@@ -12,6 +12,8 @@
 #include "game/store_meshes.h"
 #include "halden.h"
 #include "world/approach_guidance.h"
+#include "world/carrier.h"
+#include "world/carrier_mesh.h"
 #include "world/field_frame.h"
 
 #include <algorithm>
@@ -369,6 +371,43 @@ TEST_CASE("The PAPI is red from below the glide path and white from above", "[re
     CHECK((low.x > 0 && low.y == 0));
     CHECK((high.y > 0 && high.x == 0));
     CHECK((right.x > 0 && right.y > 0));
+}
+
+TEST_CASE("The ball of the ship's landing light stands as high as the eye is off the slope", "[rendering]") {
+    rendering::Renderer renderer = make_renderer();
+    renderer.set_sun(glm::normalize(glm::vec3(0.6F, -0.5F, 0.5F))); // Night.
+    const auto material = renderer.load_material(resources().path("shaders/light.filamat"));
+    REQUIRE(material);
+    REQUIRE(renderer.add_ground_mesh(world::carrier_lights(), material.value()));
+    const glm::dvec3 lens = world::carrier::lens_position_m();
+    const double turn = glm::radians(world::carrier::kDeckAngleDeg);
+    const glm::dvec3 back(std::sin(turn), 0.0, std::cos(turn));
+    // How far the middle of the amber light is above the middle of the picture, where the green ones are.
+    const auto ball = [&](double off_deg) {
+        const double angle = glm::radians(world::carrier::kGlideSlopeDeg + off_deg);
+        const glm::dvec3 eye = lens + 500.0 * back + glm::dvec3(0.0, 500.0 * std::tan(angle), 0.0);
+        renderer.set_camera({glm::inverse(glm::lookAt(eye, lens, glm::dvec3(0.0, 1.0, 0.0))), 0.012});
+        const core::Image image = renderer.draw_and_capture().value();
+        double sum = 0.0;
+        int count = 0;
+        for (unsigned y = 0; y < kSize.y; ++y) {
+            for (unsigned x = kSize.x / 2 - 12; x < kSize.x / 2 + 12; ++x) {
+                const std::uint8_t* const pixel = &image.rgba[4 * (std::size_t{y} * kSize.x + x)];
+                if (pixel[0] > 120 && pixel[2] < pixel[0] / 2) {
+                    sum += kSize.y / 2.0 - y;
+                    ++count;
+                }
+            }
+        }
+        CAPTURE(off_deg);
+        REQUIRE(count > 0); // Also on the border between two cells.
+        return sum / count;
+    };
+    const double middle = ball(0.0);
+    CHECK(std::abs(middle) < 3.0);
+    CHECK(ball(-0.6) < middle - 20.0);
+    CHECK(ball(0.6) > middle + 20.0);
+    CHECK(ball(0.3) > middle + 8.0);
 }
 
 TEST_CASE("Nothing of the landing gear shows when it is up", "[rendering]") {

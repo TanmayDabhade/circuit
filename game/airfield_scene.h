@@ -16,9 +16,9 @@
 #include "game/landscape.h"
 #include "game/render_anchor.h"
 #include "game/tower.h"
+#include "world/carrier_surface.h"
 #include "world/field_frame.h"
 #include "world/terrain_function.h"
-#include "world/terrain_surface.h"
 
 #include <cstddef>
 #include <filesystem>
@@ -71,8 +71,11 @@ public:
     void choose_detail();
     /// Whether the most detailed model is drawn, the one whose cockpit can be seen into.
     bool in_full_detail() const { return shown_model_ == 0; }
-    /// The runway of the flight, as seen from the displayed aircraft.
+    /// The runway of the flight, as seen from the displayed aircraft; with the hook down and the ship nearer,
+    /// the ship's landing area.
     RunwaySight runway_sight() const;
+    /// The ship, where it is drawn.
+    const world::CarrierPose& carrier() const { return shown_ship_; }
     /// Leaves out the canopy's glass, with its reflections and its tint.
     void set_canopy_glass(bool visible);
     /// Opens the weapon bays, or shuts them, if the aircraft has any. False if it has none.
@@ -111,6 +114,10 @@ private:
 
     core::Result<void> load_models(const std::filesystem::path& folder);
     core::Result<void> load_stores(const core::ResourceStore& resources, const aircraft::Loadout& loadout);
+    core::Result<void> load_carrier(const core::ResourceStore& resources);
+    void place_carrier(double fraction);
+    bool approaching_carrier() const;
+    bool on_carrier() const;
     /// Brings the model that is shown to where the last present() placed the aircraft.
     void pose_model();
     TowerTraffic pilot_as_traffic() const;
@@ -119,7 +126,11 @@ private:
     aircraft::AircraftDefinition definition_;
     std::string aircraft_sha256_;
     std::unique_ptr<const world::TerrainFunction> terrain_; ///< In one place: others point to it.
-    world::TerrainSurface ground_;
+    world::CarrierTrack track_ = world::CarrierTrack::off_sterling();
+    std::uint64_t ship_steps_ = 0; ///< Since the start: where on its course the ship is.
+    world::CarrierSurface ground_;
+    world::CarrierPose shown_ship_; ///< Where the last present() drew it.
+    std::vector<rendering::GroundMeshId> ship_meshes_;
     Landscape landscape_;
     world::Airfield airfield_;
     world::FieldFrame field_;

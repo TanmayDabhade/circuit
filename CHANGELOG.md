@@ -6,6 +6,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions fol
 
 ### Added
 
+- An aircraft carrier under way off Sterling Naval Air Station, to land on with the F/A-18C: a solid deck that moves, four wires, a
+  landing light whose ball shows the glide slope, lights for the night and a wake. It is on the map as CVN. With the hook down
+  and the ship nearer than the airport, the head-up display and the line at the bottom lead to it.
 - Life on the land: woods, hedgerows, single trees, farms, and villages with a church at road crossings, whose windows are lit at
   night. Country roads, and small hills between the airports. The quality level sets how far away they show; on high, trees and
   houses throw shadows. One can fly through them.
@@ -105,6 +108,7 @@ Version 0.0.1 is not tagged or released. It waits for validation on Windows.
 
 ### Changed
 
+- The landing gear of the F/A-18C takes a sink of 1,440 ft/min instead of 900. A hook may catch a cable just before the wheels touch.
 - The cockpits of all five jets look like real ones from close up: new stick and throttle grips with their hats, knobs, trigger and
   lettering; an ejection seat with fleece cushions, harness, pull handle and striped safety lever; rails, bolts, ribs and wires at the
   sides; rounded and worn edges; the grain of paint, plastic, rubber, metal, cloth and fleece; shadows inside, and dark foot wells.

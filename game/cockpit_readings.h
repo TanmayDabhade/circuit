@@ -5,6 +5,7 @@
 #include "simulation/aircraft_controls.h"
 #include "simulation/aircraft_state.h"
 #include "simulation/geodesy.h"
+#include "world/carrier.h"
 
 #include <glm/vec3.hpp>
 #include <optional>
@@ -48,6 +49,11 @@ struct RunwaySight {
 RunwaySight runway_sight(const simulation::AircraftState& state,
                          const simulation::GeodeticPosition& threshold, double heading_rad, double length_m,
                          double width_m);
+
+/// The same for the landing area of a ship: the slope is that of its landing light, measured at the end of
+/// the hook, and the direction is towards where that should touch.
+RunwaySight carrier_sight(const simulation::AircraftState& state, const glm::dvec3& hook_end_body_m,
+                          const world::CarrierPose& carrier);
 
 /// What the instruments and controls in the cockpit show.
 struct CockpitReadings {

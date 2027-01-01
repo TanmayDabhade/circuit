@@ -82,9 +82,10 @@ core::Image ownship_image(double heading_rad, float capital) {
 }
 
 /// After MIL-STD-2525: a friendly aircraft is under a dome, a hostile one under a roof, a neutral one under a
-/// square, all open below. The line shows where it goes. Its position is `anchor_px` in the picture.
+/// square, all open below. A friendly ship is in a circle. The line shows where it goes. Its position is
+/// `anchor_px` in the picture.
 core::Image contact_image(const MapContact& contact, float capital, glm::ivec2& anchor_px) {
-    const std::string height = slashed(flight_level(contact.altitude_ft));
+    const std::string height = contact.ship ? "" : slashed(flight_level(contact.altitude_ft));
     const float text = 0.75F * capital;
     const float width =
         3.4F * capital + std::max(text_width_px(contact.callsign, text), text_width_px(height, text));
@@ -94,20 +95,26 @@ core::Image contact_image(const MapContact& contact, float capital, glm::ivec2& 
     const TextColor color = chart_color(contact.side);
     const float line = 0.16F * capital;
     std::vector<glm::vec2> frame;
-    switch (contact.side) {
-    case Side::kBlue:
-        for (int i = 0; i <= 12; ++i) {
+    if (contact.ship) {
+        for (int i = 0; i <= 24; ++i) {
             const float angle = std::numbers::pi_v<float> * static_cast<float>(i) / 12.0F;
-            frame.emplace_back(-0.7F * std::cos(angle), 0.3F - 0.9F * std::sin(angle));
+            frame.emplace_back(0.7F * std::cos(angle), 0.7F * std::sin(angle));
         }
-        break;
-    case Side::kRed:
-        frame = {{-0.7F, 0.35F}, {-0.7F, -0.1F}, {0.0F, -0.8F}, {0.7F, -0.1F}, {0.7F, 0.35F}};
-        break;
-    case Side::kNeutral:
-        frame = {{-0.65F, 0.35F}, {-0.65F, -0.65F}, {0.65F, -0.65F}, {0.65F, 0.35F}};
-        break;
-    }
+    } else
+        switch (contact.side) {
+        case Side::kBlue:
+            for (int i = 0; i <= 12; ++i) {
+                const float angle = std::numbers::pi_v<float> * static_cast<float>(i) / 12.0F;
+                frame.emplace_back(-0.7F * std::cos(angle), 0.3F - 0.9F * std::sin(angle));
+            }
+            break;
+        case Side::kRed:
+            frame = {{-0.7F, 0.35F}, {-0.7F, -0.1F}, {0.0F, -0.8F}, {0.7F, -0.1F}, {0.7F, 0.35F}};
+            break;
+        case Side::kNeutral:
+            frame = {{-0.65F, 0.35F}, {-0.65F, -0.65F}, {0.65F, -0.65F}, {0.65F, 0.35F}};
+            break;
+        }
     for (const auto& [wider, shade] :
          {std::pair{0.22F * capital, TextColor{1.0F, 1.0F, 1.0F, 0.9F}}, std::pair{0.0F, color}}) {
         for (std::size_t i = 1; i < frame.size(); ++i) {
@@ -117,7 +124,8 @@ core::Image contact_image(const MapContact& contact, float capital, glm::ivec2& 
                     shade);
     }
     const glm::vec2 from(3.1F * capital, 0.75F * capital);
-    canvas.fill(from - 0.25F * capital, {width, from.y + 2.1F * capital}, {0.97F, 0.97F, 0.94F, 0.8F});
+    canvas.fill(from - 0.25F * capital, {width, from.y + (contact.ship ? 1.0F : 2.1F) * capital},
+                {0.97F, 0.97F, 0.94F, 0.8F});
     canvas.write(from, text, contact.callsign, color);
     canvas.write(from + glm::vec2(0.0F, 1.1F * capital), text, height, color);
     return canvas.image();

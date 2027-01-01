@@ -70,7 +70,7 @@ Gatekeeper blocks a downloaded copy on other Macs.
 | ], [ | Flaps down, up by one setting; automatic on the F-16C |
 | G | Gear handle up or down |
 | K | Speed brake open or shut |
-| J | Arresting hook down or up. Military runways have a cable near both ends, marked by yellow discs |
+| J | Arresting hook down or up. Military runways have a cable near both ends, marked by yellow discs. In the F/A-18C, 20 km south-east of Sterling Naval Air Station, a ship with four wires waits: see it on the map |
 | B; comma, period | Both wheel brakes; left, right brake |
 | Gamepad | Left stick pitch and roll, right stick yaw, RT/LT throttle up/down, north gear, south brakes, D-pad up/down flaps |
 | Gamepad views | West chase, east cockpit, right stick click fly-by. Left/right shoulder brake the corresponding wheel |

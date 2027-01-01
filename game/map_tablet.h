@@ -33,6 +33,7 @@ struct MapContact {
     double heading_rad = 0.0;
     double altitude_ft = 0.0;
     Side side = Side::kNeutral;
+    bool ship = false; ///< And no aircraft; without an altitude.
 };
 
 /// The tablet on the pilot's left knee: an area chart, the diagram of the chosen airfield and its data. It

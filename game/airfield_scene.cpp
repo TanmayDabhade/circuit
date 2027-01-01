@@ -7,15 +7,18 @@
 #include "engine/core/log.h"
 #include "engine/core/sha256.h"
 #include "simulation/propulsion.h"
+#include "world/carrier_mesh.h"
 #include "world/sun_position.h"
 
 #include <algorithm>
 #include <cmath>
 #include <filesystem>
+#include <format>
 #include <glm/ext/matrix_transform.hpp>
 #include <glm/geometric.hpp>
 #include <glm/gtc/quaternion.hpp>
 #include <glm/trigonometric.hpp>
+#include <tuple>
 #include <utility>
 
 namespace circuit::game {
@@ -35,8 +38,9 @@ AirfieldScene::AirfieldScene(rendering::Renderer& renderer, aircraft::AircraftDe
                              std::unique_ptr<const world::TerrainFunction> terrain, Landscape landscape,
                              const world::Airfield& airport, const FlightStart& start, Flight flight)
     : renderer_(&renderer), definition_(std::move(definition)), terrain_(std::move(terrain)),
-      ground_(*terrain_), landscape_(std::move(landscape)), airfield_(airport),
-      field_(field_frame(airfield_)), anchor_(start.state.position_ecef_m), flight_(std::move(flight)),
+      ground_(world::TerrainSurface(*terrain_), track_.pose(0.0)), shown_ship_(ground_.carrier()),
+      landscape_(std::move(landscape)), airfield_(airport), field_(field_frame(airfield_)),
+      anchor_(start.state.position_ecef_m), flight_(std::move(flight)),
       guide_(definition_.configuration, airfield_.length_m, airfield_.heading_rad, airfield_.elevation_m),
       tower_(airfield_), levers_(start.levers) {}
 
@@ -94,6 +98,9 @@ core::Result<AirfieldScene> AirfieldScene::load(rendering::Renderer& renderer,
         return loaded.error();
     }
     if (const auto loaded = scene.load_stores(resources, plan.loadout); !loaded) {
+        return loaded.error();
+    }
+    if (const auto loaded = scene.load_carrier(resources); !loaded) {
         return loaded.error();
     }
     scene.landscape_.place(scene.anchor_.frame());
@@ -163,6 +170,58 @@ core::Result<void> AirfieldScene::load_stores(const core::ResourceStore& resourc
     return {};
 }
 
+core::Result<void> AirfieldScene::load_carrier(const core::ResourceStore& resources) {
+    for (const auto& [mesh, material_file, shadows] :
+         {std::tuple{world::carrier_mesh(), "shaders/painted.filamat", true},
+          std::tuple{world::carrier_wake(), "shaders/foam.filamat", false},
+          std::tuple{world::carrier_lights(), "shaders/light.filamat", false}}) {
+        const auto material = renderer_->load_material(resources.path(material_file));
+        if (!material) {
+            return material.error();
+        }
+        const auto added = renderer_->add_ground_mesh(mesh, material.value(), shadows);
+        if (!added) {
+            return added.error();
+        }
+        ship_meshes_.push_back(added.value());
+    }
+    return {};
+}
+
+void AirfieldScene::place_carrier(double fraction) {
+    // As the aircraft: between the last two steps. Nothing moves before the first and after a crash.
+    const double steps = ship_steps_ == 0 || flight_.crash()
+                             ? static_cast<double>(ship_steps_)
+                             : static_cast<double>(ship_steps_) - 1.0 + fraction;
+    shown_ship_ = track_.pose(steps * simulation::kStepSeconds);
+    const world::FieldFrame& ship = shown_ship_.ship;
+    const simulation::LocalFrame& frame = anchor_.frame();
+    const auto axis = [&](const glm::dvec3& of_ship) {
+        return glm::dvec4(frame.vector_to_local(ship.vector_to_ecef(of_ship)), 0.0);
+    };
+    const glm::dmat4 render_from_ship(
+        axis({1.0, 0.0, 0.0}), axis({0.0, 1.0, 0.0}), axis({0.0, 0.0, 1.0}),
+        glm::dvec4(frame.position_to_local(ship.position_to_ecef(glm::dvec3(0.0))), 1.0));
+    for (const rendering::GroundMeshId mesh : ship_meshes_) {
+        renderer_->set_ground_transform(mesh, render_from_ship);
+    }
+}
+
+bool AirfieldScene::on_carrier() const {
+    const simulation::AircraftState& state = flight_.simulation().state();
+    return state.on_ground && ground_.sample(simulation::geodetic_from_ecef(state.position_ecef_m)).kind ==
+                                  simulation::SurfaceKind::kDeck;
+}
+
+bool AirfieldScene::approaching_carrier() const {
+    const auto& hook = definition_.configuration.hook;
+    const auto away_m = [&](const world::FieldFrame& from) {
+        return glm::length(from.position_to_local(displayed_.position_ecef_m));
+    };
+    return hook && displayed_.hook > 0.0 && !displayed_.on_ground &&
+           away_m(shown_ship_.ship) < away_m(field_);
+}
+
 void AirfieldScene::refresh_stores() {
     definition_.configuration = aircraft::with_loadout(clean_, loadout_);
     flight_.update_stores(definition_.configuration);
@@ -180,7 +239,13 @@ void AirfieldScene::refresh_stores() {
     }
 }
 void AirfieldScene::step(const simulation::AircraftControls& controls, CombatInput input) {
-    flight_.step(controls, ground_);
+    if (!flight_.crash()) {
+        // The ship where it is at the start of the step, as the aircraft is.
+        ground_.move_to(track_.pose(static_cast<double>(ship_steps_) * simulation::kStepSeconds));
+        ++ship_steps_;
+    }
+    const world::FieldFrame deck = ground_.carrier().landing_area();
+    flight_.step(controls, ground_, &deck);
     const simulation::AircraftState& state = flight_.simulation().state();
     if (flight_.crash())
         combat_ = {};
@@ -246,6 +311,21 @@ AirfieldScene::Advice AirfieldScene::advice() const {
     }
     if (combat_.armed())
         return {combat_.status(loadout_, bay_opening_ >= 1.0 && bays_open_)};
+    if (on_carrier()) {
+        return {flight_.simulation().state().cable_braking_m_s2 > 0.0 ? "Caught: throttle back"
+                                                                      : "On the ship: J raises the hook"};
+    }
+    if (approaching_carrier()) {
+        const RunwaySight sight = runway_sight();
+        return {
+            sight.line_received
+                ? std::format("Ship {:.1f} NM: fly the needles to the wires, no flare, full throttle when "
+                              "you touch",
+                              sight.distance_m / 1852.0)
+                : std::format("Ship {:.1f} NM, bearing {:03.0f}: come in from behind it",
+                              sight.distance_m / 1852.0,
+                              std::fmod(glm::degrees(sight.bearing_rad) + 360.0, 360.0))};
+    }
     const TowerTraffic pilot = pilot_as_traffic();
     const bool off_runway = std::abs(pilot.position_m.x) > airfield_.runway_width_m() / 2.0;
     if (pilot.on_ground &&
@@ -268,6 +348,7 @@ void AirfieldScene::restart() {
         refresh_stores();
     }
     flight_.restart();
+    ship_steps_ = 0;
     guide_ = CircuitGuide(definition_.configuration, airfield_.length_m, airfield_.heading_rad,
                           airfield_.elevation_m);
     tower_ = Tower(airfield_);
@@ -301,10 +382,14 @@ std::optional<glm::dmat4> AirfieldScene::present(double fraction) {
              frame.vector_to_local(state.velocity_ecef_m_s)};
     pose_model();
     pose_combat();
+    place_carrier(fraction);
     return moved;
 }
 
 RunwaySight AirfieldScene::runway_sight() const {
+    if (approaching_carrier()) {
+        return carrier_sight(displayed_, definition_.configuration.hook->tip_body_m, shown_ship_);
+    }
     const auto threshold = world::geodetic_from_map(
         world::map_from_field(airfield_, {0.0, -airfield_.length_m / 2.0}), airfield_.elevation_m);
     return game::runway_sight(displayed_, threshold, airfield_.heading_rad, airfield_.length_m,

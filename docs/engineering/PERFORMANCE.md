@@ -34,6 +34,11 @@ On the same machine, in five views from 60 to 600 m above the ground, trees and 
 takes 6.1 ms instead of 2.4 ms on a worker thread. A tile of the finest level has 26,000 triangles on average around the first
 airport and 59,000 at most. Not measured on a real graphics processor yet.
 
+## Ship
+
+The aircraft carrier has 5,600 triangles in three meshes with its wake and lights, and is always loaded. Its course is computed once per
+step and once per picture. Not measured on a real graphics processor.
+
 ## Frame pacing
 
 Windowed Metal presentation did not wait for the display here (90 to 110 fps on 60 Hz). The cause was not found. The main

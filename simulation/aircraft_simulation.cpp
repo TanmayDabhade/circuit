@@ -14,8 +14,8 @@
 namespace circuit::simulation {
 namespace {
 
-/// BAK-12 with extended runout, 1,200 ft: docs/reference/SPEED_BRAKE_AND_HOOK.md.
-constexpr double kCableRunoutM = 1200 * 0.3048;
+/// Highest edge of a cable on its supports, 5.5 in: docs/reference/AIRCRAFT_CARRIER.md.
+constexpr double kCableHeightM = 5.5 * 0.0254;
 constexpr double kCableLetsGoM_s = 0.5;
 
 double approach(double current, double target, double full_travel_s) {
@@ -68,14 +68,17 @@ void steer_by_air_on_runway(const AircraftConfiguration& c, AircraftState& s, co
     rate += kStepSeconds * 4 * pressure * (-yaw - rate);
 }
 
-/// Whether the end of the hook moved over the cable between two states.
+glm::dvec3 hook_end_m(const HookParameters& hook, const AircraftState& s) {
+    return s.position_ecef_m + s.ecef_from_body * hook.tip_body_m;
+}
+
+/// Whether the end of the hook moved over the cable between two states, one step apart.
 bool crossed_cable(const HookParameters& hook, const AircraftState& before, const AircraftState& after,
                    const ArrestingCable& cable) {
-    const auto tip = [&](const AircraftState& s) {
-        return s.position_ecef_m + s.ecef_from_body * hook.tip_body_m;
-    };
-    const glm::dvec3 from = tip(before) - cable.from_ecef_m;
-    const glm::dvec3 to = tip(after) - cable.from_ecef_m;
+    const glm::dvec3 from = hook_end_m(hook, before) - cable.from_ecef_m;
+    // The cable was asked for where it is at the start of the step, and has moved on since.
+    const glm::dvec3 to =
+        hook_end_m(hook, after) - cable.from_ecef_m - cable.velocity_ecef_m_s * kStepSeconds;
     const glm::dvec3 along = cable.to_ecef_m - cable.from_ecef_m;
     const glm::dvec3 across = glm::cross(glm::normalize(cable.from_ecef_m), along);
     const double side_before = glm::dot(from, across);
@@ -112,7 +115,8 @@ std::optional<WheelHit> first_wheel_hit(const GroundRig& rig, const AircraftStat
         const auto to = end.position_ecef_m + end.ecef_from_body * arm;
         const auto hit = sweep_surface(surface, from, to, 0);
         if (hit && (!first || hit->fraction < first->fraction)) {
-            const double closing = -glm::dot((to - from) / kStepSeconds, hit->surface.normal_ecef);
+            const double closing = -glm::dot((to - from) / kStepSeconds - hit->surface.velocity_ecef_m_s,
+                                             hit->surface.normal_ecef);
             if (closing > 0 || hit->fraction > 0)
                 first = WheelHit{hit->fraction, std::max(0.0, closing)};
         }
@@ -179,12 +183,14 @@ void AircraftSimulation::step(const AircraftControls& controls, const Environmen
         }
     }
 
-    const double speed_over_ground_m_s = glm::length(state.velocity_ecef_m_s);
-    if (state.cable_braking_m_s2 > 0.0) {
+    if (state.cable_braking_m_s2 > 0.0 && configuration_.hook) {
+        const auto ground = surface.sample(geodetic_from_ecef(hook_end_m(*configuration_.hook, state)));
+        const glm::dvec3 over_ground = state.velocity_ecef_m_s - ground.velocity_ecef_m_s;
+        const double speed_over_ground_m_s = glm::length(over_ground);
         if (speed_over_ground_m_s < kCableLetsGoM_s || state.hook < 1.0) {
             state.cable_braking_m_s2 = 0.0;
         } else {
-            acceleration -= state.velocity_ecef_m_s / speed_over_ground_m_s * state.cable_braking_m_s2;
+            acceleration -= over_ground / speed_over_ground_m_s * state.cable_braking_m_s2;
         }
     }
 
@@ -202,6 +208,7 @@ void AircraftSimulation::step(const AircraftControls& controls, const Environmen
             const auto hit = first_wheel_hit(*configuration_.ground_rig, state, predicted, surface);
             if (!hit) {
                 state = predicted;
+                catch_cable(state, surface);
                 return;
             }
             advance_pose(state, dt * hit->fraction);
@@ -226,17 +233,31 @@ void AircraftSimulation::step(const AircraftControls& controls, const Environmen
             events_.push({SimulationEventKind::kLiftoff, snapshot_.clock.tick, 0});
     }
     advance_pose(state, dt);
-    if (configuration_.hook && state.hook == 1.0 && state.on_ground && state.cable_braking_m_s2 == 0.0 &&
-        speed_over_ground_m_s > kCableLetsGoM_s) {
-        const auto cable = surface.arresting_cable(geodetic_from_ecef(state.position_ecef_m));
-        if (cable && crossed_cable(*configuration_.hook, snapshot_.previous, state, *cable)) {
-            // The brake of the cable is set so that every aircraft stops after the same distance.
-            state.cable_braking_m_s2 = speed_over_ground_m_s * speed_over_ground_m_s / (2.0 * kCableRunoutM);
-            events_.push({SimulationEventKind::kCableCaught, snapshot_.clock.tick, speed_over_ground_m_s});
-        }
-    }
+    catch_cable(state, surface);
     if (!wheeled)
         resolve_ground_contact(state, surface);
+}
+
+void AircraftSimulation::catch_cable(AircraftState& state, const SurfaceQuery& surface) {
+    const auto& hook = configuration_.hook;
+    if (!hook || state.hook < 1.0 || state.cable_braking_m_s2 > 0.0) {
+        return;
+    }
+    const GeodeticPosition end = geodetic_from_ecef(hook_end_m(*hook, state));
+    const auto cable = surface.arresting_cable(end);
+    if (!cable || !crossed_cable(*hook, snapshot_.previous, state, *cable)) {
+        return;
+    }
+    // With the nose up the hook is the lowest part, and reaches the ground before the wheels do.
+    if (!state.on_ground && end.height_m - surface.sample(end).height_m > kCableHeightM) {
+        return;
+    }
+    const double speed_m_s = glm::length(state.velocity_ecef_m_s - cable->velocity_ecef_m_s);
+    if (speed_m_s > kCableLetsGoM_s) {
+        // The brake of the cable is set so that every aircraft stops after the same distance.
+        state.cable_braking_m_s2 = speed_m_s * speed_m_s / (2.0 * cable->runout_m);
+        events_.push({SimulationEventKind::kCableCaught, snapshot_.clock.tick, speed_m_s});
+    }
 }
 
 void AircraftSimulation::move_actuators(AircraftState& state, const AircraftControls& controls) {
@@ -285,7 +306,7 @@ void AircraftSimulation::resolve_ground_contact(AircraftState& state, const Surf
 
     position.height_m = resting_height_m;
     state.position_ecef_m = ecef_from_geodetic(position);
-    state.velocity_ecef_m_s = glm::dvec3(0.0);
+    state.velocity_ecef_m_s = ground.velocity_ecef_m_s;
     state.angular_velocity_body_rad_s = glm::dvec3(0.0);
     state.on_ground = true;
 }
@@ -293,11 +314,13 @@ void AircraftSimulation::resolve_ground_contact(AircraftState& state, const Surf
 AircraftState parked_state(const AircraftConfiguration& configuration, const GeodeticPosition& position,
                            double heading_rad, const SurfaceQuery& surface) {
     GeodeticPosition origin = position;
-    origin.height_m = surface.sample(position).height_m + configuration.origin_height_m;
+    const SurfaceSample ground = surface.sample(position);
+    origin.height_m = ground.height_m + configuration.origin_height_m;
 
     AircraftState state;
     state.position_ecef_m = ecef_from_geodetic(origin);
     state.ecef_from_body = LocalFrame(origin).ecef_from_local() * local_from_body(heading_rad, 0.0, 0.0);
+    state.velocity_ecef_m_s = ground.velocity_ecef_m_s;
     state.fuel_kg = configuration.fuel_capacity_kg;
     state.on_ground = true;
     return state;
