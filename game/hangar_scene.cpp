@@ -1,6 +1,8 @@
 #include "game/hangar_scene.h"
 
 #include "aircraft/model_pose.h"
+#include "game/cockpit_design.h"
+#include "game/cockpit_mesh.h"
 #include "game/store_meshes.h"
 
 #include <algorithm>
@@ -81,7 +83,7 @@ core::Result<HangarScene::Parked> HangarScene::park(const std::string& id) const
     // Lengths differ about as the roots of the spans, which the configuration has: 9.44 m for the F-16C.
     const simulation::AeroParameters& wing = definition.value().configuration.aero;
     const double size = std::sqrt(std::sqrt(wing.area_m2 * wing.aspect_ratio) / 9.44);
-    Parked parked{id, model.value(), glm::dmat4(1.0), size, std::move(definition.value().model), {}};
+    Parked parked{id, model.value(), glm::dmat4(1.0), size, std::move(definition.value().model), {}, {}};
     parked.render_from_body =
         glm::translate(parked.render_from_body, {0.0, definition.value().configuration.origin_height_m, 0.0});
     renderer_->set_model_transform(parked.model,
@@ -93,6 +95,28 @@ core::Result<HangarScene::Parked> HangarScene::park(const std::string& id) const
         }
         parked.bays.push_back(node.value());
     }
+    // Without these one looks through the canopy into an empty tub.
+    const CockpitDesign& design = cockpit_design(id);
+    const auto add = [&](const core::MeshData& mesh, const glm::dmat4& motion) -> core::Result<void> {
+        const auto added = renderer_->add_ground_mesh(mesh, paint_);
+        if (!added) {
+            return added.error();
+        }
+        renderer_->set_ground_transform(added.value(), parked.render_from_body * motion);
+        parked.cockpit.push_back(added.value());
+        return {};
+    };
+    if (const auto added = add(design.structure(), glm::dmat4(1.0)); !added) {
+        return added.error();
+    }
+    for (const CockpitPart part : {CockpitPart::kStick, CockpitPart::kThrottle}) {
+        if (std::ranges::find(design.parts, part) == design.parts.end()) {
+            continue;
+        }
+        if (const auto added = add(design.part(part), design.part_pose(part, {}, 0.0).motion); !added) {
+            return added.error();
+        }
+    }
     return parked;
 }
 
@@ -100,7 +124,7 @@ core::Result<void> HangarScene::update(const AircraftChoice& aircraft, const air
                                        const LaunchScreen::Orbit& orbit) {
     if (parked_.empty() || parked_[shown_].id != aircraft.id) {
         if (!parked_.empty()) {
-            renderer_->set_model_visible(parked_[shown_].model, false);
+            show(parked_[shown_], false);
         }
         const auto known = std::ranges::find(parked_, aircraft.id, &Parked::id);
         shown_ = static_cast<std::size_t>(known - parked_.begin());
@@ -111,7 +135,7 @@ core::Result<void> HangarScene::update(const AircraftChoice& aircraft, const air
             }
             parked_.push_back(std::move(parked).value());
         }
-        renderer_->set_model_visible(parked_[shown_].model, visible_);
+        show(parked_[shown_], visible_);
         loadout_.reset();
     }
     renderer_->set_camera(hangar_camera(orbit, parked_[shown_].size));
@@ -149,13 +173,20 @@ core::Result<void> HangarScene::hang(const aircraft::Loadout& loadout) {
     return {};
 }
 
+void HangarScene::show(const Parked& parked, bool visible) {
+    renderer_->set_model_visible(parked.model, visible);
+    for (const rendering::GroundMeshId mesh : parked.cockpit) {
+        renderer_->set_ground_visible(mesh, visible);
+    }
+}
+
 void HangarScene::set_visible(bool visible) {
     if (visible == visible_) {
         return;
     }
     visible_ = visible;
     if (!parked_.empty()) {
-        renderer_->set_model_visible(parked_[shown_].model, visible);
+        show(parked_[shown_], visible);
     }
     renderer_->set_ground_visible(floor_, visible);
     if (stores_) {

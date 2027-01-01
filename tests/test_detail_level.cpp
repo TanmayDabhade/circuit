@@ -3,6 +3,9 @@
 #include "game/detail_level.h"
 
 #include <catch_amalgamated.hpp>
+#include <cmath>
+#include <cstdint>
+#include <cstring>
 #include <filesystem>
 #include <limits>
 #include <string>
@@ -59,4 +62,40 @@ TEST_CASE("Every level of the F-16C has the parts that move, and the corrected l
                    Catch::Matchers::ContainsSubstring(core::sha256_hex(bytes)));
     }
     CHECK(game::detail_files("glider.glb") == std::vector<std::filesystem::path>{"glider.glb"});
+}
+
+TEST_CASE("No pylon of the F-16C stands in front of its wing", "[game][detail]") {
+    // File axes: x to the rear, y up, z sideways, in metres. The leading edge runs from (-0.22, 1.32) to
+    // (2.717, 4.82) in x and z, measured from f16c_lod0.glb. The pylons once began 0.40 m ahead of it. The
+    // edge of the flap itself lies up to 0.08 m ahead of that line, so 0.10 m is the limit.
+    constexpr double kAheadM = 0.10;
+    for (const int level : {0, 1, 2}) {
+        CAPTURE(level);
+        const std::filesystem::path folder = CIRCUIT_SOURCE_DIR "/assets/aircraft/f16c";
+        const auto bytes = core::read_file(folder / ("f16c_lod" + std::to_string(level) + ".glb")).value();
+        std::uint32_t text_size = 0;
+        REQUIRE(bytes.size() > 28);
+        std::memcpy(&text_size, bytes.data() + 12, sizeof text_size);
+        const std::size_t start = std::size_t{28} + text_size;
+        REQUIRE(bytes.size() > start);
+        std::vector<float> numbers((bytes.size() - start) / sizeof(float));
+        std::memcpy(numbers.data(), bytes.data() + start, numbers.size() * sizeof(float));
+        int ahead = 0;
+        int on_the_wing = 0;
+        for (std::size_t i = 0; i + 2 < numbers.size(); ++i) {
+            const double x = numbers[i];
+            const double y = numbers[i + 1];
+            const double z = std::abs(static_cast<double>(numbers[i + 2]));
+            for (const double pylon_m : {2.62, 3.72}) {
+                if (!(std::abs(z - pylon_m) < 0.08 && y > 1.55 && y < 1.85)) {
+                    continue;
+                }
+                const double edge = -0.22 + (pylon_m - 1.32) * (2.717 + 0.22) / 3.5;
+                ahead += x > edge - 0.45 && x < edge - kAheadM ? 1 : 0;
+                on_the_wing += x >= edge && x < edge + 0.95 ? 1 : 0;
+            }
+        }
+        CHECK(ahead == 0);
+        CHECK(on_the_wing > 100); // The search does find the wing and its pylons.
+    }
 }

@@ -68,7 +68,9 @@ def nose_section(s, count):
         points.append(at(w * t, y + (top - y) * (1 - t**2.3), s))
     for i in range(1, count + 1):
         t = math.cos(math.pi / 2 * i / count)
-        points.append(at(w * t, y + (low - y) * (1 - t**2.0), s))
+        # The bump ahead of the inlet, which turns away the slow air near the skin. It grows out of the side.
+        bump = 0.24 * max(0.0, 1 - ((s - 4.85) / 1.25) ** 2) ** 1.5 * math.sin(math.pi * min(i / count / 0.9, 1.0))
+        points.append(at(w * t + bump, y + (low - y) * (1 - t**2.0), s))
     return points
 
 
@@ -260,9 +262,10 @@ FROM_SIDE = lambda p: (p[2] + ORIGIN_S, p[1])
 HOOK_BAY = [(0.0, 11.50), (0.12, 11.50), (0.12, 13.20), (0.0, 13.20)]  # w, s.
 
 
-def canopy_outline():
+def canopy_outline(detail=0):
     # Pointed in front and behind, straight sides.
     half = [(0.0, 1.80), (0.24, 2.05), (0.42, 2.50), (0.52, 3.05), (0.53, 3.60), (0.47, 4.15), (0.31, 4.55), (0.0, 4.76)]
+    half = af.smooth_outline(half, detail, pointed=True)
     return half + [(-w, s) for w, s in half[-2:0:-1]]
 
 
@@ -270,11 +273,11 @@ def build(detail, report):
     fine = {0: 1.0, 1: 0.55, 2: 0.32}[detail]
     count = lambda n, least=1: max(round(n * fine), least)
     # Gold in the coating of the glass, which keeps radar out.
-    made = af.Assembly(af.materials(glass=(0.26, 0.19, 0.10)), sheets(detail))
+    made = af.Assembly(af.materials(glass=(0.13, 0.115, 0.08)), sheets(detail))
     fixed = Shape()
 
     # --- Fuselage
-    stations = [0.0, 0.05, 0.13, 0.28, 0.5, 0.85, 1.3] + spread(1.8, 6.2, count(16, 6))
+    stations = [0.0, 0.05, 0.13, 0.28, 0.5, 0.85, 1.3] + spread(1.8, 3.6, count(6, 3)) + spread(3.6, 6.1, count(14, 5))[1:] + [6.2]
     fore = Shape()
     fore.rings([nose_section(s, count(9, 4)) for s in stations], "skin")
     fore += fore.mirrored()
@@ -302,7 +305,12 @@ def build(detail, report):
 
     body.rings([aft_section(s) for s in aft], "skin")
     # The plate that the engine comes out of.
-    body.fan([at(0.0, 1.95, 13.3)] + aft_section(13.3)[::-1], "metal")
+    plate = aft_section(13.3)
+    def on_nozzle(p):
+        angle = math.atan2(p[1] - 1.945, p[0])
+        return at(0.60 * math.cos(angle) if p[0] > 0.0 else 0.0, 1.945 + 0.60 * math.sin(angle), 13.3)
+    for p, q in zip(plate, plate[1:]):
+        body.quad(p, on_nozzle(p), on_nozzle(q), q, "frame")
 
     # Air duct: from the lip inwards and up to the engine.
     ring = rows[0]
@@ -352,9 +360,6 @@ def build(detail, report):
         ("Bay_Main_Outer_R", at(1.07, under, 6.50), at(1.07, under, 10.62), 100.0),
     ]
     made.opening(body, MAIN_BAY, FROM_ABOVE, down, (0.0, 0.70, 0.0), leaves, "bay")
-    # The bump that turns the slow air near the skin away from the inlet.
-    body += egg(at(0.86, 1.58, 4.95), (0.22, 0.42, 0.80), count(12, 6), "skin")
-
     # Arresting hook, behind two doors of its own.
     keel = lambda s, above: at(0.0, main_low_y(s) - 0.036 + above, s)
     hinge = [at(HOOK_BAY[1][0], main_low_y(HOOK_BAY[i][1]) - 0.035, HOOK_BAY[i][1]) for i in (1, 2)]
@@ -411,8 +416,10 @@ def build(detail, report):
     nozzle.rings([circle(12.9, 0.62, 1.94), circle(13.32, 0.655, 1.945, 0.05)], "metal", closed=True)
     rows = [circle(13.30, 0.645, 1.945, 0.05), circle(13.62, 0.58, 1.965), circle(14.02, 0.40, 1.99, 0.045)]
     nozzle.rings(rows, "nozzle", closed=True)
-    nozzle.rings([rows[-1], circle(14.0, 0.385, 1.99, 0.045), circle(13.6, 0.44, 1.965), circle(13.1, 0.46, 1.945)], "hot", closed=True)
-    nozzle.fan(circle(13.1, 0.46, 1.945)[::-1], "hot")
+    nozzle.rings([rows[-1], circle(14.0, 0.385, 1.99, 0.045), circle(13.6, 0.50, 1.965), circle(12.9, 0.56, 1.945), circle(12.0, 0.50, 1.93)], "hot", closed=True)
+    nozzle.fan(circle(12.0, 0.50, 1.93)[::-1], "dark")
+    # The flame holder behind the turbine: two rings and a cone.
+    nozzle += af.flame_holder(at(0.0, 1.93, 12.25), 0.46, n)
     fixed.triangles += nozzle.triangles
 
     # The window of the targeting sensor under the nose, and the fairing over the gun on the left.
@@ -422,10 +429,10 @@ def build(detail, report):
     sensor.rings(rows, "dark")
     sensor += sensor.reversed()
     fixed.triangles += sensor.triangles
-    fixed.triangles += egg(at(-1.08, 2.25, 6.35), (0.17, 0.13, 0.85), count(10, 5), "skin").triangles
+    fixed.triangles += egg(at(-1.08, 2.25, 6.35), (0.15, 0.085, 1.05), count(10, 5), "skin").triangles
 
     # --- Canopy
-    hole = canopy_outline()
+    hole = canopy_outline(detail)
     fore.cut(hole, FROM_ABOVE, (0.0, 1.0, 0.0))
     fixed.triangles += fore.triangles
     # Behind the opening: a dark tub under the cockpit that the game builds.
@@ -448,7 +455,7 @@ def build(detail, report):
     glass, frame = Shape(), Shape()
     rows = []
     n = count(14, 6)
-    for s in spread(1.80, 4.76, count(18, 7)):
+    for s in sorted({s for _, s in hole}):
         w = max(half_w(s), 0.004)
         base = edge_y(w, s)
         top = max(glass_top(s), base + 0.002)
@@ -462,24 +469,13 @@ def build(detail, report):
     glass.rings(rows, "glass")
     made.parts["Canopy"] = glass
     rail = [at(w * 1.02, edge_y(w, s) + 0.004, s) for w, s in hole]
-    for p, q in zip(rail, rail[1:] + rail[:1]):
-        if detail < 2:
-            frame += rod(p, q, 0.022, "frame", 6 if detail == 0 else 4)
+    if detail < 2:
+        frame += af.tube(rail, 0.018, "frame", 6 if detail == 0 else 4, closed=True)
     # A bow inside the glass, which is one piece.
     arch = lambda a: at(-0.485 * math.copysign(abs(math.cos(a)) ** 0.92, math.cos(a)), 2.40 + 0.55 * math.sin(a) ** 0.85, 2.82)
-    bow = [arch(a) for a in spread(0.0, math.pi, count(20, 6))]
     if detail < 2:
-        # One bent tube: separate rods would leave notches between them.
-        around = 6 if detail == 0 else 4
-        rows = []
-        for i, p in enumerate(bow):
-            q, r = bow[max(i - 1, 0)], bow[min(i + 1, len(bow) - 1)]
-            away = unit((q[1] - r[1], r[0] - q[0], 0.0))
-            turn = [2 * math.pi * k / around for k in range(around)]
-            rows.append([(p[0] + 0.02 * math.cos(a) * away[0], p[1] + 0.02 * math.cos(a) * away[1], p[2] + 0.02 * math.sin(a)) for a in turn])
-        tube = Shape()
-        tube.rings(rows, "frame", closed=True)
-        frame += tube
+        bow = [arch(a) for a in spread(0.0, math.pi, count(20, 6))]
+        frame += af.tube(bow, 0.020, "frame", 6 if detail == 0 else 4, across=(0.0, 0.0, 1.0))
     fixed.triangles += frame.triangles
 
     # Lights on the wing tips.
