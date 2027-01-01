@@ -98,3 +98,47 @@ TEST_CASE("The mesh of the buildings fills their outlines and faces outwards", "
         }
     }
 }
+
+TEST_CASE("Service areas and perimeter leave the aircraft routes clear", "[world][buildings]") {
+    for (const auto& field : terrain().airfields()) {
+        CAPTURE(field.ident);
+        const auto layout = world::airport_layout(field);
+        const auto buildings = world::airport_buildings(field);
+        for (auto kind : {Building::Kind::kWorkshop, Building::Kind::kOperations, Building::Kind::kShed})
+            REQUIRE(std::ranges::count(buildings, kind, &Building::kind) >= 1);
+        core::MeshData mesh;
+        world::add_airbase_details(mesh, field, layout);
+        REQUIRE_FALSE(mesh.positions.empty());
+        REQUIRE(mesh.positions.size() == mesh.normals.size());
+        REQUIRE(mesh.positions.size() == mesh.colors.size());
+        REQUIRE(mesh.positions.size() == mesh.uvs.size());
+        CHECK(mesh.positions.size() < 65000);
+        CHECK(std::ranges::all_of(mesh.indices, [&](auto i) { return i < mesh.positions.size(); }));
+        CHECK(
+            std::ranges::all_of(mesh.normals, [](auto n) { return std::abs(glm::length(n) - 1.F) < 1e-4F; }));
+        // The workshop forecourt must face up so back-face culling leaves it visible.
+        bool forecourt = false;
+        for (std::size_t i = 0; i < mesh.positions.size(); ++i) {
+            const auto& p = mesh.positions[i];
+            if (std::abs(p.x) == 355.F && p.y > 0 && mesh.normals[i].y > .99F)
+                forecourt = true;
+        }
+        CHECK(forecourt);
+        int equipment = 0;
+        int blocked = 0;
+        for (const auto& p : mesh.positions) {
+            if (p.y < .1F)
+                continue;
+            const double x = p.x * static_cast<double>(field.apron_side);
+            if (x > 300 && x < 330)
+                ++equipment;
+            if (layout.surface_at({p.x, -p.z}) == simulation::SurfaceKind::kRunway ||
+                (x > 160 && x < 201 && std::abs(p.z) < field.length_m / 2) ||
+                (x > 200 && x < 300 && std::abs(p.z) < field.stands * 22.5) ||
+                (x > 200 && x < 300 && std::abs(std::abs(p.z) - (field.stands * 22.5 + 36)) < 18))
+                ++blocked;
+        }
+        CHECK(blocked == 0);
+        CHECK(equipment > 0);
+    }
+}

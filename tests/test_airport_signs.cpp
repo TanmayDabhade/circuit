@@ -125,12 +125,12 @@ TEST_CASE("What the signs of a known airport say", "[world][signs]") {
             ++count[text_of(sign)];
         }
         // Someone who comes from the right of runway 09 looks north and has its beginning on the left.
-        const std::string both = side > 0 ? "09-27" : "27-09";
-        CHECK(count["=B !09 "] == 1);
-        CHECK(count["!09 =B "] == 1);
+        const std::string both = side > 0 ? "09R-27L" : "27R-09L";
+        CHECK(count[side > 0 ? "=B !09R " : "=B !09L "] == 1);
+        CHECK(count[side > 0 ? "!09R =B " : "!09L =B "] == 1);
         CHECK(count["=C !" + both + " "] == 1);
         CHECK(count["!" + both + " =D "] == 1);
-        CHECK(count["=E !27 "] == 1);
+        CHECK(count[side > 0 ? "=E !27L " : "=E !27R "] == 1);
         // In the middle both directions of the runway have a sign, at the ends only the one that arrives.
         CHECK((count["C> "] == 1 && count["<C "] == 1));
         CHECK(count[side > 0 ? "E> " : "<E "] == 1);

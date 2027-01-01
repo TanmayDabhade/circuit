@@ -149,7 +149,7 @@ TEST_CASE("An airport follows the layout table", "[world][airport]") {
 
     CHECK(layout.surface_at({22.4, 1499.0}) == SurfaceKind::kRunway);
     CHECK(layout.surface_at({-23.0, 1470.0}) == SurfaceKind::kTaxiway); // The link at the end...
-    CHECK(layout.surface_at({23.0, 1470.0}) == SurfaceKind::kTerrain);  // ...is on one side only.
+    CHECK(layout.surface_at({23.0, 1470.0}) == SurfaceKind::kTaxiway); // ...continues across to the parallel.
     CHECK(layout.surface_at({-100.0, 500.0}) == SurfaceKind::kTaxiway);
     CHECK(layout.surface_at({-100.0, 250.0}) == SurfaceKind::kTerrain);
     CHECK(layout.surface_at({-180.0, 0.0}) == SurfaceKind::kTaxiway);
@@ -200,8 +200,9 @@ TEST_CASE("Taxiways are drawn where wheels find them", "[world][airport]") {
             const glm::dvec3 middle = (a + b + c) / 3.0;
             CHECK(layout.surface_at({middle.x, -middle.z}) == SurfaceKind::kTaxiway);
         }
-        // Parallel taxiway, apron, and four links from the shoulder at 30 m to 168.5 m.
-        CHECK_THAT(area_m2, WithinAbs(23.0 * 2963.0 + 138.5 * 720.0 + 4.0 * 23.0 * 138.5, 1.0));
+        // Parallel taxiway, extended apron, four primary links and two cross-field links.
+        CHECK_THAT(area_m2,
+                   WithinAbs(23.0 * 2963.0 + 138.5 * 864.0 + 4.0 * 23.0 * 138.5 + 2.0 * 23.0 * 320.0, 1.0));
 
         const world::FlatAirfieldSurface flat({0.0, 0.0, 0.0}, {}, layout);
         const auto kind = [&](const glm::dvec3& local) {

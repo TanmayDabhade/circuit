@@ -81,7 +81,7 @@ AirportLayout airport_layout(const Airfield& airfield) {
     layout.pavements.push_back(beside(Pavement::Kind::kTaxiway, side, kTaxiwayM - half_taxiway,
                                       kTaxiwayM + half_taxiway, links.front() - half_taxiway,
                                       links.back() + half_taxiway));
-    const double half_apron = airfield.stands * kStandSpacingM / 2.0;
+    const double half_apron = airfield.stands * kStandSpacingM / 2.0 + 72.0; // Service bays at both ends.
     layout.pavements.push_back(beside(Pavement::Kind::kApron, side, kTaxiwayM + half_taxiway,
                                       kFarSideOfApronM, -half_apron, half_apron));
 
@@ -117,6 +117,14 @@ AirportLayout airport_layout(const Airfield& airfield) {
     for (std::size_t i = 1; i < junctions.size(); ++i) {
         layout.edges.push_back({junctions[i - 1], junctions[i]});
     }
+    if (const double offset = std::abs(parallel_runway_m(airfield)); offset > 0) {
+        layout.pavements.push_back(beside(Pavement::Kind::kRunway, -side, offset - half_width,
+                                          offset + half_width, -half_length, half_length));
+        for (const double link : {-end_link, end_link}) {
+            layout.pavements.push_back(beside(Pavement::Kind::kTaxiway, -side, half_width,
+                                              offset - half_width, link - half_taxiway, link + half_taxiway));
+        }
+    }
     return layout;
 }
 
@@ -137,24 +145,31 @@ int runway_number(const Airfield& airfield, bool opposite) {
     return tens > 0 ? tens : tens + 36;
 }
 
-std::string runway_designator(const Airfield& airfield, bool opposite) {
-    return std::format("{:02}", runway_number(airfield, opposite));
+std::string runway_designator(const Airfield& airfield, bool opposite, bool parallel) {
+    auto number = std::format("{:02}", runway_number(airfield, opposite));
+    if (const auto offset = parallel_runway_m(airfield); offset != 0) {
+        const bool primary_left = (offset > 0) != opposite;
+        number += primary_left != parallel ? 'L' : 'R';
+    }
+    return number;
 }
 
 core::MeshData taxiway_mesh(const AirportLayout& layout, double runway_shoulder_m) {
     core::MeshData mesh;
-    const double edge = layout.pavements.front().to_m.x;
+
     for (const Pavement& pavement : layout.pavements) {
         if (pavement.kind == Pavement::Kind::kRunway) {
             continue;
         }
         double x0 = pavement.from_m.x;
         double x1 = pavement.to_m.x;
-        if (x0 == edge) {
-            x0 += runway_shoulder_m;
-        }
-        if (x1 == -edge) {
-            x1 -= runway_shoulder_m;
+        for (const auto& strip : layout.pavements) {
+            if (strip.kind != Pavement::Kind::kRunway)
+                continue;
+            if (x0 == strip.to_m.x)
+                x0 += runway_shoulder_m;
+            if (x1 == strip.from_m.x)
+                x1 -= runway_shoulder_m;
         }
         add_rectangle(mesh, {x0, -pavement.to_m.y}, {x1, -pavement.from_m.y}, 0.0);
     }

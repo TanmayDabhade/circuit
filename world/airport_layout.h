@@ -59,6 +59,10 @@ struct AirportLayout {
     simulation::SurfaceKind surface_at(const FieldPositionM& position) const;
 };
 
+/// Signed lateral offset from the primary runway, zero at single-runway fields.
+inline double parallel_runway_m(const Airfield& field) {
+    return field.length_m >= 2400.0 ? -380.0 * field.apron_side : 0.0;
+}
 AirportLayout airport_layout(const Airfield& airfield);
 
 /// Where arresting cables lie across the runway, in metres along it from its middle: one behind each
@@ -68,7 +72,8 @@ std::vector<double> arresting_cables(const Airfield& airfield);
 /// 9 for 90 degrees; 36 for north. `opposite` gives the other end's.
 int runway_number(const Airfield& airfield, bool opposite = false);
 /// "09" for 90 degrees; "36" for north. `opposite` gives the other end's.
-std::string runway_designator(const Airfield& airfield, bool opposite = false);
+/// At paired runways the primary is nearest the apron. L and R reverse on the reciprocal heading.
+std::string runway_designator(const Airfield& airfield, bool opposite = false, bool parallel = false);
 
 /// Taxiways and apron as a mesh at y = 0, +X to the right and -Z along the runway's heading. The runway has
 /// its own mesh with shoulders of `runway_shoulder_m`, where this one begins.

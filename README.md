@@ -12,6 +12,13 @@ flight, `--start stand` on the apron, and `--aircraft f18c --start carrier` on t
 `--loadout lgb` hangs laser-guided bombs under the F-16C and `--loadout dogfight` eight Sidewinders and two tanks;
 `--aircraft f22a` takes the F-22A, whose weapon bays open on `O`, `--aircraft f18c` the F/A-18C, `--aircraft f35a` the F-35A, which has weapon bays too, and `--aircraft f15e` the F-15E. `--help` lists the others. The air-to-air stores can be fired in a solo training encounter.
 
+### Airbases
+
+Fields with runways of 2,400 m or longer have two parallel runways. The tower, taxi guidance and approach
+aids use the one nearest the apron. Use the end links to taxi manually to the other. Green lights mark
+taxiway A and blue lights mark the edges. The striped MX areas at each end of the apron have stationary
+support vehicles. These are scenery and do not perform repairs or refuelling.
+
 ### Flight audio
 
 Press **T** to hear tower clearance. The text includes runway and route details. A spoken
