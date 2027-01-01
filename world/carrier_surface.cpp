@@ -1,5 +1,7 @@
 #include "world/carrier_surface.h"
 
+#include "world/escorts.h"
+
 #include <algorithm>
 #include <cmath>
 #include <glm/geometric.hpp>
@@ -7,10 +9,16 @@
 namespace circuit::world {
 namespace {
 
-/// Where a vertical line meets the sea, in the axes of the ship. Nothing if it is far from the ship.
-std::optional<glm::dvec3> beside_ship(const CarrierPose& carrier, simulation::GeodeticPosition position) {
+/// Where a vertical line meets the sea, in the axes of the ship.
+glm::dvec3 place_by_ship(const CarrierPose& carrier, simulation::GeodeticPosition position) {
     position.height_m = 0.0;
-    const glm::dvec3 place = carrier.ship.position_to_local(simulation::ecef_from_geodetic(position));
+    return carrier.ship.position_to_local(simulation::ecef_from_geodetic(position));
+}
+
+/// Nothing if it is far from the ship.
+std::optional<glm::dvec3> beside_ship(const CarrierPose& carrier,
+                                      const simulation::GeodeticPosition& position) {
+    const glm::dvec3 place = place_by_ship(carrier, position);
     return glm::length(place) < carrier::kLengthM ? std::optional(place) : std::nullopt;
 }
 
@@ -21,9 +29,23 @@ carrier::DeckPositionM deck_from_ship(const glm::dvec3& place) {
 } // namespace
 
 simulation::SurfaceSample CarrierSurface::sample(const simulation::GeodeticPosition& position) const {
-    const auto place = beside_ship(carrier_, position);
+    const glm::dvec3 from_carrier = place_by_ship(carrier_, position);
+    const auto place =
+        glm::length(from_carrier) < carrier::kLengthM ? std::optional(from_carrier) : std::nullopt;
     if (!place || !carrier::on_deck(deck_from_ship(*place))) {
-        return ground_.sample(position);
+        simulation::SurfaceSample sample = ground_.sample(position);
+        // The others are solid too, but no place to land on.
+        for (const Escort& escort : escorts()) {
+            const auto height_m = escort_height_m(escort.kind, from_carrier.x - escort.station_m.x,
+                                                  from_carrier.z + escort.station_m.y);
+            if (height_m) {
+                sample.height_m = *height_m;
+                sample.normal_ecef = carrier_.ship.vector_to_ecef({0.0, 1.0, 0.0});
+                sample.kind = simulation::SurfaceKind::kTerrain;
+                sample.velocity_ecef_m_s = carrier_.velocity_ecef_m_s;
+            }
+        }
+        return sample;
     }
     const carrier::DeckPositionM deck = deck_from_ship(*place);
     double above_deck_m = 0.0;

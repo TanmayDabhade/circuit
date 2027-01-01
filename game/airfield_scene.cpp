@@ -8,6 +8,7 @@
 #include "engine/core/sha256.h"
 #include "simulation/propulsion.h"
 #include "world/carrier_mesh.h"
+#include "world/escorts.h"
 #include "world/sun_position.h"
 
 #include <algorithm>
@@ -101,7 +102,7 @@ core::Result<AirfieldScene> AirfieldScene::load(rendering::Renderer& renderer,
     if (const auto loaded = scene.load_stores(resources, plan.loadout); !loaded) {
         return loaded.error();
     }
-    if (const auto loaded = scene.load_carrier(resources); !loaded) {
+    if (const auto loaded = scene.load_ships(resources); !loaded) {
         return loaded.error();
     }
     scene.landscape_.place(scene.anchor_.frame());
@@ -171,31 +172,57 @@ core::Result<void> AirfieldScene::load_stores(const core::ResourceStore& resourc
     return {};
 }
 
-core::Result<void> AirfieldScene::load_carrier(const core::ResourceStore& resources) {
-    for (const auto& [mesh, material_file, shadows] :
-         {std::tuple{world::carrier_mesh(), "shaders/painted.filamat", true},
-          std::tuple{world::carrier_wake(), "shaders/foam.filamat", false},
-          std::tuple{world::carrier_lights(), "shaders/light.filamat", false}}) {
-        const auto material = renderer_->load_material(resources.path(material_file));
-        if (!material) {
-            return material.error();
+core::Result<void> AirfieldScene::load_ships(const core::ResourceStore& resources) {
+    const auto load =
+        [&](const core::MeshData& hull, const core::MeshData& wake,
+            const core::MeshData& lights) -> core::Result<std::vector<rendering::GroundMeshId>> {
+        std::vector<rendering::GroundMeshId> meshes;
+        for (const auto& [mesh, material_file, shadows] :
+             {std::tuple{&hull, "shaders/painted.filamat", true},
+              std::tuple{&wake, "shaders/foam.filamat", false},
+              std::tuple{&lights, "shaders/light.filamat", false}}) {
+            const auto material = renderer_->load_material(resources.path(material_file));
+            if (!material) {
+                return material.error();
+            }
+            const auto added = renderer_->add_ground_mesh(*mesh, material.value(), shadows);
+            if (!added) {
+                return added.error();
+            }
+            meshes.push_back(added.value());
         }
-        const auto added = renderer_->add_ground_mesh(mesh, material.value(), shadows);
-        if (!added) {
-            return added.error();
+        return meshes;
+    };
+    auto carrier = load(world::carrier_mesh(), world::carrier_wake(), world::carrier_lights());
+    if (!carrier) {
+        return carrier.error();
+    }
+    ship_meshes_ = std::move(carrier.value());
+    for (const world::Escort& escort : world::escorts()) {
+        auto meshes = load(world::escort_mesh(escort), world::escort_wake(escort.kind),
+                           world::escort_lights(escort.kind));
+        if (!meshes) {
+            return meshes.error();
         }
-        ship_meshes_.push_back(added.value());
+        escort_meshes_.push_back(std::move(meshes.value()));
     }
     return {};
 }
 
-void AirfieldScene::place_carrier(double fraction) {
+void AirfieldScene::place_ships(double fraction) {
     // As the aircraft: between the last two steps. Nothing moves before the first and after a crash.
     const double steps = ship_steps_ == 0 || flight_.crash()
                              ? static_cast<double>(ship_steps_)
                              : static_cast<double>(ship_steps_) - 1.0 + fraction;
     shown_ship_ = track_.pose(steps * simulation::kStepSeconds);
-    const world::FieldFrame& ship = shown_ship_.ship;
+    place_ship(ship_meshes_, shown_ship_.ship);
+    for (std::size_t i = 0; i < escort_meshes_.size(); ++i) {
+        place_ship(escort_meshes_[i], world::escort_frame(shown_ship_, world::escorts()[i]));
+    }
+}
+
+void AirfieldScene::place_ship(const std::vector<rendering::GroundMeshId>& meshes,
+                               const world::FieldFrame& ship) {
     const simulation::LocalFrame& frame = anchor_.frame();
     const auto axis = [&](const glm::dvec3& of_ship) {
         return glm::dvec4(frame.vector_to_local(ship.vector_to_ecef(of_ship)), 0.0);
@@ -203,7 +230,7 @@ void AirfieldScene::place_carrier(double fraction) {
     const glm::dmat4 render_from_ship(
         axis({1.0, 0.0, 0.0}), axis({0.0, 1.0, 0.0}), axis({0.0, 0.0, 1.0}),
         glm::dvec4(frame.position_to_local(ship.position_to_ecef(glm::dvec3(0.0))), 1.0));
-    for (const rendering::GroundMeshId mesh : ship_meshes_) {
+    for (const rendering::GroundMeshId mesh : meshes) {
         renderer_->set_ground_transform(mesh, render_from_ship);
     }
 }
@@ -425,7 +452,7 @@ std::optional<glm::dmat4> AirfieldScene::present(double fraction) {
              frame.vector_to_local(state.velocity_ecef_m_s)};
     pose_model();
     pose_combat();
-    place_carrier(fraction);
+    place_ships(fraction);
     return moved;
 }
 

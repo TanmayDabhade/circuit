@@ -3,6 +3,7 @@
 #include "world/airport_lights.h"
 #include "world/carrier.h"
 #include "world/paint_mesh.h"
+#include "world/ship_parts.h"
 
 #include <algorithm>
 #include <array>
@@ -24,9 +25,9 @@ using namespace carrier;
 using Color = AirportLight::Color;
 using Beam = AirportLight::Beam;
 
-// Linear colours. The navy's haze grey and dark deck grey, by eye from photographs.
-constexpr Paint kHull{0.26, 0.29, 0.31};
-constexpr Paint kBoot{0.015, 0.015, 0.017};
+// Linear colours, by eye from photographs.
+constexpr Paint kHull = kHazeGrey;
+constexpr Paint kBoot = kBootTop;
 constexpr Paint kSteel{0.04, 0.04, 0.04};
 constexpr Paint kWhite{0.62, 0.62, 0.60};
 constexpr Paint kYellow{0.60, 0.38, 0.03};
@@ -52,23 +53,6 @@ double scatter(int a, int b) {
     auto h = static_cast<std::uint32_t>(a) * 374761393U + static_cast<std::uint32_t>(b) * 668265263U;
     h = (h ^ (h >> 13U)) * 1274126177U;
     return static_cast<double>((h ^ (h >> 16U)) & 0xFFFFU) / 65535.0;
-}
-
-/// A flat surface whose front is turned towards `out`.
-void add_facing(core::MeshData& mesh, std::array<glm::dvec3, 4> corners, const glm::dvec3& out,
-                const Paint& paint) {
-    const glm::dvec3 twice_area = glm::cross(corners[2] - corners[0], corners[3] - corners[1]);
-    if (glm::length(twice_area) < 1e-3) {
-        return; // Where the deck is no wider than the hull, nothing lies between the two.
-    }
-    if (glm::dot(twice_area, out) < 0.0) {
-        std::swap(corners[1], corners[3]);
-    }
-    // Corners may coincide, but not those at the first one, which sets the direction of the surface.
-    while (glm::distance(corners[0], corners[1]) < 1e-3 || glm::distance(corners[0], corners[3]) < 1e-3) {
-        std::ranges::rotate(corners, corners.begin() + 1);
-    }
-    add_face(mesh, corners, paint);
 }
 
 Paint deck_paint(const DeckPositionM& place, int column, int row) {
@@ -325,72 +309,15 @@ core::MeshData carrier_mesh() {
 }
 
 core::MeshData carrier_wake() {
-    constexpr double kFoamHeightM = 0.15;
-    constexpr double kWakeM = 1200.0; // Estimated; real ones can be seen for miles.
-    core::MeshData mesh;
-    /// A strip in rows from the front to the back; each row has its places and how white the water is there.
-    struct Point {
-        double x;
-        double z;
-        double foam;
-    };
-    const auto strip = [&](const std::vector<std::vector<Point>>& rows) {
-        const auto columns = static_cast<std::uint32_t>(rows.front().size());
-        const auto first = static_cast<std::uint32_t>(mesh.positions.size());
-        for (const auto& row : rows) {
-            for (const Point& point : row) {
-                mesh.positions.emplace_back(point.x, kFoamHeightM, point.z);
-                mesh.normals.emplace_back(0.0F, 1.0F, 0.0F);
-                mesh.colors.emplace_back(255, 255, 255,
-                                         static_cast<std::uint8_t>(std::lround(255.0 * point.foam)));
-            }
-        }
-        for (std::uint32_t row = 0; row + 1 < rows.size(); ++row) {
-            for (std::uint32_t column = 0; column + 1 < columns; ++column) {
-                const std::uint32_t a = first + row * columns + column;
-                // Columns run to starboard and rows aft.
-                for (const std::uint32_t index :
-                     {a, a + columns, a + 1, a + 1, a + columns, a + columns + 1}) {
-                    mesh.indices.push_back(index);
-                }
-            }
-        }
-    };
-    const double stern_z = kLengthM / 2.0 - kFirstHullM;
-    std::vector<std::vector<Point>> rows;
-    for (int i = 0; i <= 40; ++i) {
-        const double share = i / 40.0;
-        const double behind = kWakeM * share * share;
-        const double half = 17.0 + 0.045 * behind;
-        const double foam = 0.85 * std::exp(-behind / 260.0) * (1.0 - share);
-        rows.push_back({{-half, stern_z + behind, 0.0},
-                        {-0.7 * half, stern_z + behind, 0.8 * foam},
-                        {0.0, stern_z + behind, foam},
-                        {0.7 * half, stern_z + behind, 0.8 * foam},
-                        {half, stern_z + behind, 0.0}});
-    }
-    strip(rows);
-    // What the bow throws aside, along the hull and on past the stern.
-    for (const double side : {-1.0, 1.0}) {
-        rows.clear();
-        for (int i = 0; i <= 40; ++i) {
-            const double from_bow = 10.0 + i * 13.0;
-            const double y = kLengthM - from_bow;
-            const double hull = y > kFirstHullM ? half_beam_m(y, 0.0) : half_beam_m(kFirstHullM, 0.0);
-            const double wide = 1.5 + 0.055 * from_bow;
-            const double foam = 0.95 * std::exp(-from_bow / 260.0) * (1.0 - i / 40.0);
-            const double z = kLengthM / 2.0 - y;
-            std::vector<Point> row{{side * (hull - 1.0), z, foam},
-                                   {side * (hull + 0.5 * wide), z, 0.8 * foam},
-                                   {side * (hull + wide), z, 0.0}};
-            if (side < 0.0) {
-                std::ranges::reverse(row);
-            }
-            rows.push_back(std::move(row));
-        }
-        strip(rows);
-    }
-    return mesh;
+    // Estimated; real ones can be seen for miles.
+    return wake_mesh({.length_m = kLengthM,
+                      .stern_m = kFirstHullM,
+                      .half_beam_m = [](double forward_m) { return half_beam_m(forward_m, 0.0); },
+                      .reach_m = 1200.0,
+                      .width_m = 17.0,
+                      .fade_m = 260.0,
+                      .bow_wave_m = 520.0,
+                      .bow_wave_from = 10.0});
 }
 
 core::MeshData carrier_lights() {
