@@ -6,6 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions fol
 
 ### Added
 
+- Grades for landings on the carrier, on the scale of the Navy: perfect, OK, fair, bolter and no grade, by wire, sink and line. The
+  screen and the logbook name the grade; before, a good trap scored like a bad landing.
 - Catapults on the carrier. Choose the F/A-18C and START: ON THE CARRIER on the launch screen, or click the ship on its chart
   (`--start carrier`). Full throttle with the brakes off fires the catapult after two seconds; then hold Down to climb. After a landing
   one can taxi to a catapult and fly again.

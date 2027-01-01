@@ -86,6 +86,14 @@ std::string outcome(const Flight& flight) {
         return std::format("{}. Backspace starts again", describe(*flight.crash()));
     }
     if (const auto& landing = flight.landing()) {
+        if (landing->on_deck) {
+            const PassGrade grade =
+                grade_pass(landing->wire, landing->sink_m_s, landing->centreline_offset_m);
+            return std::format("{}: {}, {:.0f} ft/min, {:.1f} m from the centreline, {} points",
+                               landing->wire == 0 ? "No wire" : std::format("Wire {}", landing->wire),
+                               name_of(grade), landing->sink_m_s * 60.0 / 0.3048,
+                               std::abs(landing->centreline_offset_m), landing->score);
+        }
         return std::format("Landed: {}, {:.0f} ft/min, {:.0f} m from the centreline, {} points",
                            landing_quality(landing->sink_m_s), landing->sink_m_s * 60.0 / 0.3048,
                            std::abs(landing->centreline_offset_m), landing->score);

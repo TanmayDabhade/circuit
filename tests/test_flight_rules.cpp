@@ -155,6 +155,29 @@ TEST_CASE("Landings are scored by sink and centreline", "[game][rules]") {
     CHECK(game::landing_quality(751.0 * kFeetPerMinute) == "hard but safe");
 }
 
+TEST_CASE("The worst of wire, sink and line decides the grade of a pass", "[game][rules][carrier]") {
+    using game::grade_pass;
+    using game::PassGrade;
+    CHECK(grade_pass(3, 3.5, 0.5) == PassGrade::kPerfect);
+    CHECK(grade_pass(2, 3.5, -0.5) == PassGrade::kOk);
+    CHECK(grade_pass(3, 3.5, -2.0) == PassGrade::kOk);
+    CHECK(grade_pass(3, 5.0, 0.0) == PassGrade::kOk);
+    CHECK(grade_pass(4, 3.5, 0.0) == PassGrade::kFair);
+    CHECK(grade_pass(3, 1.5, 0.0) == PassGrade::kFair); // Flared.
+    CHECK(grade_pass(3, 3.5, 4.0) == PassGrade::kFair);
+    CHECK(grade_pass(1, 3.5, 0.0) == PassGrade::kNoGrade);
+    CHECK(grade_pass(3, 7.0, 0.0) == PassGrade::kNoGrade);
+    CHECK(grade_pass(3, 3.5, 6.0) == PassGrade::kNoGrade);
+    CHECK(grade_pass(0, 3.5, 0.0) == PassGrade::kBolter);
+    // In the order of the Navy's points: 5, 4, 3, 2.5 and 2.
+    int before = 1001;
+    for (const auto grade :
+         {PassGrade::kPerfect, PassGrade::kOk, PassGrade::kFair, PassGrade::kBolter, PassGrade::kNoGrade}) {
+        CHECK(game::pass_score(grade) < before);
+        before = game::pass_score(grade);
+    }
+}
+
 TEST_CASE("Flying into the ground is a landing or a crash, by how", "[game][rules]") {
     SECTION("gently") {
         auto flight = arriving("f16c", {.height_m = 12.0, .east_m = 4.0});

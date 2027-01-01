@@ -48,6 +48,8 @@ bool on_deck(const DeckPositionM& place);
 
 /// A point of the landing area: metres from the stern along its centreline, and to the right of it.
 DeckPositionM from_landing_area(double along_m, double right_m = 0.0);
+/// The wire nearest to there, from 0 at the stern.
+int nearest_wire(double along_m);
 /// The length of the landing area, to where its left edge leaves the deck.
 double landing_length_m();
 

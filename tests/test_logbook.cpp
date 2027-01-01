@@ -102,6 +102,19 @@ TEST_CASE("Only the last landings make the grade", "[logbook]") {
     CHECK(game::qualification(book) == Qualification::kQ1);
 }
 
+TEST_CASE("A trap is written with its wire once the hook has caught it", "[logbook][carrier]") {
+    Logbook book;
+    LogbookKeeper keeper(book, "BSTR");
+    repeat(keeper, {false, true, false, {}}, 10.0);
+    keeper.step({true, true, false, Landing{3.5, 0.5, 500, true, 0}}, 0.25); // The wheels are down first.
+    CHECK(book.best_score == 500);
+    CHECK(keeper.step({true, true, false, Landing{3.5, 0.5, 400, true, 1}}, 0.25));
+    REQUIRE(book.recent.size() == 1);
+    CHECK(book.recent[0] == game::LogEntry{"CVN", false, 3.5, 0.5, 400, 1});
+    CHECK(book.best_score == 400); // Not the points of what it was not.
+    CHECK(book.landings == 1);
+}
+
 TEST_CASE("Levels need sorties, landings and time together", "[logbook]") {
     Logbook book;
     const std::string_view first = game::pilot_level(book).name;
@@ -126,7 +139,10 @@ TEST_CASE("The logbook survives a restart of the game", "[logbook]") {
     book.crashes = 2;
     book.airborne_s = 5400.5;
     book.best_score = 877;
-    book.recent = {{"BSTR", false, 2.59, -13.25, 424}, {"RZUB", true, 0.0, 0.0, 0}};
+    book.recent = {{"BSTR", false, 2.59, -13.25, 424},
+                   {"RZUB", true, 0.0, 0.0, 0},
+                   {"CVN", false, 3.5, 0.5, 1000, 3},
+                   {"CVN", false, 3.5, 0.5, 500, 0}};
     REQUIRE(game::save_logbook(book, file.path));
     CHECK(game::load_logbook(file.path).value() == book);
 }
@@ -138,6 +154,8 @@ TEST_CASE("A damaged logbook is an error that names the line", "[logbook]") {
     for (const auto& [text, key] :
          {std::pair{good + "recent.1 = BSTR landing two 3 4\n", "recent.1"},
           std::pair{good + "recent.1 = BSTR\n", "recent.1"},
+          std::pair{good + "recent.1 = CVN landing 2 3 4 wire\n", "recent.1"},
+          std::pair{good + "recent.1 = CVN landing 2 3 4 wires 2\n", "recent.1"},
           std::pair{std::string("callsign = VIPER 1\nsorties = -4\n"), "sorties"}}) {
         std::ofstream(file.path, std::ios::trunc) << text;
         const auto loaded = game::load_logbook(file.path);

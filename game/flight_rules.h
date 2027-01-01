@@ -56,6 +56,17 @@ std::optional<CrashCause> judge(const Touchdown& touchdown, const TouchdownLimit
 
 /// 1,000 for perfection, less for sink and for distance from the centreline, never below 0.
 int landing_score(double sink_m_s, double centreline_offset_m);
+
+/// What the landing signal officer writes down for one pass at the ship, the best first. The names and their
+/// points are the Navy's, the limits our own: docs/reference/AIRCRAFT_CARRIER.md.
+enum class PassGrade { kPerfect, kOk, kFair, kBolter, kNoGrade };
+/// `wire` counts from 1 at the stern; 0 if the hook caught none.
+PassGrade grade_pass(int wire, double sink_m_s, double centreline_offset_m);
+/// "PERFECT", "OK", "FAIR", "BOLTER" or "NO GRADE".
+std::string_view name_of(PassGrade grade);
+/// On the scale of landing_score().
+int pass_score(PassGrade grade);
+
 /// "butter-smooth", "smooth", "firm" or "hard but safe".
 std::string_view landing_quality(double sink_m_s);
 

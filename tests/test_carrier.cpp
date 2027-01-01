@@ -1,6 +1,7 @@
 #include "aircraft/aircraft_definition.h"
 #include "game/cockpit_readings.h"
 #include "game/flight.h"
+#include "game/flight_rules.h"
 #include "simulation/aircraft_simulation.h"
 #include "simulation/propulsion.h"
 #include "simulation/rotation.h"
@@ -83,6 +84,79 @@ simulation::AircraftState over_deck(const world::CarrierPose& carrier, double al
     state.hook = 1.0;
     state.angle_of_attack_rad = pitch_rad;
     return state;
+}
+
+/// From a mile out with a pilot who keeps both needles in the middle, `high_m` above the glide slope at first
+/// and aiming `aim_m` beyond the place for the hook. Ends at rest, or a second after touching without a wire.
+game::Flight fly_approach(Sea& sea, const simulation::AircraftConfiguration& aircraft, double high_m,
+                          double aim_m = 0.0, bool hook_down = true) {
+    using namespace world::carrier;
+    const double speed_m_s = aircraft.response.approach_m_s;
+    auto state = over_deck(sea.now(), kTouchdownM + aim_m - 1852.0,
+                           1852.0 * std::tan(glm::radians(kGlideSlopeDeg)) + 2.5 + high_m, 0.0, 0.0, 0.0);
+    const world::FieldFrame course = sea.now().landing_area();
+    const auto trim = simulation::level_trim(aircraft, simulation::standard_atmosphere(130.0),
+                                             simulation::mass_kg(aircraft, state), speed_m_s,
+                                             glm::length(state.position_ecef_m));
+    REQUIRE(trim);
+    const simulation::LocalFrame here(simulation::geodetic_from_ecef(state.position_ecef_m));
+    // Through still air towards where the ship will be: its own way to starboard is the lead.
+    const glm::dvec3 drift = course.vector_to_local(sea.now().velocity_ecef_m_s);
+    const double lead = std::asin(drift.x / speed_m_s);
+    const double heading = course.heading_rad() + lead;
+    state.velocity_ecef_m_s = here.vector_to_ecef(
+        simulation::local_from_body(heading, glm::radians(-2.8), 0.0) * glm::dvec3(0.0, 0.0, -speed_m_s));
+    state.ecef_from_body = here.ecef_from_local() *
+                           simulation::local_from_body(heading, trim->alpha_rad - glm::radians(2.8), 0.0);
+    state.angle_of_attack_rad = trim->alpha_rad;
+    state.throttle = trim->throttle;
+    auto flight = game::Flight::create(aircraft, {state, {}}, course).value();
+
+    simulation::AircraftControls controls;
+    controls.gear_down = true;
+    controls.hook_down = hook_down;
+    controls.throttle = trim->throttle;
+    bool caught = false;
+    int rolling = 0;
+    for (int i = 0; i < 60 * 60 && !flight.crash() && (caught || rolling < 60); ++i) {
+        const auto& now = flight.simulation().state();
+        const auto sight = game::carrier_sight(now, aircraft.hook->tip_body_m, sea.now());
+        const simulation::LocalFrame level(simulation::geodetic_from_ecef(now.position_ecef_m));
+        const glm::dvec3 nose = level.vector_to_local(now.ecef_from_body * glm::dvec3(0.0, 0.0, -1.0));
+        const glm::dvec3 right = level.vector_to_local(now.ecef_from_body * glm::dvec3(1.0, 0.0, 0.0));
+        const double climb = level.vector_to_local(now.velocity_ecef_m_s).y;
+        const double speed = glm::length(now.velocity_ecef_m_s);
+        if (now.on_ground) {
+            controls.pitch = 0.0;
+            controls.roll = 0.0;
+            controls.throttle = caught ? 0.0 : 1.0;
+        } else {
+            // A pilot who keeps both needles in the middle.
+            // Over the deck they swing across, and the pilot holds what there is.
+            const bool near = sight.distance_m < 60.0;
+            const double above_m = near ? 0.0
+                                        : sight.above_path_rad * sight.distance_m -
+                                              aim_m * std::tan(glm::radians(kGlideSlopeDeg));
+            const double right_m = near ? 0.0 : sight.right_of_line_rad * sight.distance_m;
+            const double closing = speed - glm::length(sea.now().velocity_ecef_m_s);
+            const double wanted_climb =
+                -closing * std::tan(glm::radians(kGlideSlopeDeg)) - std::clamp(0.25 * above_m, -2.0, 2.0);
+            controls.pitch = std::clamp(0.12 * (wanted_climb - climb), -0.5, 0.5);
+            const double turn = std::remainder(std::atan2(nose.x, -nose.z) - heading, 6.283185307179586);
+            const double wanted_turn = std::clamp(-0.006 * right_m, -0.15, 0.15);
+            const double bank = std::asin(-right.y);
+            controls.roll =
+                std::clamp(1.5 * (std::clamp(2.0 * (wanted_turn - turn), -0.3, 0.3) - bank), -0.4, 0.4);
+            controls.throttle = std::clamp(trim->throttle + 0.08 * (speed_m_s - speed), 0.0, 1.0);
+        }
+        sea.surface.move_to(sea.now());
+        const world::FieldFrame deck = sea.now().landing_area();
+        flight.step(controls, sea.surface, &deck);
+        ++sea.steps;
+        rolling += flight.landing() ? 1 : 0;
+        caught = caught || has(flight.simulation(), simulation::SimulationEventKind::kCableCaught);
+    }
+    return flight;
 }
 
 } // namespace
@@ -276,71 +350,19 @@ TEST_CASE("The needles lead a Hornet from a mile out into a wire", "[game][carri
     for (const double late_m : {0.0, 6.0}) { // On the slope, and above it at first.
         CAPTURE(late_m);
         Sea sea;
-        const double speed_m_s = aircraft.response.approach_m_s;
-        auto state = over_deck(sea.now(), kTouchdownM - 1852.0,
-                               1852.0 * std::tan(glm::radians(kGlideSlopeDeg)) + 2.5 + late_m, 0.0, 0.0, 0.0);
-        const world::FieldFrame course = sea.now().landing_area();
-        const auto trim = simulation::level_trim(aircraft, simulation::standard_atmosphere(130.0),
-                                                 simulation::mass_kg(aircraft, state), speed_m_s,
-                                                 glm::length(state.position_ecef_m));
-        REQUIRE(trim);
-        const simulation::LocalFrame here(simulation::geodetic_from_ecef(state.position_ecef_m));
-        // Through still air towards where the ship will be: its own way to starboard is the lead.
-        const glm::dvec3 drift = course.vector_to_local(sea.now().velocity_ecef_m_s);
-        const double lead = std::asin(drift.x / speed_m_s);
-        const double heading = course.heading_rad() + lead;
-        state.velocity_ecef_m_s = here.vector_to_ecef(
-            simulation::local_from_body(heading, glm::radians(-2.8), 0.0) * glm::dvec3(0.0, 0.0, -speed_m_s));
-        state.ecef_from_body = here.ecef_from_local() *
-                               simulation::local_from_body(heading, trim->alpha_rad - glm::radians(2.8), 0.0);
-        state.angle_of_attack_rad = trim->alpha_rad;
-        state.throttle = trim->throttle;
-        auto flight = game::Flight::create(aircraft, {state, {}}, course).value();
-
-        simulation::AircraftControls controls;
-        controls.gear_down = true;
-        controls.hook_down = true;
-        controls.throttle = trim->throttle;
-        bool caught = false;
-        for (int i = 0; i < 60 * 60 && !flight.crash(); ++i) {
-            const auto& now = flight.simulation().state();
-            const auto sight = game::carrier_sight(now, aircraft.hook->tip_body_m, sea.now());
-            const simulation::LocalFrame level(simulation::geodetic_from_ecef(now.position_ecef_m));
-            const glm::dvec3 nose = level.vector_to_local(now.ecef_from_body * glm::dvec3(0.0, 0.0, -1.0));
-            const glm::dvec3 right = level.vector_to_local(now.ecef_from_body * glm::dvec3(1.0, 0.0, 0.0));
-            const double climb = level.vector_to_local(now.velocity_ecef_m_s).y;
-            const double speed = glm::length(now.velocity_ecef_m_s);
-            if (now.on_ground) {
-                controls.pitch = 0.0;
-                controls.roll = 0.0;
-                controls.throttle = caught ? 0.0 : 1.0;
-            } else {
-                // A pilot who keeps both needles in the middle.
-                const double high_m = sight.above_path_rad * sight.distance_m;
-                const double right_m = sight.right_of_line_rad * sight.distance_m;
-                const double closing = speed - glm::length(sea.now().velocity_ecef_m_s);
-                const double wanted_climb =
-                    -closing * std::tan(glm::radians(kGlideSlopeDeg)) - std::clamp(0.25 * high_m, -2.0, 2.0);
-                controls.pitch = std::clamp(0.12 * (wanted_climb - climb), -0.5, 0.5);
-                const double turn = std::remainder(std::atan2(nose.x, -nose.z) - heading, 6.283185307179586);
-                const double wanted_turn = std::clamp(-0.006 * right_m, -0.15, 0.15);
-                const double bank = std::asin(-right.y);
-                controls.roll =
-                    std::clamp(1.5 * (std::clamp(2.0 * (wanted_turn - turn), -0.3, 0.3) - bank), -0.4, 0.4);
-                controls.throttle = std::clamp(trim->throttle + 0.08 * (speed_m_s - speed), 0.0, 1.0);
-            }
-            sea.surface.move_to(sea.now());
-            const world::FieldFrame deck = sea.now().landing_area();
-            flight.step(controls, sea.surface, &deck);
-            ++sea.steps;
-            caught = caught || has(flight.simulation(), simulation::SimulationEventKind::kCableCaught);
-        }
+        const auto flight = fly_approach(sea, aircraft, late_m);
         INFO((flight.crash() ? game::describe(*flight.crash()) : "no crash"));
         CHECK_FALSE(flight.crash());
-        CHECK(caught);
         REQUIRE(flight.landing());
         CHECK(flight.landing()->on_deck);
         CAPTURE(flight.landing()->sink_m_s, flight.landing()->centreline_offset_m);
+        const int wire = flight.landing()->wire;
+        CHECK(wire >= 2); // The needles lead between the second and the third.
+        CHECK(wire <= 3);
+        const auto grade =
+            game::grade_pass(wire, flight.landing()->sink_m_s, flight.landing()->centreline_offset_m);
+        CHECK(flight.landing()->score == game::pass_score(grade));
+        CHECK(flight.landing()->score >= game::pass_score(game::PassGrade::kOk));
         // Half of the width between the lines, less half a wingspan.
         CHECK(std::abs(flight.landing()->centreline_offset_m) < 6.0);
         const glm::dvec3 rest = deck_place(sea.now(), flight.simulation().state().position_ecef_m);
@@ -348,6 +370,24 @@ TEST_CASE("The needles lead a Hornet from a mile out into a wire", "[game][carri
         CHECK_THAT(glm::distance(flight.simulation().state().velocity_ecef_m_s, sea.now().velocity_ecef_m_s),
                    WithinAbs(0.0, 0.05));
     }
+}
+
+TEST_CASE("A landing on deck knows its wire, and without one it is a bolter", "[game][carrier]") {
+    const auto aircraft = hornet();
+    const auto land = [&](double aim_m, bool hook_down) {
+        Sea sea;
+        const auto flight = fly_approach(sea, aircraft, 0.0, aim_m, hook_down);
+        INFO((flight.crash() ? game::describe(*flight.crash()) : "no crash"));
+        REQUIRE(flight.landing());
+        CHECK(flight.landing()->on_deck);
+        return *flight.landing();
+    };
+    const auto bolter = land(0.0, false);
+    CHECK(bolter.wire == 0);
+    CHECK(bolter.score == game::pass_score(game::PassGrade::kBolter));
+    // One wire shorter and one longer.
+    CHECK(land(-world::carrier::kWireSpacingM, true).wire == 2);
+    CHECK(land(world::carrier::kWireSpacingM, true).wire == 4);
 }
 
 TEST_CASE("The ship is drawn where it is solid", "[world][carrier]") {

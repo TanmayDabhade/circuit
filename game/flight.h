@@ -16,6 +16,7 @@ struct Landing {
     double centreline_offset_m = 0.0; ///< Where the wheels first touched.
     int score = 0;
     bool on_deck = false; ///< Of the ship.
+    int wire = 0;         ///< There, the wire that caught the hook, 1 at the stern; 0 for none.
 };
 
 /// One attempt after another at flying one aircraft: the simulation, and what its events mean in the game.
@@ -45,6 +46,7 @@ public:
     const std::optional<Landing>& landing() const { return landing_; }
 
 private:
+    int wire_caught(const world::FieldFrame& deck) const;
     Flight(const simulation::AircraftConfiguration& aircraft, const FlightStart& start,
            const world::FieldFrame& runway, const TouchdownLimits& limits)
         : start_(start), runway_(runway), limits_(limits), simulation_(aircraft, start.state) {}
@@ -58,6 +60,7 @@ private:
     simulation::AircraftSimulation simulation_;
     double airborne_s_ = 0.0;
     bool has_flown_ = false;
+    int wire_ = 0;              ///< Of the ship, holding the hook. It may catch before the wheels touch.
     bool landing_open_ = false; ///< Bounces still count towards landing_.
     std::optional<CrashCause> crash_;
     std::optional<Landing> landing_;

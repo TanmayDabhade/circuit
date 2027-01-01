@@ -18,6 +18,8 @@ struct LogEntry {
     double sink_m_s = 0.0;
     double centreline_offset_m = 0.0;
     int score = 0; ///< 0 for a crash.
+    /// On the ship, the wire as in Landing. Nothing on a runway.
+    std::optional<int> wire = std::nullopt;
 
     bool operator==(const LogEntry&) const = default;
 };
@@ -64,6 +66,9 @@ const PilotLevel* next_level(const Logbook& logbook);
 /// Writes a flight into the logbook while it goes on.
 class LogbookKeeper {
 public:
+    /// What the logbook calls the ship, in place of an airport.
+    static constexpr std::string_view kShip = "CVN";
+
     /// `logbook` must outlive it.
     LogbookKeeper(Logbook& logbook, std::string airport);
 
@@ -84,6 +89,7 @@ private:
     bool sortie_counted_ = false;
     bool landing_written_ = false; ///< The newest entry is the present landing, which may still bounce.
     bool crash_written_ = false;
+    int best_before_ = 0; ///< The best score without the present landing.
     double airborne_s_ = 0.0;
 };
 

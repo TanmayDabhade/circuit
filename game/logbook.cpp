@@ -88,6 +88,16 @@ core::Result<Logbook> load_logbook(const std::filesystem::path& path) {
         entry.crashed = end == "crash";
         if (!entry.crashed) {
             words >> entry.sink_m_s >> entry.centreline_offset_m >> entry.score;
+            // On a ship, the wire follows.
+            if (!words.fail() && !words.eof()) {
+                std::string name;
+                int wire = 0;
+                words >> name >> wire;
+                if (name != "wire") {
+                    return damaged(key);
+                }
+                entry.wire = wire;
+            }
         }
         if (words.fail() || (!entry.crashed && end != "landing")) {
             return damaged(key);
@@ -105,15 +115,16 @@ landings = {}
 crashes = {}
 best_score = {}
 airborne_s = {:.1f}
-# airport, landing or crash, sink in m/s, metres from the centreline, points; the newest last
+# airport, landing or crash, sink in m/s, metres from the centreline, points, on a ship the wire or 0; the newest last
 )",
                                    logbook.callsign, logbook.sorties, logbook.landings, logbook.crashes,
                                    logbook.best_score, logbook.airborne_s);
     for (std::size_t i = 0; i < logbook.recent.size(); ++i) {
         const LogEntry& entry = logbook.recent[i];
         text += entry.crashed ? std::format("recent.{} = {} crash\n", i + 1, entry.airport)
-                              : std::format("recent.{} = {} landing {} {} {}\n", i + 1, entry.airport,
-                                            entry.sink_m_s, entry.centreline_offset_m, entry.score);
+                              : std::format("recent.{} = {} landing {} {} {}{}\n", i + 1, entry.airport,
+                                            entry.sink_m_s, entry.centreline_offset_m, entry.score,
+                                            entry.wire ? std::format(" wire {}", *entry.wire) : "");
     }
     return core::replace_file(path, text);
 }
@@ -214,19 +225,25 @@ bool LogbookKeeper::step(const Moment& now, double step_s) {
         landing_written_ = false;
         return false;
     }
-    const LogEntry entry{airport_, false, now.landing->sink_m_s, now.landing->centreline_offset_m,
-                         now.landing->score};
+    const Landing& landing = *now.landing;
+    const LogEntry entry{landing.on_deck ? std::string(kShip) : airport_,
+                         false,
+                         landing.sink_m_s,
+                         landing.centreline_offset_m,
+                         landing.score,
+                         landing.on_deck ? std::optional(landing.wire) : std::nullopt};
     if (landing_written_ && !logbook_->recent.empty()) {
         if (logbook_->recent.back() == entry) {
             return false;
         }
-        logbook_->recent.back() = entry; // It bounced.
+        logbook_->recent.back() = entry; // It bounced, or a wire caught the hook.
     } else {
         landing_written_ = true;
+        best_before_ = logbook_->best_score;
         ++logbook_->landings;
         add(entry);
     }
-    logbook_->best_score = std::max(logbook_->best_score, entry.score);
+    logbook_->best_score = std::max(best_before_, entry.score);
     return true;
 }
 

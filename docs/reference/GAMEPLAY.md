@@ -28,6 +28,7 @@ Only the first that applies is shown, with what to do about it.
 
 The exact limits are in `docs/migration/FLIGHT_MODEL_REFERENCE.md`. Landing score: `max(0, round(1000 - 0.9 * sink_ft_min - 9 * offset_m))`,
 with the offset from the centreline. Below 250 ft/min "butter-smooth", below 500 "smooth", below 750 "firm", else "hard but safe".
+On the ship the wire, the sink and the line give a grade instead: `AIRCRAFT_CARRIER.md`.
 
 ## Flight plan
 
