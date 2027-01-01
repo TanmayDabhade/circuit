@@ -73,6 +73,20 @@ With the hook down and the ship nearer than the airport of the flight, the head-
 at the end of the hook. Full deflection is 6 degrees to the side and 1.4 in height, received within 20 degrees and 20 NM. Only the
 range has a source [9]; the angles are estimated.
 
+## Escorts
+
+Three destroyers and a cruiser sail along on fixed stations. They are scenery, but solid: who flies into one crashes, and one cannot land on
+it. Their weapons are not shown. Code: `world/escorts.cpp`.
+
+| Number | Value | Kind |
+| --- | --- | --- |
+| Destroyer, after the Arleigh Burke class, Flight IIA | 509.5 ft long, 66.5 ft wide | Published [13]. The Navy's fact file gives 59 ft, the beam at the water |
+| Cruiser, after the Ticonderoga class | 567 ft long, 55 ft wide | Published [14] |
+| Hulls, superstructures, funnels, masts, radar faces | `world/escorts.cpp` | Estimated, from memory of photographs; none could be opened from here |
+| Plane guard | 0.75 NM behind the carrier and 280 m to port | Distance from a forum [15], weak. To port because the approach comes from the other side |
+| The others | 1 to 1.8 NM from the carrier | Estimated, much nearer than real ones, which keep 5 to 10 miles away [15] and would hardly be seen |
+| Numbers on the bows | 59, 81, 96, 103 | A choice, without reference to what these ships do |
+
 ## Grades
 
 The logbook grades a pass at the ship instead of scoring it as a landing on a runway, where a firm touchdown costs points: nobody flares
@@ -90,7 +104,7 @@ A real officer grades the whole approach, we only its end. A wave-off (1 point) 
 
 ## Not simulated
 
-Steam, blast deflectors that rise, the sound of the catapult, wind, waves that move the ship, the burble behind it, an officer who talks the pilot down, other ships and aircraft on deck, a bolter's
+Steam, blast deflectors that rise, the sound of the catapult, wind, waves that move the ship, the burble behind it, an officer who talks the pilot down, aircraft on deck, a bolter's
 touch on the throttle, and a tower on the ship. One can taxi off the edge.
 
 ## Sources
@@ -109,3 +123,7 @@ touch on the throttle, and a tower on the ship. One can taxi off the edge.
 10. https://navyaviation.tpub.com/14310/css/Chapter-4-Steam-Powered-Catapults-135.htm
 11. https://en.wikipedia.org/wiki/Aircraft_catapult, as quoted by a search.
 12. https://navyflightmanuals.tpub.com/P-1238/Grading-Passes-19.htm, as quoted by a search.
+13. https://www.navy.mil/Resources/Fact-Files/Display-FactFiles/Article/2169871/destroyers-ddg-51/ and
+    https://www.surflant.usff.navy.mil/Organization/Operational-Forces/Destroyers/USS-Forrest-Sherman-DDG-98/About-Us/, as quoted by a search.
+14. https://www.seaforces.org/usnships/cg/Ticonderoga-class.htm, as quoted by a search.
+15. https://forum.dcs.world/topic/213043-need-help-carrier-task-group-formations, as quoted by a search.

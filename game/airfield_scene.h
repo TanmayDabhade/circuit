@@ -114,8 +114,9 @@ private:
 
     core::Result<void> load_models(const std::filesystem::path& folder);
     core::Result<void> load_stores(const core::ResourceStore& resources, const aircraft::Loadout& loadout);
-    core::Result<void> load_carrier(const core::ResourceStore& resources);
-    void place_carrier(double fraction);
+    core::Result<void> load_ships(const core::ResourceStore& resources);
+    void place_ships(double fraction);
+    void place_ship(const std::vector<rendering::GroundMeshId>& meshes, const world::FieldFrame& ship);
     bool approaching_carrier() const;
     /// In the air, with the ship nearer than the airport of the flight.
     bool near_carrier() const;
@@ -134,6 +135,7 @@ private:
     world::CarrierSurface ground_;
     world::CarrierPose shown_ship_; ///< Where the last present() drew it.
     std::vector<rendering::GroundMeshId> ship_meshes_;
+    std::vector<std::vector<rendering::GroundMeshId>> escort_meshes_; ///< As world::escorts().
     Landscape landscape_;
     world::Airfield airfield_;
     world::FieldFrame field_;

@@ -37,7 +37,7 @@ airport and 59,000 at most. Not measured on a real graphics processor yet.
 ## Ship
 
 The aircraft carrier has 5,600 triangles in three meshes with its wake and lights, and is always loaded. Its course is computed once per
-step and once per picture. Not measured on a real graphics processor.
+step and once per picture. Its four escorts have 7,800 more in twelve meshes. Not measured on a real graphics processor.
 
 ## Frame pacing
 

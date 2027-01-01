@@ -9,6 +9,7 @@
 #include "world/carrier.h"
 #include "world/carrier_mesh.h"
 #include "world/carrier_surface.h"
+#include "world/escorts.h"
 
 #include <algorithm>
 #include <catch_amalgamated.hpp>
@@ -559,4 +560,77 @@ TEST_CASE("A flight starts on the catapult of the ship", "[game][carrier][catapu
     CHECK_FALSE(
         game::flight_start(game::StartPlace::kCarrier, without_bar, airport, field, sea.surface, &pose));
     CHECK_FALSE(game::flight_start(game::StartPlace::kCarrier, hornet(), airport, field, sea.surface));
+}
+
+TEST_CASE("The escorts keep their stations in open water, clear of the approach", "[world][carrier]") {
+    const auto track = world::CarrierTrack::off_sterling();
+    for (int minute = 0; minute <= 6 * 60; minute += 5) {
+        const auto carrier = track.pose(minute * 60.0);
+        for (const world::Escort& escort : world::escorts()) {
+            const auto ship = world::escort_frame(carrier, escort);
+            const auto place = simulation::geodetic_from_ecef(ship.position_to_ecef(glm::dvec3(0.0)));
+            CAPTURE(minute, escort.number, world::map_from_geodetic(place).x,
+                    world::map_from_geodetic(place).y);
+            CHECK(terrain().at(world::map_from_geodetic(place)).water);
+            REQUIRE_THAT(place.height_m, WithinAbs(0.0, 1e-3)); // On the water, not on the carrier's plane.
+        }
+    }
+    const auto carrier = track.pose(0.0);
+    const auto landing = carrier.landing_area();
+    for (const world::Escort& escort : world::escorts()) {
+        CAPTURE(escort.number);
+        const glm::dvec3 ship =
+            landing.position_to_local(world::escort_frame(carrier, escort).position_to_ecef(glm::dvec3(0.0)));
+        // A right-hand or left-hand miss of 300 m from the line of the approach and of a bolter.
+        CHECK(std::abs(ship.x) - world::escort_length_m(escort.kind) / 2.0 > 300.0);
+    }
+}
+
+TEST_CASE("The escorts have the published size and are solid where they are drawn", "[world][carrier]") {
+    using world::EscortClass;
+    // 509 1/2 and 567 ft long, 66 1/2 and 55 ft wide.
+    for (const auto& [kind, length_m, beam_m] :
+         {std::tuple{EscortClass::kDestroyer, 155.3, 20.3}, std::tuple{EscortClass::kCruiser, 172.8, 16.8}}) {
+        const auto& escort = *std::ranges::find(world::escorts(), kind, &world::Escort::kind);
+        const auto mesh = world::escort_mesh(escort);
+        REQUIRE(mesh.positions.size() == mesh.normals.size());
+        REQUIRE(mesh.positions.size() == mesh.colors.size());
+        CHECK(mesh.indices.size() / 3 < 5'000); // Four of them, next to 100,000 for an aircraft.
+        glm::dvec3 low(1e9);
+        glm::dvec3 high(-1e9);
+        for (std::size_t i = 0; i < mesh.positions.size(); ++i) {
+            const glm::dvec3 p(mesh.positions[i]);
+            REQUIRE_THAT(glm::length(mesh.normals[i]), WithinAbs(1.0F, 1e-3F));
+            low = glm::min(low, p);
+            high = glm::max(high, p);
+            if (p.y < 2.0 || p.y > 15.0 || std::abs(p.z) > 0.35 * length_m) {
+                continue; // The flare, the bow, and the masts with their yards are thinner than what is
+                          // solid.
+            }
+            double solid_m = 0.0;
+            for (const double x : {-0.1, 0.1}) {
+                for (const double z : {-0.1, 0.1}) {
+                    solid_m = std::max(solid_m, world::escort_height_m(kind, p.x + x, p.z + z).value_or(0.0));
+                }
+            }
+            CHECK(solid_m > p.y - 0.1);
+        }
+        CHECK_THAT(high.z - low.z, WithinAbs(length_m, 0.5));
+        CHECK_THAT(high.x - low.x, WithinAbs(beam_m, 0.3));
+        CHECK_FALSE(world::escort_height_m(kind, beam_m, 0.0));
+        CHECK_FALSE(world::escort_height_m(kind, 0.0, length_m));
+    }
+}
+
+TEST_CASE("An aircraft cannot fly through an escort", "[world][carrier]") {
+    Sea sea;
+    const world::Escort& guard = world::escorts().front();
+    const auto ship = world::escort_frame(sea.now(), guard);
+    const auto inside = simulation::geodetic_from_ecef(ship.position_to_ecef({0.0, 10.0, -20.0}));
+    const auto sample = sea.surface.sample(inside);
+    CHECK(sample.height_m > 15.0);
+    CHECK(sample.kind != simulation::SurfaceKind::kDeck); // Not to land on.
+    CHECK(sample.kind != simulation::SurfaceKind::kWater);
+    const auto beside = simulation::geodetic_from_ecef(ship.position_to_ecef({30.0, 10.0, -20.0}));
+    CHECK(sea.surface.sample(beside).kind == simulation::SurfaceKind::kWater);
 }
