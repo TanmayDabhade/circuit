@@ -754,6 +754,8 @@ void Renderer::set_sun(const glm::vec3& to_sun) {
     // "stable" would stop edges crawling as the camera moves, but Filament 1.82 then spreads every cascade
     // over a sphere of radius shadowFar, which leaves the aircraft with a blur for a shadow.
     shadows.stable = false;
+    // With the usual 1, sides that the sun grazes show stripes.
+    shadows.normalBias = 3.0F;
     filament::LightManager::ShadowCascades::computePracticalSplits(
         shadows.cascadeSplitPositions, shadows.shadowCascades, 1.0F, shadows.shadowFar, 0.85F);
 
@@ -943,6 +945,9 @@ core::Result<MaterialId> Renderer::load_material(const std::filesystem::path& fi
             std::format("{} is not a material for this version and platform", core::to_utf8(file))};
     }
     loaded.instance = own(engine, loaded.material->createInstance());
+    if (loaded.material->hasParameter("detail")) { // Fine grain, which costs time at each pixel.
+        loaded.instance->setParameter("detail", r.quality == GraphicsQuality::kLow ? 0.0F : 1.0F);
+    }
 
     filament::TextureSampler sampler(filament::TextureSampler::MinFilter::LINEAR_MIPMAP_LINEAR,
                                      filament::TextureSampler::MagFilter::LINEAR,

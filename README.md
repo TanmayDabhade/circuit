@@ -12,6 +12,13 @@ flight, `--start stand` on the apron.
 `--loadout lgb` hangs laser-guided bombs under the F-16C and `--loadout dogfight` eight Sidewinders and two tanks;
 `--aircraft f22a` takes the F-22A, whose weapon bays open on `O`, `--aircraft f18c` the F/A-18C, `--aircraft f35a` the F-35A, which has weapon bays too, and `--aircraft f15e` the F-15E. `--help` lists the others. The air-to-air stores can be fired in a solo training encounter.
 
+### Flight audio
+
+Press **T** to hear tower clearance. The text includes runway and route details. A spoken
+“Pull up” takes priority when the terrain warning activates. All cues use the game volume.
+A steady high tone means you have lock. A simulated opposing lock four seconds into a training
+pass sounds two lower pulses and a “Radar lock” call. It stops when the pass ends or the threat clears.
+
 ### Air combat
 
 Start in the air with `--aircraft f16c --loadout dca --start air` or take off with missiles fitted.

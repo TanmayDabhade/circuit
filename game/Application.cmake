@@ -36,7 +36,7 @@ circuit_add_material(material_files "${PROJECT_SOURCE_DIR}/shaders/cloud_layer.m
 
 file(GLOB_RECURSE asset_files CONFIGURE_DEPENDS
     "${PROJECT_SOURCE_DIR}/assets/*.cfg" "${PROJECT_SOURCE_DIR}/assets/*.glb" "${PROJECT_SOURCE_DIR}/assets/*.jpg"
-    "${PROJECT_SOURCE_DIR}/assets/*.md" "${PROJECT_SOURCE_DIR}/assets/*.txt")
+    "${PROJECT_SOURCE_DIR}/assets/*.pcm" "${PROJECT_SOURCE_DIR}/assets/*.md" "${PROJECT_SOURCE_DIR}/assets/*.txt")
 
 # Copies the files, writes manifest.txt with their checksums and, on macOS, seals the bundle.
 set(stage_stamp "${CMAKE_BINARY_DIR}/resources.stamp")

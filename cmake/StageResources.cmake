@@ -6,7 +6,7 @@ endforeach()
 
 file(GLOB_RECURSE assets RELATIVE "${SOURCE_DIR}"
     "${SOURCE_DIR}/assets/*.cfg" "${SOURCE_DIR}/assets/*.glb" "${SOURCE_DIR}/assets/*.jpg"
-    "${SOURCE_DIR}/assets/*.md" "${SOURCE_DIR}/assets/*.txt")
+    "${SOURCE_DIR}/assets/*.pcm" "${SOURCE_DIR}/assets/*.md" "${SOURCE_DIR}/assets/*.txt")
 foreach(asset IN LISTS assets)
     cmake_path(GET asset PARENT_PATH folder)
     file(COPY "${SOURCE_DIR}/${asset}" DESTINATION "${DESTINATION}/${folder}")

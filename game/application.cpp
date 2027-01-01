@@ -1,4 +1,5 @@
 #include "game/application.h"
+#include "game/callouts.h"
 #include "game/flight_sound.h"
 
 #include "engine/core/file.h"
@@ -442,6 +443,10 @@ core::Result<Next> WindowedGame::fly() {
     }
     const bool jet = std::holds_alternative<simulation::JetParameters>(scene.configuration().engine);
     FlightSound sound(jet ? FlightSound::Engine::kJet : FlightSound::Engine::kPiston);
+    Callouts calls;
+    if (const auto loaded = calls.load(resources_->path("assets/audio")); !loaded)
+        return loaded.error();
+    bool pull_up = false;
     // Declared after `sound`, so it is closed first: its thread uses it.
     std::optional<platform::AudioOutput> audio;
     bool audio_failed = false;
@@ -449,8 +454,11 @@ core::Result<Next> WindowedGame::fly() {
         if (audio || audio_failed) {
             return;
         }
-        auto opened = platform::AudioOutput::open(
-            FlightSound::kSampleRate, [&sound](std::span<float> samples) { sound.fill(samples); });
+        auto opened =
+            platform::AudioOutput::open(FlightSound::kSampleRate, [&sound, &calls](std::span<float> samples) {
+                sound.fill(samples);
+                calls.mix(samples);
+            });
         if (opened) {
             audio.emplace(std::move(opened).value());
         } else {
@@ -590,7 +598,9 @@ core::Result<Next> WindowedGame::fly() {
         }
 
         if (flight_input.pressed(input::Key::kT) && !scene.flight().crash()) {
-            announcement = scene.call_tower();
+            const auto reply = scene.call_tower();
+            announcement = reply.text;
+            calls.tower(reply.clearance);
             sound.open_radio();
             announced_until = now + kAnnouncementTime;
             next_message = now;
@@ -682,6 +692,9 @@ core::Result<Next> WindowedGame::fly() {
         SoundState heard = sound_state(scene.configuration(), scene.flight().simulation().state(), volume);
         heard.helmet = camera.pilot() != nullptr ? 1.0 : 0.0;
         sound.set(heard);
+        if (!in_menu && now >= next_message)
+            pull_up = scene.pull_up();
+        calls.update(volume, scene.combat().locked(), scene.combat().tracked(), pull_up);
 
         if (const auto shown = cockpit.show_arm(scene.combat().armed()); !shown) {
             return shown.error();

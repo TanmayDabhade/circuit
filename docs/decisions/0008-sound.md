@@ -25,3 +25,10 @@ sound only; the simulation's thrust follows the throttle at once.
 
 **Alternatives.** Recordings: licences, size, and audible loops. Pushing from the main thread with a long queue: late by the queue's
 length, and still cracks in long frames.
+
+## Flight callouts
+
+The main thread decodes the bundled speech before opening the device. The audio callback reads
+immutable samples and atomic volume, warning, target and radio inputs. It mixes one voice at a time
+after engine synthesis, giving the terrain warning priority. The device closes before either mixer
+is destroyed. The synthetic opposing lock is a timed training cue without an enemy sensor simulation.
