@@ -22,7 +22,14 @@ core::Result<OtherAircraft::Model> OtherAircraft::load(const std::string& aircra
     if (!id) {
         return id.error();
     }
-    Model model{aircraft, std::nullopt, id.value(), std::move(definition.value().model), {}, {}, {}};
+    Model model{aircraft,
+                std::nullopt,
+                id.value(),
+                std::move(definition.value().model),
+                std::move(definition.value().configuration),
+                {},
+                {},
+                {}};
     const auto find = [&](const auto& parts, std::vector<rendering::NodeId>& nodes) -> core::Result<void> {
         nodes.reserve(parts.size());
         for (const auto& part : parts) {
@@ -79,6 +86,16 @@ core::Result<void> OtherAircraft::update(std::span<const OtherPilot> pilots,
         pose(*model, pilot, frame);
     }
     return {};
+}
+
+void OtherAircraft::add_jets(std::span<const OtherPilot> pilots, std::vector<AirEffects::Jet>& jets) const {
+    for (const OtherPilot& pilot : pilots) {
+        const auto model = std::ranges::find_if(
+            models_, [&](const Model& each) { return each.pilot == pilot.id && !pilot.crashed; });
+        if (model != models_.end()) {
+            jets.push_back({1 + pilot.id, &pilot.state, &model->configuration, &model->description});
+        }
+    }
 }
 
 void OtherAircraft::pose(const Model& model, const OtherPilot& pilot,

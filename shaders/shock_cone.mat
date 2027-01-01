@@ -1,0 +1,53 @@
+// The cone of mist around a jet close to the speed of sound: thin shells, one in another, that end at the shock. Made
+// by game/air_effects.cpp.
+material {
+    name : shock_cone,
+    apiLevel : 2,
+    shadingModel : unlit,
+    blending : transparent,
+    culling : none,
+    depthWrite : false,
+    requires : [ custom0, custom1, custom2 ],
+    variables : [
+        { name : place, precision : high }, // In the aircraft, and the amount 0 to 1.
+        across,                             // Normal, and how far along the cone, 0 to 1.
+        { name : clock, precision : high }
+    ],
+    parameters : [
+        { type : float3, name : toSun },
+        { type : float3, name : sunlight },
+        { type : float3, name : skylight }
+    ]
+}
+
+vertex {
+    void materialVertex(inout MaterialVertexInputs material) {
+        material.place = getCustom0();
+        material.across = getCustom1();
+        material.clock = getCustom2();
+    }
+}
+
+fragment {
+#define MIST_LIGHT
+#include "mist.glsl"
+
+    void material(inout MaterialInputs material) {
+        prepareMaterial(material);
+        vec3 ray = normalize(getWorldPosition() - getWorldCameraPosition());
+        float along = variable_across.w;
+        float amount = variable_place.w;
+        float facing = abs(dot(normalize(variable_across.xyz), ray));
+        highp vec3 p = variable_place.xyz;
+        float ragged = noise3(vec3(p.xy * 1.2, p.z * 1.6 - variable_clock.x * 30.0 + variable_clock.y * 7.0)) * 0.6 +
+                       noise3(vec3(p.xy * 3.1, p.z * 3.0 - variable_clock.x * 55.0)) * 0.4;
+        // It thickens to the rear and ends at once, where the shock warms the air again.
+        // Each shell ends somewhere else, so that no edge shows.
+        float end = 0.86 + 0.1 * fract(variable_clock.y * 0.618) + 0.08 * (ragged - 0.5);
+        float profile = smoothstep(0.0, 0.55, along) * (1.0 - smoothstep(end - 0.08, end, along));
+        float depth = amount * profile * mix(0.55, 1.25, ragged) * 0.11 / max(facing, 0.45);
+        depth *= smoothstep(0.0, 0.35, facing); // No lines where one looks along a shell.
+        float alpha = 1.0 - exp(-depth);
+        material.baseColor = vec4(mist_light(dot(ray, materialParams.toSun)) * alpha, alpha);
+    }
+}

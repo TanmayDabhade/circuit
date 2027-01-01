@@ -1,0 +1,89 @@
+// Mist over a wing that lifts hard in moist air, marched through a box on the wing in the axes of the aircraft. Made by
+// game/air_effects.cpp.
+material {
+    name : wing_mist,
+    apiLevel : 2,
+    shadingModel : unlit,
+    blending : transparent,
+    culling : back,
+    depthWrite : false,
+    requires : [ custom0, custom1, custom2, custom3 ],
+    variables : [
+        { name : place, precision : high }, // In the aircraft, and the amount 0 to 1.
+        { name : ray, precision : high },   // From the eye, in the same axes, not of unit length.
+        { name : front, precision : high }, // x of root and tip, z of the front edge at both.
+        { name : back, precision : high }   // z of the rear edge at both, y of the wing, time.
+    ],
+    parameters : [
+        { type : float3, name : toSun },
+        { type : float3, name : sunlight },
+        { type : float3, name : skylight }
+    ]
+}
+
+vertex {
+#include "mist.glsl"
+
+    void materialVertex(inout MaterialVertexInputs material) {
+        material.place = getCustom0();
+        material.ray = vec4(turn_back(getCustom1(), material.worldPosition.xyz - getWorldCameraPosition()), 0.0);
+        material.front = getCustom2();
+        material.back = getCustom3();
+    }
+}
+
+fragment {
+#define MIST_LIGHT
+#include "mist.glsl"
+
+    void material(inout MaterialInputs material) {
+        prepareMaterial(material);
+        const float kThick = 0.9;
+        float amount = variable_place.w;
+        float root_x = variable_front.x;
+        float span_x = variable_front.y - root_x;
+        float root_front = variable_front.z;
+        float sweep = variable_front.w - root_front;
+        float root_chord = variable_back.x - root_front;
+        float taper = variable_back.y - variable_front.w - root_chord;
+        // In the wing: across from root to tip, up from its skin in thicknesses, and metres to the rear.
+        highp vec3 p = vec3((variable_place.x - root_x) / span_x, (variable_place.y - variable_back.z) / kThick,
+                            variable_place.z);
+        highp vec3 ray = normalize(variable_ray.xyz) / vec3(span_x, kThick, 1.0);
+        // To the far side of the box.
+        highp vec3 safe = (step(0.0, ray) * 2.0 - 1.0) * max(abs(ray), vec3(1e-5));
+        highp vec3 leaves = max(-p / safe, (1.0 - p) / safe);
+        float back = root_front + max(root_chord, sweep + root_chord + taper) + 0.2 * root_chord;
+        float ends = max((root_front - p.z) / safe.z, (back - p.z) / safe.z);
+        const int kSteps = 20;
+        float stride = clamp(min(min(leaves.x, leaves.y), ends), 0.0, 20.0) / float(kSteps);
+        if (stride <= 0.0) { // Without this way out, Mesa's software renderer crashes in the loop.
+            material.baseColor = vec4(0.0);
+            return;
+        }
+
+        highp vec3 move = ray * stride;
+        highp vec3 q = p + move * fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+        float rushing = variable_back.w * 22.0;
+        float gaps = 1.0 - amount * 0.45;
+        // The less mist, the nearer it keeps to the front half and to the body.
+        vec2 ends_after = vec2(0.45 + 0.35 * amount, 0.35 + 0.6 * amount);
+        float depth = 0.0;
+        for (int i = 0; i < kSteps; ++i) {
+            float v = (q.z - root_front - sweep * q.x) / (root_chord + taper * q.x);
+            // Thin at the front edge, thickest past the middle, gone soon after the rear edge.
+            vec3 fade = smoothstep(vec3(0.03, ends_after), vec3(0.45, ends_after + vec2(0.3 + 0.1 * amount, 0.35)),
+                                   vec3(v, v, q.x));
+            float tall = 0.15 + 0.8 * clamp(v, 0.0, 1.0);
+            float over = fade.x * (1.0 - fade.y) * (1.0 - fade.z) * (1.0 - smoothstep(0.35, 1.0, q.y / tall));
+            float streaks = noise3(vec3(q.x * span_x * 3.2, q.y * 3.0, q.z * 1.1 - rushing));
+            depth += max(over - gaps * 1.15 * streaks, 0.0);
+            q += move;
+        }
+        depth *= stride * 3.6 * amount;
+        float alpha = 1.0 - exp(-depth);
+        // The light comes in world axes; the ray does too, before it was turned.
+        vec3 sight = normalize(getWorldPosition() - getWorldCameraPosition());
+        material.baseColor = vec4(mist_light(dot(sight, materialParams.toSun)) * alpha, alpha);
+    }
+}

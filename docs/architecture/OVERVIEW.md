@@ -64,6 +64,8 @@ exit code for automated runs. A damaged settings file is reported and defaults a
 - **Scenery** (`world/scenery`) is one mesh for each tile of the three finest levels, made with the tile on its worker thread and drawn
   with `shaders/scenery.mat`. Low shows the finest level (to about 2 km), balanced two (4 km), high three (7 km) and shadows. Nothing
   in `simulation/` knows of it.
+- **Effects** of the air (`game/air_effects`) are meshes that the game makes anew for each frame and `Renderer::set_effect()` shows. They
+  have no depth, so the renderer draws what one sees through in a fixed order: see `docs/reference/AIR_EFFECTS.md`.
 - **The map tablet** (`game/map_tablet`, `game/chart`) is painted on the processor too. The relief is computed for 3 ms per
   frame until the fine picture is ready, with a coarse one of the whole world in the meantime. The case, the lines of text
   and each aircraft are pictures of their own, so in steady flight only the small ones are painted, five times a second.

@@ -6,6 +6,7 @@
 #include "engine/rendering/renderer.h"
 #include "game/airfield_scene.h"
 #include "game/detail_level.h"
+#include "game/effects_layer.h"
 #include "game/landscape.h"
 #include "game/orbit_camera.h"
 #include "game/render_anchor.h"
@@ -640,6 +641,48 @@ TEST_CASE("A mesh throws a shadow only if asked to", "[rendering]") {
         return mean_color(renderer.draw_and_capture().value(), middle - 4U, middle + 4U).y;
     };
     CHECK(ground_under_a_plate(true) < 0.7F * ground_under_a_plate(false));
+}
+
+TEST_CASE("Flames, mist and smoke can be seen, and go away again", "[rendering]") {
+    rendering::Renderer renderer = make_renderer();
+    const auto plan = [] {
+        rendering::CloudLayer clouds;
+        clouds.cover = 0.6F;
+        return clouds;
+    }();
+    renderer.set_sun({0.3F, 0.8F, 0.5F});
+    REQUIRE(renderer.set_clouds(plan, resources().path("shaders")));
+    auto layer = game::EffectsLayer::load(renderer, resources(), plan);
+    REQUIRE(layer);
+    const auto jet =
+        aircraft::load_aircraft_definition(resources().path("assets/aircraft/f16c/aircraft.cfg"));
+    REQUIRE(jet);
+    const simulation::LocalFrame frame({0.3, 0.5, 0.0});
+    simulation::AircraftState state;
+    state.ecef_from_body = frame.ecef_from_local();
+    state.throttle = 1.0;
+    // Fast enough for the cone, or slower and with the nose high for all the rest.
+    const bool fast = GENERATE(true, false);
+    const double alpha_rad = fast ? 0.0 : 0.25;
+    const double speed_m_s = fast ? 340.0 : 230.0;
+    state.velocity_ecef_m_s =
+        state.ecef_from_body * (speed_m_s * glm::dvec3(0.0, -std::sin(alpha_rad), -std::cos(alpha_rad)));
+    const glm::dvec3 end_ecef_m = frame.position_to_ecef({0.0, 500.0, 0.0});
+    const std::vector<game::AirEffects::Jet> jets{
+        {0, &state, &jet.value().configuration, &jet.value().model}};
+    renderer.set_camera({glm::inverse(glm::lookAt(glm::dvec3(14.0, 508.0, 18.0), glm::dvec3(0.0, 500.0, 2.0),
+                                                  glm::dvec3(0.0, 1.0, 0.0))),
+                         glm::radians(50.0)});
+    const core::Image before = renderer.draw_and_capture().value();
+    for (int i = 60; i >= 0; --i) {
+        state.position_ecef_m = end_ecef_m - state.velocity_ecef_m_s * (i / 60.0);
+        layer.value().update(1.0 / 60.0, jets, std::nullopt, frame, 500.0);
+    }
+    const core::Image during = renderer.draw_and_capture().value();
+    // At this size the jet would be some 60 pixels long, and what it shows about as large.
+    CHECK(differing_pixels(before, during) > 500);
+    layer.value().update(60.0, {}, std::nullopt, frame, 500.0);
+    CHECK(differing_pixels(before, renderer.draw_and_capture().value()) < 20);
 }
 
 TEST_CASE("Resizing changes the size of the picture", "[rendering]") {

@@ -4,6 +4,7 @@
 #include "engine/core/resource_store.h"
 #include "engine/core/result.h"
 #include "engine/rendering/renderer.h"
+#include "game/air_effects.h"
 #include "game/multiplayer.h"
 #include "simulation/geodesy.h"
 
@@ -26,12 +27,16 @@ public:
     /// it is kept for the next pilot when one leaves.
     core::Result<void> update(std::span<const OtherPilot> pilots, const simulation::LocalFrame& frame);
 
+    /// What the air shows around them. The pilots must outlive the result.
+    void add_jets(std::span<const OtherPilot> pilots, std::vector<AirEffects::Jet>& jets) const;
+
 private:
     struct Model {
         std::string aircraft;
         std::optional<std::uint16_t> pilot;
         rendering::ModelId id;
         aircraft::ModelDefinition description;
+        simulation::AircraftConfiguration configuration;
         std::vector<rendering::NodeId> surfaces;
         std::vector<rendering::NodeId> gear;
         std::vector<rendering::NodeId> bays;

@@ -5,6 +5,7 @@
 #include "engine/core/result.h"
 #include "engine/rendering/camera_view.h"
 #include "engine/rendering/clouds.h"
+#include "engine/rendering/effect_mesh.h"
 #include "engine/rendering/graphics_quality.h"
 
 #include <filesystem>
@@ -32,6 +33,10 @@ struct OverlayId {
 /// Valid until remove_ground_mesh().
 struct GroundMeshId {
     std::size_t number;
+};
+
+struct EffectId {
+    std::size_t index;
 };
 
 struct MaterialTexture {
@@ -88,6 +93,13 @@ public:
     void set_ground_transform(GroundMeshId mesh, const glm::dmat4& render_from_mesh);
     void set_ground_visible(GroundMeshId mesh, bool visible);
     void remove_ground_mesh(GroundMeshId mesh);
+
+    /// Prepares a place for something that changes from frame to frame and that one sees through, such as
+    /// smoke.
+    EffectId add_effect(MaterialId material);
+    /// Shows it until the next call. Costs a copy of the mesh. An empty mesh shows nothing. Clouds are in
+    /// front of it if `behind_clouds`, and behind it otherwise: both have no depth that tells.
+    void set_effect(EffectId effect, const EffectMesh& mesh, bool behind_clouds = false);
 
     /// Loads a self-contained binary glTF file (.glb) and shows it.
     core::Result<ModelId> load_model(const std::filesystem::path& file);

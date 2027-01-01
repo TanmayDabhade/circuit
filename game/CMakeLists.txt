@@ -1,6 +1,9 @@
 # The parts of the game that need neither a window nor a GPU, so tests can use them.
 add_library(circuit_game_logic STATIC
     air_combat.cpp
+    air_effects.cpp
+    air_trail.cpp
+    moist_air.cpp
     circuit_guide.cpp
     cockpit_design.cpp
     cockpit_displays.cpp

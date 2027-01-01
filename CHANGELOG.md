@@ -6,6 +6,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions fol
 
 ### Added
 
+- The air shows what a jet does: a flame with bright diamonds in full afterburner, vortices from wing tips and strakes, mist over the
+  wings in hard turns, a cone of mist near the speed of sound, contrails above about 32,000 ft, and a trail of smoke behind a training
+  missile. They depend on speed, load, height and how moist the air is, so choose more clouds to see more. Other players show them too.
 - Multiplayer. On the new ONLINE page, one player hosts a game and sends the invitation, a short code, to friends, who paste it and join.
   Games in the same network are listed without one. Everybody chooses the blue or the red team. In flight there are the others'
   aircraft with moving gear and flaps, their names, their places on the map, messages (Enter to all, Y to the team, F5 to F8 for quick
