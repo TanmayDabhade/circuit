@@ -113,6 +113,8 @@ Version 0.0.1 is not tagged or released. It waits for validation on Windows.
 
 ### Changed
 
+- The cockpit of the F-16C looks more like the real one: black instrument and gear panels, a rounded hood, dark canopy beams with bolts,
+  grab rails, a socket for the stick, and handles for canopy and parachute. The throttle no longer touches the rail beside it at full power.
 - The front cockpit of the F-15E is built anew after the official manual of a simulator: a wide hood, the up-front control with six lines,
   round instruments that work (angle of attack, cabin height, clock and fuel among them), an engine monitor, blue-grey consoles with every
   panel in its place, handles in yellow and black, and a seat with a handle at each side.
