@@ -209,7 +209,7 @@ void add_buildings(core::MeshData& mesh, const std::vector<Building>& buildings)
             b.box({0, h - .45, 0}, {w, h, d}, kRoof);
             if (building.kind == Building::Kind::kOperations) {
                 for (double floor : {1.5, 5.0})
-                    for (double x = 2; x < w - 3; x += 4)
+                    for (int x = 2; x < w - 3; x += 4)
                         b.front(x, x + 2.8, floor, floor + 1.8, .03, kGlass);
                 b.text(w / 2, h - 1.8, "BASE OPS", 1., kNumber);
             } else {
@@ -217,7 +217,7 @@ void add_buildings(core::MeshData& mesh, const std::vector<Building>& buildings)
                 for (int i = 0; i < doors; ++i) {
                     const double x = w * (i + .5) / doors;
                     b.front(x - 6, x + 6, 0, h - 2, .03, kDoor);
-                    for (double y = 1; y < h - 2; y += 1)
+                    for (int y = 1; y < h - 2; y += 1)
                         b.front(x - 6, x + 6, y, y + .06, .05, kSeam);
                     b.front(x - 4, x + 4, h - 1.9, h - 1.7, .05, kLitStrip);
                 }

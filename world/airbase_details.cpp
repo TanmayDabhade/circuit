@@ -182,8 +182,8 @@ void add_airbase_details(core::MeshData& mesh, const Airfield& field, const Airp
         const double a = -building.to_m.y, b = -building.from_m.y;
         const double x = side * 342.5;
         block(mesh, {x, -.08, a + (b - a) / 2}, {25, .081, b - a}, {.28, .275, .26});
-        for (double z = a + 6; z < b; z += 6)
-            add_line(mesh, {side * 330, .012, z}, {side * 355, .012, z}, kUp, .07, kSteel);
+        for (int seam = 6; a + seam < b; seam += 6)
+            add_line(mesh, {side * 330, .012, a + seam}, {side * 355, .012, a + seam}, kUp, .07, kSteel);
         if (building.kind == Building::Kind::kTower) {
             const double z = (a + b) / 2;
             block(mesh, {361 * side, 28, z}, {.18, 5, .18}, kSteel);
@@ -199,8 +199,8 @@ void add_airbase_details(core::MeshData& mesh, const Airfield& field, const Airp
                      kWhite);
         }
     }
-    for (double z = -end + 4; z < end - 6; z += 10)
-        add_line(mesh, {320 * side, .022, z}, {320 * side, .022, z + 5}, kUp, .22, kWhite);
+    for (int dash = 4; dash < 2 * end - 6; dash += 10)
+        add_line(mesh, {320 * side, .022, dash - end}, {320 * side, .022, dash - end + 5}, kUp, .22, kWhite);
     for (int i = 0; i < field.stands; i += 4) {
         const double z =
             -layout.nodes.at(static_cast<std::size_t>(layout.stands.at(static_cast<std::size_t>(i))))
