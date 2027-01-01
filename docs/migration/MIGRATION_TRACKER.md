@@ -97,7 +97,7 @@ The game supplies standard air at the aircraft's height and keyboard levers (D8)
 The three additional profiles use `load_aircraft_configuration`. They have no visual assets. Loading one
 as a renderable aircraft is an error. Payload is selected before constructing the simulation. Fuel mass
 then decreases during the flight. Stores of the F-16C add mass, drag and
-fuel (`aircraft/stores`). The F-22A and the F-35A are new in Circuit and never were in the old simulator. The F/A-18C keeps its old flight data and got a new model, cockpit and stores. The calculations do not simulate weapon release, an uneven load or different fuel chemistry.
+fuel (`aircraft/stores`). The F-22A, the F-35A and the F-15E are new in Circuit and never were in the old simulator. The F/A-18C keeps its old flight data and got a new model, cockpit and stores. The calculations do not simulate weapon release, an uneven load or different fuel chemistry.
 
 ### Swept contact (G1)
 

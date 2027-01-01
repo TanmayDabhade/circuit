@@ -3,6 +3,7 @@ add_library(circuit_game_logic STATIC
     circuit_guide.cpp
     cockpit_design.cpp
     cockpit_displays.cpp
+    cockpit_f15e.cpp
     cockpit_f18c.cpp
     cockpit_f22a.cpp
     cockpit_f35a.cpp

@@ -57,6 +57,8 @@ const std::array kFleet{
     Known{"f22a", {-0.58F, 0.02F, -8.60F}, {0.58F, 1.32F, -5.35F}, 1.5, 2.0},
     // Navy fact file: "Mach 1.7+". It does not cruise faster than sound.
     Known{"f18c", {-0.58F, 0.22F, -7.10F}, {0.58F, 1.45F, -3.40F}, 0.9, 1.75},
+    // Fact sheet: Mach 2.5 class, which is for a clean aircraft; this one keeps its conformal tanks.
+    Known{"f15e", {-0.60F, 0.45F, -7.90F}, {0.60F, 1.80F, -4.10F}, 0.9, 2.3},
     // Fact sheet: Mach 1.6.
     Known{"f35a", {-0.58F, -0.05F, -7.80F}, {0.58F, 1.32F, -4.55F}, 0.9, 1.6},
 };
