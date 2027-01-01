@@ -15,7 +15,7 @@ flight, `--start stand` on the apron.
 ### Air combat
 
 Start in the air with `--aircraft f16c --loadout dca --start air` or take off with missiles fitted.
-Press **U** to arm and start a training pass. The opposing jet weaves ahead. Find it on the map as
+Click **MASTER ARM** or press **U** to arm and start a training pass. The opposing jet weaves ahead. Find it on the map as
 BANDIT or follow the amber brackets. **I** cycles stations. Open internal bays with **O**.
 Keep the target ahead until the green circle and acquisition tone, then press **Space** once.
 Keep tracking for radar shots. Infrared shots are autonomous after launch. A flash confirms a hit.

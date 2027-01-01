@@ -81,6 +81,9 @@ void AirCombat::step(CombatInput input, const simulation::AircraftState& pilot, 
         // Animate a launch arc. Losing a radar track commits the animation to a fly-by.
         if (!lost_ && radar_ && forward < .85 * distance_) {
             lost_ = true;
+            launch_ = missile;
+            duration_ = std::max(30, duration_ - elapsed_);
+            elapsed_ = 1;
             miss_point_ = target + course_ * glm::dvec3(220, 100, -300);
         }
         previous_missile = missile;

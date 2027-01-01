@@ -146,7 +146,7 @@ const Items& all_items() {
             {Surface::kMain, Kind::kPlate, -277.0, -190.0, 58.0, 132.0, 0.0, 1, ""},
             {Surface::kMain, Kind::kLegendKey, -288.0, -146.0, 17.0, 15.0, 0.0, 0, "A/A"},
             {Surface::kMain, Kind::kLegendKey, -265.0, -146.0, 17.0, 15.0, 0.0, 0, "A/G"},
-            {Surface::kMain, Kind::kToggle, -277.0, -182.0, 13.0, -1.0, 0.0, 0, ""},
+            {Surface::kMain, Kind::kToggle, -277.0, -182.0, 13.0, -1.0, 0.0, 0, "", true},
             {Surface::kMain, Kind::kText, -277.0, -198.0, 0.0, 3.0, 0.0, 0, "SAFE"},
             {Surface::kMain, Kind::kText, -277.0, -166.0, 0.0, 3.0, 0.0, 0, "ARM"},
             {Surface::kMain, Kind::kText, -277.0, -207.0, 0.0, 2.8, 0.0, 0, "MASTER ARM"},

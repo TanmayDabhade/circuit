@@ -120,7 +120,7 @@ const Items& all_items() {
             {Surface::kMain, Kind::kLamp, 290.0, -50.0, 36.0, 16.0, 0.0, kRedLamp, "WARNING"},
             {Surface::kMain, Kind::kLamp, 290.0, -76.0, 36.0, 14.0, 0.0, kAmberLamp, "IPP"},
             {Surface::kMain, Kind::kPlate, -190.0, -266.0, 150.0, 56.0, 0.0, 1, ""},
-            {Surface::kMain, Kind::kToggle, -235.0, -262.0, 13.0, -1.0, 0.0, 0, ""},
+            {Surface::kMain, Kind::kToggle, -235.0, -262.0, 13.0, -1.0, 0.0, 0, "", true},
             {Surface::kMain, Kind::kText, -235.0, -246.0, 0.0, 3.0, 0.0, 0, "ARM"},
             {Surface::kMain, Kind::kText, -235.0, -278.0, 0.0, 3.0, 0.0, 0, "SAFE"},
             {Surface::kMain, Kind::kText, -178.0, -246.0, 0.0, 3.0, 0.0, 0, "MASTER ARM"},

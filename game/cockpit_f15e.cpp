@@ -151,7 +151,7 @@ const Items& all_items() {
             {Surface::kMain, Kind::kLamp, 206.0, -46.0, 32.0, 12.0, 0.0, kGreenLamp, "AAI"},
             {Surface::kMain, Kind::kPlate, -290.0, -196.0, 44.0, 126.0, 0.0, 1, ""},
             {Surface::kMain, Kind::kText, -290.0, -140.0, 0.0, 3.4, 0.0, 0, "ARMT"},
-            {Surface::kMain, Kind::kToggle, -290.0, -172.0, 13.0, -1.0, 0.0, 0, ""},
+            {Surface::kMain, Kind::kToggle, -290.0, -172.0, 13.0, -1.0, 0.0, 0, "", true},
             {Surface::kMain, Kind::kText, -290.0, -156.0, 0.0, 3.0, 0.0, 0, "ARM"},
             {Surface::kMain, Kind::kText, -290.0, -188.0, 0.0, 3.0, 0.0, 0, "SAFE"},
             {Surface::kMain, Kind::kText, -290.0, -197.0, 0.0, 2.6, 0.0, 0, "MASTER ARM"},

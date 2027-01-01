@@ -487,6 +487,7 @@ core::Result<Next> WindowedGame::fly() {
     const Clock::time_point started = Clock::now();
     std::chrono::nanoseconds previous_input_time = platform::input_time();
     Next next = Next::kQuit;
+    bool arm_clicked = false;
 
     while (true) {
         // Read before polling: every key change up to this moment is then in this frame or an earlier one.
@@ -608,7 +609,9 @@ core::Result<Next> WindowedGame::fly() {
             if (target && target->gear_handle) {
                 controls.value().toggle_gear();
             } else if (target) {
-                if (const auto pressed = cockpit.press(target->item); !pressed) {
+                if (design.items[target->item].master_arm) {
+                    arm_clicked = !arm_clicked;
+                } else if (const auto pressed = cockpit.press(target->item); !pressed) {
                     return pressed.error();
                 }
             }
@@ -619,6 +622,8 @@ core::Result<Next> WindowedGame::fly() {
             core::log_debug("Simulation skipped {} ms to catch up",
                             std::chrono::duration_cast<std::chrono::milliseconds>(frame.dropped).count());
         }
+        if (in_menu)
+            arm_clicked = false;
         step_input.queue(flight_input);
         for (int step = 0; step < frame.steps; ++step) {
             const input::InputState& keys =
@@ -626,9 +631,10 @@ core::Result<Next> WindowedGame::fly() {
             commands = controls.value().next(keys);
             CombatInput combat{};
             if (jet && !options.record && !options.replay && !in_menu) {
-                combat = {keys.pressed(input::Key::kU), keys.pressed(input::Key::kI),
+                combat = {arm_clicked || keys.pressed(input::Key::kU), keys.pressed(input::Key::kI),
                           keys.pressed(input::Key::kSpace)};
             }
+            arm_clicked = false;
             const bool locked = scene.combat().locked();
             const bool away = scene.combat().flying();
             scene.step(commands, combat);
@@ -647,6 +653,10 @@ core::Result<Next> WindowedGame::fly() {
         SoundState heard = sound_state(scene.configuration(), scene.flight().simulation().state(), volume);
         heard.helmet = camera.pilot() != nullptr ? 1.0 : 0.0;
         sound.set(heard);
+
+        if (const auto shown = cockpit.show_arm(scene.combat().armed()); !shown) {
+            return shown.error();
+        }
 
         // Twice a second is quick enough to read.
         if (!in_menu && now >= next_message) {

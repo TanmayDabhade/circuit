@@ -58,6 +58,7 @@ struct CockpitItem {
     double turn_deg; ///< Counter-clockwise.
     std::uint32_t color;
     std::string_view text; ///< A bar breaks the line.
+    bool master_arm = false;
 };
 
 std::span<const CockpitItem> cockpit_items();

@@ -89,6 +89,16 @@ core::Result<void> Cockpit::release() {
     return rebuild_switches();
 }
 
+core::Result<void> Cockpit::show_arm(bool armed) {
+    for (std::size_t i = 0; i < design_->items.size(); ++i) {
+        if (design_->items[i].master_arm && positions_.clicks.at(i) != static_cast<int>(armed)) {
+            positions_.clicks.at(i) = static_cast<int>(armed);
+            return rebuild_switches();
+        }
+    }
+    return {};
+}
+
 void Cockpit::set_visible(bool visible) {
     visible_ = visible;
     renderer_->set_ground_visible(structure_, visible);

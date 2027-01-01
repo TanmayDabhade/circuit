@@ -1,4 +1,5 @@
 #include "game/air_combat.h"
+#include "game/cockpit_design.h"
 #include "game/store_meshes.h"
 #include "simulation/geodesy.h"
 #include <catch_amalgamated.hpp>
@@ -20,6 +21,16 @@ simulation::AircraftState airborne() {
 TEST_CASE("All five jets acquire a target and expend a single mounted missile", "[combat]") {
     for (auto id : {"f16c", "f18c", "f22a", "f35a", "f15e"}) {
         CAPTURE(id);
+        int switches = 0;
+        for (const auto& item : game::cockpit_design(id).items) {
+            if (item.master_arm) {
+                ++switches;
+                CHECK(item.kind == game::Kind::kToggle);
+                CHECK(game::toggle_position(item, 0) <= 0);
+                CHECK(game::toggle_position(item, 1) == 1);
+            }
+        }
+        CHECK(switches == 1);
         auto stores = aircraft::loadout_presets(aircraft::carriage_of(id)).front().loadout;
         auto state = airborne();
         game::AirCombat combat;
@@ -66,7 +77,11 @@ TEST_CASE("Lost radar track misses and mixed loads keep tanks and empty rails", 
         combat.step({}, state, stores, true, Sky{});
     combat.step({false, false, true}, state, stores, true, Sky{});
     REQUIRE(combat.flying());
+    for (int i = 0; i < 60; ++i)
+        combat.step({}, state, stores, true, Sky{});
     state.ecef_from_body = state.ecef_from_body * glm::angleAxis(2.0, glm::dvec3(0, 1, 0));
+    combat.step({}, state, stores, true, Sky{});
+    CHECK(glm::length(combat.missile - combat.previous_missile) < 20.0);
     for (int i = 0; i < 180; ++i)
         combat.step({}, state, stores, true, Sky{});
     CHECK(combat.misses() == 1);
