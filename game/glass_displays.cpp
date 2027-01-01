@@ -240,8 +240,7 @@ void draw_stores(Pen& pen, const CockpitReadings& r) {
     const aircraft::Loadout& load = r.loadout;
     const float edge = pen.half_width();
     pen.text({0.0F, -45.0F}, 4.6F, "STORES", kGreen);
-    // Nothing can be released yet, so the master arm switch stays at SAFE.
-    pen.left({-edge + 2.0F, -45.0F}, 4.0F, "SAFE", kGreen);
+    pen.left({-edge + 2.0F, -45.0F}, 4.0F, r.armed ? "ARM" : "SAFE", kGreen);
     const std::size_t half = (load.station_count() + 1) / 2;
     bool has_bays = false;
     // Left stations on the left and right ones on the right, the outermost first.
@@ -257,6 +256,7 @@ void draw_stores(Pen& pen, const CockpitReadings& r) {
             if (place.left_m * side < 0.0 || (place.left_m == 0.0 && side < 0.0)) {
                 continue;
             }
+            const int remaining = load.remaining(static_cast<aircraft::Station>(index));
             const aircraft::StoreFit& fit = load.at(static_cast<aircraft::Station>(index));
             const float y =
                 -33.0F + 66.0F / static_cast<float>(std::max<std::size_t>(half, 4)) * static_cast<float>(row);
@@ -265,8 +265,8 @@ void draw_stores(Pen& pen, const CockpitReadings& r) {
             const float x = static_cast<float>(-side) * edge * 0.52F;
             pen.text({x, y}, 3.0F, std::format("{}{}", bay ? "BAY " : "", place.name), kDim);
             pen.text({x, y + 5.0F}, 3.9F,
-                     fit.type == nullptr ? "---" : std::format("{} {}", fit.count, fit.type->name),
-                     fit.type == nullptr ? kDim : kGreen);
+                     remaining == 0 ? "---" : std::format("{} {}", remaining, fit.type->name),
+                     remaining == 0 ? kDim : kGreen);
             ++row;
         }
     }

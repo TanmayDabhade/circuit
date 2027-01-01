@@ -4,6 +4,7 @@
 
 #include "aircraft/model_pose.h"
 #include "engine/core/file.h"
+#include "engine/core/log.h"
 #include "engine/core/sha256.h"
 #include "simulation/propulsion.h"
 #include "world/sun_position.h"
@@ -64,6 +65,7 @@ core::Result<AirfieldScene> AirfieldScene::load(rendering::Renderer& renderer,
     if (!definition) {
         return definition.error();
     }
+    const auto clean = definition.value().configuration;
     definition.value().configuration =
         aircraft::with_loadout(std::move(definition.value().configuration), plan.loadout);
     const auto aircraft_bytes = core::read_file(aircraft_file);
@@ -81,6 +83,7 @@ core::Result<AirfieldScene> AirfieldScene::load(rendering::Renderer& renderer,
     }
     AirfieldScene scene(renderer, std::move(definition).value(), std::move(terrain),
                         std::move(landscape).value(), plan.airport, start.value(), std::move(flight).value());
+    scene.clean_ = clean;
     scene.aircraft_sha256_ = core::sha256_hex(aircraft_bytes.value());
     progress("the aircraft");
     if (const auto loaded = scene.load_models(aircraft_file.parent_path()); !loaded) {
@@ -99,7 +102,9 @@ core::Result<AirfieldScene> AirfieldScene::load(rendering::Renderer& renderer,
 }
 
 core::Result<void> AirfieldScene::load_models(const std::filesystem::path& folder) {
-    for (const std::filesystem::path& file : detail_files(folder / definition_.model.file)) {
+    const auto files = detail_files(folder / definition_.model.file);
+    opponent_file_ = files.back();
+    for (const std::filesystem::path& file : files) {
         const auto id = renderer_->load_model(file);
         if (!id) {
             return id.error();
@@ -135,6 +140,7 @@ core::Result<void> AirfieldScene::load_models(const std::filesystem::path& folde
 
 core::Result<void> AirfieldScene::load_stores(const core::ResourceStore& resources,
                                               const aircraft::Loadout& loadout) {
+    initial_stores_ = loadout;
     loadout_ = loadout;
     const core::MeshData mesh = store_mesh(loadout);
     if (mesh.indices.empty()) {
@@ -148,13 +154,59 @@ core::Result<void> AirfieldScene::load_stores(const core::ResourceStore& resourc
     if (!added) {
         return added.error();
     }
+    paint_ = material.value();
     stores_ = added.value();
     return {};
 }
 
-void AirfieldScene::step(const simulation::AircraftControls& controls) {
+void AirfieldScene::refresh_stores() {
+    definition_.configuration = aircraft::with_loadout(clean_, loadout_);
+    flight_.update_stores(definition_.configuration);
+    if (stores_) {
+        renderer_->remove_ground_mesh(*stores_);
+        stores_.reset();
+    }
+    const auto mesh = store_mesh(loadout_);
+    if (!mesh.indices.empty()) {
+        const auto added = renderer_->add_ground_mesh(mesh, paint_, true);
+        if (added)
+            stores_ = added.value();
+        else
+            core::log_warning("Stores: {}", added.error().message);
+    }
+}
+void AirfieldScene::step(const simulation::AircraftControls& controls, CombatInput input) {
     flight_.step(controls, ground_);
     const simulation::AircraftState& state = flight_.simulation().state();
+    if (flight_.crash())
+        combat_ = {};
+    else if (input.arm || combat_.armed()) {
+        if (input.arm && !opponent_ && !state.on_ground) {
+            const auto model = renderer_->load_model(opponent_file_);
+            if (model) {
+                opponent_ = model.value();
+                renderer_->set_model_visible(*opponent_, false);
+            } else {
+                input.arm = false;
+                core::log_warning("Target aircraft: {}", model.error().message);
+            }
+        }
+        const bool flying = combat_.flying();
+        combat_.step(input, state, loadout_, bay_opening_ >= 1.0 && bays_open_, ground_);
+        if (!flying && combat_.flying()) {
+            refresh_stores();
+            const auto added =
+                renderer_->add_ground_mesh(missile_mesh(*loadout_.at(combat_.station()).type), paint_, false);
+            if (added)
+                missile_ = added.value();
+            else
+                core::log_warning("Missile: {}", added.error().message);
+        }
+    }
+    if (missile_ && !combat_.flying()) {
+        renderer_->remove_ground_mesh(*missile_);
+        missile_.reset();
+    }
     const TowerTraffic pilot = pilot_as_traffic();
     guide_.update({pilot.position_m, pilot.height_m, glm::length(state.velocity_ecef_m_s),
                    state.gear_extension, state.on_ground,
@@ -182,6 +234,8 @@ AirfieldScene::Advice AirfieldScene::advice() const {
     if (const auto urgent = warning(situation(flight_.simulation(), ground_, flight_.has_flown()))) {
         return {std::string(describe(*urgent)), true};
     }
+    if (combat_.armed())
+        return {combat_.status(loadout_, bay_opening_ >= 1.0 && bays_open_)};
     const TowerTraffic pilot = pilot_as_traffic();
     const bool off_runway = std::abs(pilot.position_m.x) > airfield_.runway_width_m() / 2.0;
     if (pilot.on_ground &&
@@ -192,6 +246,17 @@ AirfieldScene::Advice AirfieldScene::advice() const {
 }
 
 void AirfieldScene::restart() {
+    combat_ = {};
+    bays_open_ = false;
+    bay_opening_ = 0;
+    if (missile_) {
+        renderer_->remove_ground_mesh(*missile_);
+        missile_.reset();
+    }
+    if (loadout_ != initial_stores_) {
+        loadout_ = initial_stores_;
+        refresh_stores();
+    }
     flight_.restart();
     guide_ = CircuitGuide(definition_.configuration, airfield_.length_m, airfield_.heading_rad,
                           airfield_.elevation_m);
@@ -222,6 +287,7 @@ std::optional<glm::dmat4> AirfieldScene::present(double fraction) {
     pose_ = {frame.position_to_local(state.position_ecef_m), frame.local_from_ecef() * state.ecef_from_body,
              frame.vector_to_local(state.velocity_ecef_m_s)};
     pose_model();
+    pose_combat();
     return moved;
 }
 
@@ -252,6 +318,26 @@ void AirfieldScene::move_bays(double elapsed_s) {
     bay_opening_ = std::clamp(bay_opening_ + (bays_open_ ? step : -step), 0.0, 1.0);
 }
 
+void AirfieldScene::pose_combat() {
+    const auto& frame = anchor_.frame();
+    if (opponent_) {
+        renderer_->set_model_visible(*opponent_, combat_.target_visible());
+        if (combat_.target_visible()) {
+            const auto pose = glm::translate(glm::dmat4(1), combat_position(combat_.target)) *
+                              glm::mat4_cast(frame.local_from_ecef() * combat_.attitude);
+            renderer_->set_model_transform(*opponent_, pose * aircraft::body_from_model(definition_.model));
+        }
+    }
+    if (missile_) {
+        const auto delta = frame.vector_to_local(combat_.missile - combat_.previous_missile);
+        const auto rotation = glm::length(delta) > 1e-6
+                                  ? glm::dquat(glm::dvec3(0, 0, -1), glm::normalize(delta))
+                                  : pose_.render_from_body;
+        renderer_->set_ground_transform(*missile_,
+                                        glm::translate(glm::dmat4(1), combat_position(combat_.missile)) *
+                                            glm::mat4_cast(rotation));
+    }
+}
 void AirfieldScene::pose_model() {
     const Model& model = models_.at(shown_model_);
     const glm::dmat4 render_from_body =

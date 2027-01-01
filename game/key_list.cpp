@@ -14,6 +14,7 @@ constexpr std::array<std::pair<std::string_view, std::string_view>, 19> kKeys{{
     {"G", "Landing gear"},
     {"B", "Brakes"},
     {"O", "Weapon bays open or shut"},
+    {"U, I, Space", "Air combat, cycle missile, fire"},
     {"T", "Call the tower"},
     {"M, Shift M", "Map, and its next page"},
     {"1 to 0", "Views; 9 is the cockpit"},
@@ -21,8 +22,7 @@ constexpr std::array<std::pair<std::string_view, std::string_view>, 19> kKeys{{
     {"W A S D Q E, R", "Lean the head in the cockpit; R looks ahead"},
     {"V", "Visor of the helmet up or down"},
     {"Click", "Switches and gear handle in the cockpit"},
-    {"H", "Instruments"},
-    {"F", "Fullscreen"},
+    {"H, F", "Instruments, fullscreen"},
     {"Backspace", "Start again"},
     {"Esc", "Pause and menu"},
 }};

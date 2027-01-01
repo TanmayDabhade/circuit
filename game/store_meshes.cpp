@@ -423,8 +423,8 @@ void add_small_bombs(SolidBuilder& builder, const Shape& shape, const glm::dvec3
 }
 
 /// Along a conformal tank: `end` is the middle of its lower edge, and the second row hangs on its side.
-void add_row(SolidBuilder& builder, const Shape& shape, const glm::dvec3& end,
-             const aircraft::StoreFit& fit) {
+void add_row(SolidBuilder& builder, const Shape& shape, const glm::dvec3& end, const aircraft::StoreFit& fit,
+             int remaining) {
     if (fit.rack == "BRU-61") {
         for (const double z : {-1.80, 1.80}) {
             add_small_bombs(builder, shape, end + glm::dvec3(0.0, 0.0, z));
@@ -439,7 +439,8 @@ void add_row(SolidBuilder& builder, const Shape& shape, const glm::dvec3& end,
         const glm::dvec3 hook = end + glm::dvec3(0.0, 0.0, spacing * (i - (in_row - 1) / 2.0));
         builder.set_frame(glm::translate(glm::dmat4(1.0), hook));
         builder.box({-0.05, -0.10, -0.45}, {0.05, 0.14, 0.45}, kGhost);
-        add_store(builder, shape, at(hook - glm::dvec3(0.0, 0.10 + shape.radius, 0.0), shape));
+        if (i >= fit.count - remaining)
+            add_store(builder, shape, at(hook - glm::dvec3(0.0, 0.10 + shape.radius, 0.0), shape));
         if (rows == 2) {
             const glm::dvec3 upper = hook + glm::dvec3(side * 0.05, 0.50, 0.0);
             builder.set_frame(glm::translate(glm::dmat4(1.0), upper));
@@ -450,6 +451,13 @@ void add_row(SolidBuilder& builder, const Shape& shape, const glm::dvec3& end,
 }
 
 } // namespace
+
+core::MeshData missile_mesh(const aircraft::StoreType& type) {
+    SolidBuilder builder;
+    const auto& shape = shape_of(type.name);
+    add_store(builder, shape, at(glm::dvec3(0), shape));
+    return builder.take();
+}
 
 core::MeshData store_mesh(const aircraft::Loadout& loadout) {
     SolidBuilder builder;
@@ -463,17 +471,20 @@ core::MeshData store_mesh(const aircraft::Loadout& loadout) {
             add_conformal_tanks(builder);
             continue;
         }
+        const int remaining = loadout.remaining(static_cast<aircraft::Station>(i));
         const Shape& shape = shape_of(fit.type->name);
         const glm::dvec3 end = station.hook_m;
         const double side = end.x < 0.0 ? -1.0 : 1.0;
         if (station.mounting == Mounting::kWingTip) {
-            add_store(builder, shape, at(end + glm::dvec3(side * (shape.radius + 0.02), 0.0, 0.0), shape));
+            if (remaining > 0)
+                add_store(builder, shape,
+                          at(end + glm::dvec3(side * (shape.radius + 0.02), 0.0, 0.0), shape));
             builder.set_frame(glm::translate(glm::dmat4(1.0), end));
             builder.box({-0.03, -0.02, -0.45}, {0.03, 0.02, 0.45}, kSteel); // Its hangers.
             continue;
         }
         if (station.mounting == Mounting::kRow) {
-            add_row(builder, shape, end, fit);
+            add_row(builder, shape, end, fit, remaining);
             continue;
         }
         builder.set_frame(glm::translate(glm::dmat4(1.0), end));
@@ -484,15 +495,17 @@ core::MeshData store_mesh(const aircraft::Loadout& loadout) {
             constexpr double kRail = 0.075;
             if (fit.count == 1) {
                 builder.box({-0.035, -kRail, -1.25}, {0.035, 0.02, 1.25}, kGhost);
-                add_store(builder, shape,
-                          at(end - glm::dvec3(0.0, kRail + shape.radius + 0.008, 0.0), shape));
+                if (remaining > 0)
+                    add_store(builder, shape,
+                              at(end - glm::dvec3(0.0, kRail + shape.radius + 0.008, 0.0), shape));
             } else {
                 builder.box({-0.05, -0.10, -0.55}, {0.05, 0.02, 0.55}, kSteel);
                 builder.box({-0.20, -0.10, -0.30}, {0.20, -0.05, 0.30}, kSteel);
                 for (const double x : {-0.20, 0.20}) {
                     builder.set_frame(glm::translate(glm::dmat4(1.0), end));
                     builder.box({x - 0.035, -0.16, -1.25}, {x + 0.035, -0.04, 1.25}, kGhost);
-                    add_store(builder, shape, at(end + glm::dvec3(x, -0.168 - shape.radius, 0.0), shape));
+                    if (remaining == 2 || (remaining == 1 && x > 0))
+                        add_store(builder, shape, at(end + glm::dvec3(x, -0.168 - shape.radius, 0.0), shape));
                 }
             }
         } else if (fit.rack == "BRU-61") {

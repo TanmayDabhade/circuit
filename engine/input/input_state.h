@@ -45,6 +45,8 @@ enum class Key {
     kComma,
     kPeriod,
     kH,
+    kU,
+    kI,
     kM,
     kO,
     kV,

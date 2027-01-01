@@ -23,6 +23,10 @@ struct MetalViewDeleter {
 std::optional<input::Key> key_from_scancode(SDL_Scancode code) {
     using input::Key;
     switch (code) {
+    case SDL_SCANCODE_U:
+        return Key::kU;
+    case SDL_SCANCODE_I:
+        return Key::kI;
     case SDL_SCANCODE_H:
         return Key::kH;
     case SDL_SCANCODE_M:

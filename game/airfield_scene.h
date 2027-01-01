@@ -5,6 +5,7 @@
 #include "engine/core/resource_store.h"
 #include "engine/core/result.h"
 #include "engine/rendering/renderer.h"
+#include "game/air_combat.h"
 #include "game/aircraft_pose.h"
 #include "game/circuit_guide.h"
 #include "game/cockpit_readings.h"
@@ -42,7 +43,11 @@ public:
         rendering::Renderer& renderer, const core::ResourceStore& resources, const FlightPlan& plan,
         const Progress& progress = [](std::string_view) {});
 
-    void step(const simulation::AircraftControls& controls);
+    void step(const simulation::AircraftControls& controls, CombatInput input = {});
+    const AirCombat& combat() const { return combat_; }
+    glm::dvec3 combat_position(const glm::dvec3& ecef) const {
+        return anchor_.frame().position_to_local(ecef);
+    }
     /// Puts the aircraft back to its start.
     void restart();
     /// Whether it crashed or landed.
@@ -128,6 +133,15 @@ private:
     std::size_t shown_model_ = 0;
     bool bays_open_ = false;
     double bay_opening_ = 0.0; ///< 0 shut to 1 open.
+    void refresh_stores();
+    void pose_combat();
+    AirCombat combat_;
+    aircraft::Loadout initial_stores_;
+    simulation::AircraftConfiguration clean_;
+    std::filesystem::path opponent_file_;
+    std::optional<rendering::ModelId> opponent_;
+    std::optional<rendering::GroundMeshId> missile_;
+    rendering::MaterialId paint_{};
     aircraft::Loadout loadout_;
     std::optional<rendering::GroundMeshId> stores_;
     DetailLevel detail_{0};

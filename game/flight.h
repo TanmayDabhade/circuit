@@ -30,6 +30,9 @@ public:
 
     /// Back to the start. The next flight does not depend on the last.
     void restart();
+    void update_stores(const simulation::AircraftConfiguration& c) {
+        simulation_.update_stores(c.payload_mass_kg, c.aero.cd_zero, c.response.approach_m_s);
+    }
 
     const simulation::AircraftSimulation& simulation() const { return simulation_; }
     const std::optional<CrashCause>& crash() const { return crash_; }
