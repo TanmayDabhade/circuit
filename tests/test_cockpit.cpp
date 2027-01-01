@@ -1,10 +1,13 @@
 #include "game/cockpit_design.h"
 #include "game/cockpit_displays.h"
+#include "game/cockpit_grips.h"
 #include "game/cockpit_layout.h"
+#include "game/cockpit_light.h"
 #include "game/cockpit_mesh.h"
 #include "game/cockpit_readings.h"
 #include "game/flight_cameras.h"
 #include "game/pilot_head.h"
+#include "game/solid_builder.h"
 
 #include <algorithm>
 #include <array>
@@ -13,6 +16,7 @@
 #include <glm/common.hpp>
 #include <glm/geometric.hpp>
 #include <glm/trigonometric.hpp>
+#include <glm/vector_relational.hpp>
 #include <string>
 #include <vector>
 
@@ -20,8 +24,12 @@ namespace {
 
 using namespace circuit;
 using Catch::Matchers::WithinAbs;
+using Catch::Matchers::WithinRel;
 using game::CockpitPart;
+using game::Finish;
 using game::Kind;
+using game::SkyLight;
+using game::SolidBuilder;
 using game::Surface;
 using input::Key;
 
@@ -128,6 +136,98 @@ TEST_CASE("The cockpit is built inside the fuselage", "[cockpit]") {
         CAPTURE(i);
         check_mesh(game::cockpit_part(static_cast<CockpitPart>(i)));
     }
+}
+
+TEST_CASE("A rounded box closes, faces out and stays in its size", "[cockpit]") {
+    SolidBuilder solid;
+    const glm::dvec3 low(-0.01, -0.02, -0.03);
+    const glm::dvec3 high(0.01, 0.02, 0.03);
+    solid.box(low, high, {0.5, 0.5, 0.5, 0.0, Finish::kMetal});
+    const core::MeshData mesh = solid.take();
+    double volume_m3 = 0.0;
+    for (std::size_t i = 0; i < mesh.indices.size(); i += 3) {
+        const glm::dvec3 a(mesh.positions[mesh.indices[i]]);
+        const glm::dvec3 b(mesh.positions[mesh.indices[i + 1]]);
+        const glm::dvec3 c(mesh.positions[mesh.indices[i + 2]]);
+        volume_m3 += glm::dot(a, glm::cross(b, c)) / 6.0;
+    }
+    // What the cut edges take away: triangles of round^2 / 2 along 4 times each length, round = 2.5 mm, less
+    // than that at the corners. So a positive volume in this range means closed and wound to the outside.
+    const double whole_m3 = 0.02 * 0.04 * 0.06;
+    const double edges_m3 = 4.0 * (0.02 + 0.04 + 0.06) * 0.0025 * 0.0025 / 2.0;
+    CHECK(volume_m3 < whole_m3 - edges_m3 * 0.8);
+    CHECK(volume_m3 > whole_m3 - edges_m3);
+    for (std::size_t i = 0; i < mesh.positions.size(); ++i) {
+        CHECK(glm::all(glm::lessThanEqual(glm::abs(glm::dvec3(mesh.positions[i])), high + 1e-6)));
+        CHECK(std::lround(mesh.uvs[i].x) == static_cast<long>(Finish::kMetal));
+    }
+}
+
+TEST_CASE("A cut surface stays whole and has no long edges", "[cockpit]") {
+    SolidBuilder solid;
+    solid.face({glm::dvec3(0.0), {0.5, 0.0, 0.0}, {0.5, 0.3, 0.0}, {0.0, 0.3, 0.0}}, {});
+    const core::MeshData mesh = game::divided(solid.take(), 0.05F);
+    double area_m2 = 0.0;
+    for (std::size_t i = 0; i < mesh.indices.size(); i += 3) {
+        const glm::dvec3 a(mesh.positions[mesh.indices[i]]);
+        const glm::dvec3 b(mesh.positions[mesh.indices[i + 1]]);
+        const glm::dvec3 c(mesh.positions[mesh.indices[i + 2]]);
+        area_m2 += glm::cross(b - a, c - a).z / 2.0;
+        CHECK(std::max({glm::distance(a, b), glm::distance(b, c), glm::distance(c, a)}) <= 0.05001);
+    }
+    CHECK_THAT(area_m2, WithinAbs(0.15, 1e-6)); // Single precision.
+}
+
+TEST_CASE("Less of the sky's light arrives in a corner", "[cockpit]") {
+    SolidBuilder solid;
+    solid.box({-0.5, -0.02, -0.5}, {0.5, 0.0, 0.5}, {});
+    solid.box({0.0, 0.0, -0.5}, {0.02, 0.7, 0.5}, {});
+    const core::MeshData mesh = solid.take();
+    const SkyLight light(std::array<const core::MeshData*, 1>{&mesh});
+    const glm::vec3 up(0.0F, 1.0F, 0.0F);
+    CHECK(light.at({-0.3F, 0.75F, 0.0F}, up) == 1.0);
+    // An endless wall hides half the sky from its foot. This one ends, 48 directions are few: a fifth.
+    CHECK_THAT(light.at({-0.02F, 0.0F, 0.0F}, up), WithinAbs(0.5, 0.2));
+    CHECK(light.at({-0.02F, 0.0F, 0.0F}, up) < light.at({-0.45F, 0.0F, 0.0F}, up));
+}
+
+TEST_CASE("The foot well is darker than the consoles in every aircraft", "[cockpit]") {
+    for (const game::CockpitDesign* const design :
+         {&game::f16c_cockpit(), &game::f22a_cockpit(), &game::f18c_cockpit(), &game::f35a_cockpit(),
+          &game::f15e_cockpit()}) {
+        core::MeshData mesh = design->structure();
+        SkyLight light(std::array<const core::MeshData*, 1>{&mesh});
+        light.shade(mesh);
+        double lowest = 1.0;
+        for (const glm::vec2& uv : mesh.uvs) {
+            REQUIRE(uv.y >= 0.0F);
+            REQUIRE(uv.y <= 1.0F);
+            lowest = std::min(lowest, static_cast<double>(uv.y));
+        }
+        CHECK(lowest < 0.5);
+        const auto [solid, flat] = game::separated(mesh);
+        CHECK(solid.indices.size() + flat.indices.size() == mesh.indices.size());
+        CHECK_FALSE(solid.indices.empty());
+        CHECK_FALSE(flat.indices.empty());
+    }
+}
+
+TEST_CASE("The grips have the size of a hand", "[cockpit]") {
+    const auto size_of = [](auto build) {
+        SolidBuilder solid;
+        build(solid);
+        glm::dvec3 low(1.0);
+        glm::dvec3 high(-1.0);
+        for (const glm::vec3& point : solid.take().positions) {
+            low = glm::min(low, glm::dvec3(point));
+            high = glm::max(high, glm::dvec3(point));
+        }
+        return high - low;
+    };
+    // Estimated from pictures, within a tenth: docs/reference/F16C_COCKPIT.md.
+    CHECK_THAT(size_of([](SolidBuilder& s) { game::add_stick_grip(s); }).y, WithinRel(0.19, 0.1));
+    CHECK_THAT(size_of([](SolidBuilder& s) { game::add_single_throttle(s); }).x, WithinRel(0.175, 0.1));
+    CHECK_THAT(size_of([](SolidBuilder& s) { game::add_twin_throttles(s, 0.046); }).y, WithinRel(0.125, 0.1));
 }
 
 TEST_CASE("Stick, throttle, pedals and gear handle move the way the hand does", "[cockpit]") {

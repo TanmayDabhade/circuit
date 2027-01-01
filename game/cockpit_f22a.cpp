@@ -276,8 +276,7 @@ core::MeshData structure() {
     add_seat(solid);
     add_side_stick_box(solid);
     add_pedal_rails(solid);
-    add_throttle_rail(solid);
-    darken_depths(solid.mesh());
+    add_throttle_rail(solid, 2);
     for (const CockpitItem& item : all_items().items) {
         add_static_item(solid, body_from_surface(item.surface), item);
     }

@@ -98,6 +98,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions fol
 Version 0.0.1 is not tagged or released. It waits for validation on Windows.
 
 ### Changed
+
+- The cockpits of all five jets look like real ones from close up: new stick and throttle grips with their hats, knobs, trigger and
+  lettering; an ejection seat with fleece cushions, harness, pull handle and striped safety lever; rails, bolts, ribs and wires at the
+  sides; rounded and worn edges; the grain of paint, plastic, rubber, metal, cloth and fleece; shadows inside, and dark foot wells.
 - The guide leaves 20 seconds of level flight on the runway's line before the glide path, and names headings to 5 degrees, on
   final to 1.
 - Head tracking holds back small trembling of the head and follows one to one around the middle. The chosen gain applies in full

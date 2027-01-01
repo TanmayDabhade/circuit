@@ -365,13 +365,12 @@ core::MeshData structure() {
     add_combiner(solid, glass);
     add_seat(solid);
     add_pedal_rails(solid);
-    add_throttle_rail(solid);
+    add_throttle_rail(solid, 2);
     // The boot that the stick stands in.
     solid.set_frame(glm::dmat4(1.0));
     solid.skin({ring({0.0, kCockpitFloorM, -3.31}, {0.070, 0.0, 0.0}, {0.0, 0.0, 0.070}, 4.0),
                 ring({0.0, kCockpitFloorM + 0.045, -3.31}, {0.030, 0.0, 0.0}, {0.0, 0.0, 0.030})},
                kRubber);
-    darken_depths(solid.mesh());
     for (const CockpitItem& item : all_items().items) {
         add_static_item(solid, surface_place(item.surface), item);
     }

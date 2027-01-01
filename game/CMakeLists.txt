@@ -9,6 +9,8 @@ add_library(circuit_game_logic STATIC
     cockpit_f22a.cpp
     cockpit_f35a.cpp
     cockpit_layout.cpp
+    cockpit_grips.cpp
+    cockpit_light.cpp
     cockpit_panels.cpp
     cockpit_parts.cpp
     cockpit_readings.cpp

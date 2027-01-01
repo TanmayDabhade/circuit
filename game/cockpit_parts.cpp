@@ -1,4 +1,5 @@
 #include "game/cockpit_design.h"
+#include "game/cockpit_grips.h"
 #include "game/cockpit_mesh.h"
 #include "game/cockpit_paint.h"
 #include "game/cockpit_panels.h"
@@ -37,71 +38,6 @@ glm::dmat4 about(const glm::dvec3& point, double angle_rad, const glm::dvec3& ax
 glm::dmat4 gear_hinge() {
     return glm::translate(body_from_surface(Surface::kLeftAux),
                           glm::dvec3(from_drawing(Surface::kLeftAux, 1338, 2107), -0.012));
-}
-
-void add_stick(SolidBuilder& solid) {
-    // The grip is turned 12 degrees clockwise and leans to the pilot's hand.
-    solid.set_frame(glm::rotate(at_point(kStickPivotM), glm::radians(-12.0), glm::dvec3(0.0, 1.0, 0.0)));
-    solid.skin({ring({0.0, 0.0, 0.0}, {0.027, 0.0, 0.0}, {0.0, 0.0, 0.027}),
-                ring({0.0, 0.010, 0.0}, {0.019, 0.0, 0.0}, {0.0, 0.0, 0.021}),
-                ring({0.0, 0.020, 0.0}, {0.016, 0.0, 0.0}, {0.0, 0.0, 0.020})},
-               kRubber);
-    const auto slice = [](double y, double z, double half_x, double half_z) {
-        return ring({0.0, y, z}, {half_x, 0.0, 0.0}, {0.0, 0.0, half_z}, 2.6, 24);
-    };
-    solid.skin({slice(0.018, 0.002, 0.021, 0.028), slice(0.026, 0.002, 0.022, 0.030),
-                slice(0.032, 0.001, 0.016, 0.021), slice(0.055, -0.002, 0.0165, 0.022),
-                slice(0.078, -0.004, 0.0155, 0.021), slice(0.096, -0.006, 0.0165, 0.023),
-                slice(0.110, -0.008, 0.021, 0.029), slice(0.126, -0.009, 0.0225, 0.031),
-                slice(0.136, -0.009, 0.020, 0.028), slice(0.141, -0.009, 0.012, 0.018)},
-               kDarkGray);
-    // Trigger and paddle.
-    solid.rod({{0.0, 0.104, -0.036}, {0.0, 0.095, -0.040}, {0.0, 0.083, -0.036}, {0.0, 0.076, -0.028}},
-              0.0035, kMetal);
-    solid.box({-0.004, 0.028, -0.031}, {0.004, 0.056, -0.027}, kDarkMetal);
-    // Head: trim hat in the middle, weapon release on the left, the other hats on the side of the thumb.
-    const auto hat = [&](const glm::dvec3& place, const glm::dvec3& out, const Paint& paint, double radius) {
-        solid.rod({place, place + out * 0.007}, 0.003, kBlack);
-        solid.rod({place + out * 0.007, place + out * 0.0105}, radius, paint, 14);
-    };
-    const glm::dvec3 up(0.0, 1.0, 0.0);
-    hat({0.003, 0.139, -0.013}, up, kKnobGray, 0.0062);
-    hat({-0.013, 0.135, -0.004}, glm::normalize(glm::dvec3(-0.4, 1.0, 0.2)), kRed, 0.0050);
-    const glm::dvec3 thumb = glm::normalize(glm::dvec3(-1.0, 0.25, 0.55));
-    hat({-0.017, 0.124, 0.006}, thumb, kKnobGray, 0.0058);
-    hat({-0.013, 0.106, 0.006}, thumb, kKnobGray, 0.0055);
-    hat({-0.004, 0.120, 0.019}, glm::normalize(glm::dvec3(-0.2, 0.2, 1.0)), kKnobGray, 0.0052);
-}
-
-void add_throttle(SolidBuilder& solid) {
-    const glm::dvec3 foot(-0.505, 0.486, -3.03);
-    solid.set_frame(at_point(foot));
-    solid.box({-0.009, 0.0, -0.022}, {0.009, 0.004, 0.022}, kMetal);
-    solid.skin({ring({0.0, 0.002, 0.0}, {0.006, 0.0, 0.0}, {0.0, 0.0, 0.016}, 4.0),
-                ring({0.010, 0.030, 0.0}, {0.007, 0.0, 0.0}, {0.0, 0.0, 0.015}, 4.0),
-                ring({0.034, 0.058, 0.0}, {0.010, 0.0, 0.0}, {0.0, 0.0, 0.016}, 4.0)},
-               kDarkGray);
-    // The grip lies across, sloping down towards the wall, thicker where the palm rests.
-    const glm::dvec3 axis = glm::normalize(glm::dvec3(1.0, 0.30, 0.0));
-    const glm::dvec3 up(-axis.y, axis.x, 0.0);
-    const auto slice = [&](double along, double half_up, double half_z, double z) {
-        return ring(glm::dvec3(0.050, 0.074, z) + axis * along, up * half_up, {0.0, 0.0, half_z}, 2.6, 24);
-    };
-    solid.skin({slice(-0.034, 0.010, 0.014, 0.0), slice(-0.028, 0.017, 0.023, 0.0),
-                slice(-0.004, 0.021, 0.030, 0.002), slice(0.022, 0.021, 0.031, 0.003),
-                slice(0.044, 0.019, 0.028, 0.0), slice(0.052, 0.012, 0.019, 0.0)},
-               kDarkGray);
-    // Under the thumb, on the inner end: speed brake, radio, cursor. Range knob on the outer side.
-    const glm::dvec3 end = glm::dvec3(0.050, 0.074, 0.0) + axis * 0.051;
-    const auto button = [&](double z, double height, double radius, const Paint& paint) {
-        const glm::dvec3 base = end + up * height + glm::dvec3(0.0, 0.0, z);
-        solid.rod({base, base + axis * 0.007}, radius, paint, 14);
-    };
-    button(-0.012, 0.004, 0.0060, kKnobGray);
-    button(0.003, 0.007, 0.0052, kKnobGray);
-    button(0.014, -0.002, 0.0048, kMetal);
-    button(-0.002, -0.008, 0.0040, kRed);
-    solid.rod({{0.054, 0.086, -0.028}, {0.054, 0.088, -0.037}}, 0.009, kKnobGray, 16);
 }
 
 void add_gear_handle(SolidBuilder& solid) {
@@ -338,10 +274,13 @@ core::MeshData cockpit_part(CockpitPart part) {
     SolidBuilder solid;
     switch (part) {
     case CockpitPart::kStick:
-        add_stick(solid);
+        // Turned 12 degrees to the pilot's hand.
+        solid.set_frame(glm::rotate(at_point(kStickPivotM), glm::radians(-12.0), glm::dvec3(0.0, 1.0, 0.0)));
+        add_stick_grip(solid);
         break;
     case CockpitPart::kThrottle:
-        add_throttle(solid);
+        solid.set_frame(at_point({-0.505, 0.486, -3.03}));
+        add_single_throttle(solid);
         break;
     case CockpitPart::kGearHandle:
         add_gear_handle(solid);

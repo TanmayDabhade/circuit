@@ -11,6 +11,7 @@
 #include <glm/ext/matrix_transform.hpp>
 #include <glm/geometric.hpp>
 #include <glm/trigonometric.hpp>
+#include <utility>
 
 namespace circuit::game {
 namespace {
@@ -147,8 +148,11 @@ void add_side_equipment(SolidBuilder& solid) {
 
 } // namespace
 
+void add_fittings(SolidBuilder& solid, std::span<const TubStation> stations);
+
 void add_tub(SolidBuilder& solid, std::span<const TubStation> stations) {
     solid.set_frame(glm::dmat4(1.0));
+    solid.set_casts_shadow(false);
     // Side walls from the sill down to the floor, and the floor.
     for (const double side : {-1.0, 1.0}) {
         std::vector<std::vector<glm::dvec3>> rings;
@@ -168,6 +172,7 @@ void add_tub(SolidBuilder& solid, std::span<const TubStation> stations) {
             }
         }
     }
+    solid.set_casts_shadow(true);
     const TubStation& front = stations.front();
     solid.face({glm::dvec3(-front.wall_half_m, kFloorM, front.z_m),
                 {front.wall_half_m, kFloorM, front.z_m},
@@ -178,7 +183,14 @@ void add_tub(SolidBuilder& solid, std::span<const TubStation> stations) {
     // Strips on the floor, for the heels.
     for (const double x : {-kPedalApartM, kPedalApartM}) {
         solid.box({x - 0.06, kFloorM, -3.85}, {x + 0.06, kFloorM + 0.004, -3.25}, kRubber);
+        for (int i = 0; i < 24; ++i) {
+            const double z = -3.84 + 0.025 * i;
+            solid.box({x - 0.055, kFloorM + 0.0035, z}, {x + 0.055, kFloorM + 0.0065, z + 0.010}, kRubber);
+        }
     }
+    solid.set_casts_shadow(false);
+    add_fittings(solid, stations);
+    solid.set_casts_shadow(true);
 }
 
 void add_console_bodies(SolidBuilder& solid) {
@@ -288,74 +300,250 @@ void add_combiner(SolidBuilder& solid, const HudGlass& glass) {
 
 void add_seat(SolidBuilder& solid) {
     // ACES II: 20 inches wide at the seat, 16 at the back, whose rails lean 30 degrees. The rest is
-    // estimated.
+    // estimated from pictures.
     constexpr double kHalfSeatM = 0.254;
     constexpr double kHalfBackM = 0.203;
     solid.set_frame(glm::dmat4(1.0));
     for (const double side : {-1.0, 1.0}) {
         const double outer = side * kHalfSeatM;
-        const double inner = side * (kHalfSeatM - 0.03);
-        const std::vector<glm::dvec3> profile{{0.0, kFloorM + 0.02, -3.13},
-                                              {0.0, 0.53, -3.17},
-                                              {0.0, 0.56, -3.05},
-                                              {0.0, 0.60, -2.70},
-                                              {0.0, kFloorM + 0.02, -2.55}};
-        std::vector<std::vector<glm::dvec3>> rings;
-        for (const double x : {std::min(outer, inner), std::max(outer, inner)}) {
-            std::vector<glm::dvec3> one;
-            one.reserve(profile.size());
-            for (const glm::dvec3& point : profile) {
-                one.emplace_back(x, point.y, point.z);
-            }
-            rings.push_back(one);
-        }
-        for (std::size_t j = 0; j < profile.size(); ++j) {
-            const std::size_t k = (j + 1) % profile.size();
-            solid.skin({{rings[0][j], rings[0][k]}, {rings[1][j], rings[1][k]}}, kSeatGray, false);
-        }
-        for (const auto& one : rings) {
-            solid.skin({{one[0], one[1], one[2]}, {one[4], one[3], one[2]}}, kSeatGray, false);
+        const double inner = side * (kHalfSeatM - 0.022);
+        // The side of the bucket, seen from the right: x to the front, y up.
+        solid.set_frame(glm::dmat4(glm::dvec4(0.0, 0.0, -1.0, 0.0), glm::dvec4(0.0, 1.0, 0.0, 0.0),
+                                   glm::dvec4(1.0, 0.0, 0.0, 0.0), glm::dvec4(0.0, 0.0, 0.0, 1.0)));
+        solid.plate({{2.55, kFloorM + 0.02},
+                     {3.13, kFloorM + 0.02},
+                     {3.165, 0.47},
+                     {3.170, 0.525},
+                     {3.155, 0.545},
+                     {3.05, 0.560},
+                     {2.88, 0.580},
+                     {2.70, 0.600}},
+                    std::min(outer, inner), std::max(outer, inner), kSeatGray);
+        solid.set_frame(glm::dmat4(1.0));
+        // Folded edge along its top, worn by every boot that climbed in.
+        solid.rod({{side * 0.243, 0.470, -3.166},
+                   {side * 0.243, 0.527, -3.170},
+                   {side * 0.243, 0.547, -3.153},
+                   {side * 0.243, 0.562, -3.05},
+                   {side * 0.243, 0.582, -2.88},
+                   {side * 0.243, 0.602, -2.70}},
+                  0.0125, kSeatGray, 14);
+        for (int i = 0; i < 6; ++i) {
+            solid.rod({{side * 0.243, 0.5735 + 0.0115 * (i - 1), -2.97 + 0.075 * (i - 1)},
+                       {side * 0.243, 0.5775 + 0.0115 * (i - 1), -2.9695 + 0.075 * (i - 1)}},
+                      0.0042, kMetal, 8);
         }
     }
-    solid.box({-0.225, kFloorM + 0.02, -3.12}, {0.225, 0.46, -2.72}, kSeatGray);
-    // Cushion, a little higher in front.
-    solid.skin({ring({0.0, 0.49, -3.145}, {0.215, 0.0, 0.0}, {0.0, 0.028, 0.0}, 5.0, 28),
-                ring({0.0, 0.50, -3.11}, {0.222, 0.0, 0.0}, {0.0, 0.042, 0.0}, 5.0, 28),
-                ring({0.0, 0.475, -2.95}, {0.222, 0.0, 0.0}, {0.0, 0.045, 0.0}, 5.0, 28),
-                ring({0.0, 0.455, -2.78}, {0.222, 0.0, 0.0}, {0.0, 0.045, 0.0}, 5.0, 28)},
-               kCushion);
+    solid.box({-0.232, kFloorM + 0.02, -3.12}, {0.232, 0.46, -2.72}, kSeatGray);
+    // The survival kit's lid in front, and the wool on top: two long pads for the thighs, a dip between them.
+    solid.box({-0.228, 0.40, -3.160}, {0.228, 0.462, -3.10}, kSeatGray);
+    for (const double side : {-1.0, 1.0}) {
+        solid.loft({{{side * 0.112, 0.470, -3.168}, {0.060, 0.0, 0.0}, {0.0, 0.010, 0.0}, 2.6},
+                    {{side * 0.114, 0.487, -3.160}, {0.106, 0.0, 0.0}, {0.0, 0.032, 0.0}, 3.2},
+                    {{side * 0.114, 0.496, -3.110}, {0.115, 0.0, 0.0}, {0.0, 0.046, 0.0}, 3.0},
+                    {{side * 0.114, 0.482, -2.990}, {0.116, 0.0, 0.0}, {0.0, 0.046, 0.0}, 2.8},
+                    {{side * 0.114, 0.464, -2.860}, {0.116, 0.0, 0.0}, {0.0, 0.044, 0.0}, 2.8},
+                    {{side * 0.114, 0.458, -2.760}, {0.114, 0.0, 0.0}, {0.0, 0.040, 0.0}, 2.8}},
+                   kCushion, 4, 36);
+    }
     // The back, along its rails.
     const glm::dmat4 back = glm::rotate(glm::translate(glm::dmat4(1.0), glm::dvec3(0.0, 0.45, -2.80)),
                                         glm::radians(30.0), glm::dvec3(1.0, 0.0, 0.0));
     solid.set_frame(back);
     solid.box({-kHalfBackM, 0.0, 0.03}, {kHalfBackM, 0.74, 0.12}, kSeatGray);
-    solid.skin({ring({0.0, 0.05, 0.0}, {0.19, 0.0, 0.0}, {0.0, 0.0, 0.03}, 5.0, 28),
-                ring({0.0, 0.25, -0.012}, {0.195, 0.0, 0.0}, {0.0, 0.0, 0.045}, 5.0, 28),
-                ring({0.0, 0.55, 0.0}, {0.19, 0.0, 0.0}, {0.0, 0.0, 0.035}, 5.0, 28)},
-               kCushion);
-    // Parachute container with the headrest.
-    solid.skin({ring({0.0, 0.60, 0.045}, {0.19, 0.0, 0.0}, {0.0, 0.0, 0.075}, 6.0, 28),
-                ring({0.0, 0.80, 0.035}, {0.185, 0.0, 0.0}, {0.0, 0.0, 0.085}, 6.0, 28),
-                ring({0.0, 0.92, 0.055}, {0.15, 0.0, 0.0}, {0.0, 0.0, 0.055}, 6.0, 28)},
-               kCushion);
+    for (const auto& [low, high] : {std::pair{0.030, 0.275}, std::pair{0.285, 0.590}}) {
+        const double middle = (low + high) / 2.0;
+        solid.loft({{{0.0, low, 0.010}, {0.165, 0.0, 0.0}, {0.0, 0.0, -0.012}, 3.5},
+                    {{0.0, low + 0.018, 0.000}, {0.192, 0.0, 0.0}, {0.0, 0.0, -0.036}, 3.2},
+                    {{0.0, middle, -0.006}, {0.196, 0.0, 0.0}, {0.0, 0.0, -0.046}, 3.0},
+                    {{0.0, high - 0.018, 0.000}, {0.192, 0.0, 0.0}, {0.0, 0.0, -0.036}, 3.2},
+                    {{0.0, high, 0.010}, {0.165, 0.0, 0.0}, {0.0, 0.0, -0.012}, 3.5}},
+                   kCushion, 4, 36);
+    }
+    // Parachute container with the headrest, and the pads on both sides of the head.
+    constexpr Paint kContainer{0.055, 0.060, 0.050, 0.0, Finish::kCloth};
+    solid.loft({{{0.0, 0.595, 0.045}, {0.180, 0.0, 0.0}, {0.0, 0.0, -0.060}, 6.0},
+                {{0.0, 0.625, 0.042}, {0.190, 0.0, 0.0}, {0.0, 0.0, -0.078}, 6.0},
+                {{0.0, 0.800, 0.035}, {0.185, 0.0, 0.0}, {0.0, 0.0, -0.085}, 6.0},
+                {{0.0, 0.900, 0.050}, {0.160, 0.0, 0.0}, {0.0, 0.0, -0.065}, 6.0},
+                {{0.0, 0.925, 0.060}, {0.140, 0.0, 0.0}, {0.0, 0.0, -0.045}, 6.0}},
+               kContainer, 3, 36);
+    solid.loft({{{0.0, 0.690, -0.046}, {0.085, 0.0, 0.0}, {0.0, 0.0, -0.010}, 4.0},
+                {{0.0, 0.705, -0.050}, {0.100, 0.0, 0.0}, {0.0, 0.0, -0.022}, 4.0},
+                {{0.0, 0.830, -0.050}, {0.098, 0.0, 0.0}, {0.0, 0.0, -0.022}, 4.0},
+                {{0.0, 0.845, -0.044}, {0.084, 0.0, 0.0}, {0.0, 0.0, -0.010}, 4.0}},
+               Paint{0.030, 0.031, 0.030, 0.0, Finish::kRubber}, 3, 32);
     for (const double side : {-1.0, 1.0}) {
         solid.box({side * 0.215 - 0.012, -0.12, 0.10}, {side * 0.215 + 0.012, 0.95, 0.135}, kMetal);
-        // Shoulder straps.
-        solid.box({side * 0.085 - 0.022, 0.12, -0.062}, {side * 0.085 + 0.022, 0.62, -0.056}, kStrap);
+        // Shoulder straps with their adjusters, over the back and down to the lap belt.
+        const auto strap = [&](const std::vector<glm::dvec3>& path, double half_m) {
+            std::vector<std::vector<glm::dvec3>> rings;
+            rings.reserve(path.size());
+            for (const glm::dvec3& at : path) {
+                rings.push_back(ring(at, {half_m, 0.0, 0.0}, {0.0, 0.0, -0.0016}, 8.0, 16));
+            }
+            solid.skin(rings, kStrap);
+        };
+        strap({{side * 0.070, 0.690, -0.072},
+               {side * 0.078, 0.620, -0.058},
+               {side * 0.085, 0.560, -0.048},
+               {side * 0.090, 0.440, -0.056},
+               {side * 0.095, 0.300, -0.052},
+               {side * 0.100, 0.180, -0.056},
+               {side * 0.105, 0.090, -0.058}},
+              0.0225);
+        solid.box({side * 0.090 - 0.030, 0.425, -0.066}, {side * 0.090 + 0.030, 0.431, -0.056}, kMetal);
+        solid.box({side * 0.090 - 0.030, 0.455, -0.066}, {side * 0.090 + 0.030, 0.461, -0.056}, kMetal);
+        for (const double x : {-0.0285, 0.0285}) {
+            solid.box({side * 0.090 + x - 0.0022, 0.425, -0.066}, {side * 0.090 + x + 0.0022, 0.461, -0.056},
+                      kMetal);
+        }
     }
-    // Ejection handle between the legs.
     solid.set_frame(glm::dmat4(1.0));
-    solid.rod({{-0.012, 0.50, -3.165},
-               {-0.03, 0.56, -3.175},
-               {-0.034, 0.60, -3.18},
-               {-0.02, 0.622, -3.183},
-               {0.02, 0.622, -3.183},
-               {0.034, 0.60, -3.18},
-               {0.03, 0.56, -3.175},
-               {0.012, 0.50, -3.165}},
-              0.0065, kYellow);
-    // Safety lever on the left.
-    solid.rod({{-0.24, 0.55, -3.10}, {-0.24, 0.63, -3.13}}, 0.006, kYellow);
+    // The lap belt lies open on the wool, a buckle at each end.
+    for (const double side : {-1.0, 1.0}) {
+        const std::array<glm::dvec3, 5> middle{{{side * 0.226, 0.520, -2.830},
+                                                {side * 0.190, 0.523, -2.865},
+                                                {side * 0.140, 0.529, -2.900},
+                                                {side * 0.095, 0.531, -2.925},
+                                                {side * 0.060, 0.525, -2.940}}};
+        std::vector<std::vector<glm::dvec3>> rings;
+        for (std::size_t i = 0; i < middle.size(); ++i) {
+            const glm::dvec3 along =
+                glm::normalize(middle.at(std::min(i + 1, middle.size() - 1)) - middle.at(i == 0 ? 0 : i - 1));
+            const glm::dvec3 width = glm::normalize(glm::cross(along, glm::dvec3(0.0, 1.0, 0.0)));
+            rings.push_back(ring(middle.at(i), width * 0.0215, glm::cross(width, along) * 0.0016, 8.0, 16));
+        }
+        solid.skin(rings, kStrap);
+        solid.set_frame(glm::rotate(glm::translate(glm::dmat4(1.0), glm::dvec3(side * 0.050, 0.527, -2.945)),
+                                    side * -0.45, glm::dvec3(0.0, 1.0, 0.0)));
+        solid.box({-0.022, 0.0, -0.026}, {0.022, 0.0070, 0.026}, kMetal);
+        solid.box({-0.013, 0.0068, -0.016}, {0.013, 0.0095, 0.012}, kDarkMetal);
+        solid.set_frame(glm::dmat4(1.0));
+    }
+    // Ejection handle between the legs: a wide flat loop on a stem, striped.
+    constexpr Paint kHandle{0.70, 0.40, 0.015, 0.0, Finish::kPolymer};
+    solid.loft({{{0.0, 0.470, -3.168}, {0.016, 0.0, 0.0}, {0.0, 0.0, 0.0060}, 4.0},
+                {{0.0, 0.530, -3.180}, {0.012, 0.0, 0.0}, {0.0, 0.0, 0.0050}, 4.0},
+                {{0.0, 0.578, -3.186}, {0.011, 0.0, 0.0}, {0.0, 0.0, 0.0050}, 4.0}},
+               kHandle, 4, 24);
+    const std::array<glm::dvec3, 12> loop{{{0.0, 0.578, -3.186},
+                                           {-0.040, 0.578, -3.186},
+                                           {-0.062, 0.584, -3.187},
+                                           {-0.071, 0.600, -3.189},
+                                           {-0.064, 0.617, -3.192},
+                                           {-0.040, 0.624, -3.193},
+                                           {0.0, 0.626, -3.193},
+                                           {0.040, 0.624, -3.193},
+                                           {0.064, 0.617, -3.192},
+                                           {0.071, 0.600, -3.189},
+                                           {0.062, 0.584, -3.187},
+                                           {0.040, 0.578, -3.186}}};
+    std::vector<SolidBuilder::Section> sections;
+    for (std::size_t i = 0; i <= loop.size(); ++i) {
+        const glm::dvec3 along =
+            glm::normalize(loop.at((i + 1) % loop.size()) - loop.at((i + loop.size() - 1) % loop.size()));
+        const glm::dvec3 flat(0.0, 0.0, 0.0085);
+        sections.push_back(
+            {loop.at(i % loop.size()), flat, glm::normalize(glm::cross(along, flat)) * 0.0045, 3.0});
+    }
+    solid.loft(sections, kHandle, 5, 16);
+    for (const double x : {-0.034, -0.017, 0.0, 0.017, 0.034}) {
+        solid.box({x - 0.0042, 0.6205 - 9.0 * x * x * 0.2, -3.2022},
+                  {x + 0.0042, 0.6308 - 9.0 * x * x * 0.2, -3.1838}, kBlack);
+    }
+    // Safety lever on the left: a flat striped blade.
+    for (int i = 0; i < 6; ++i) {
+        solid.loft(
+            {{{-0.243, 0.574 + 0.0150 * i, -3.095 - 0.0055 * i}, {0.0038, 0.0, 0.0}, {0.0, 0.0, 0.0110}, 5.0},
+             {{-0.243, 0.5886 + 0.0150 * i, -3.1004 - 0.0055 * i},
+              {0.0038, 0.0, 0.0},
+              {0.0, 0.0, 0.0110},
+              5.0}},
+            i % 2 == 0 ? kHandle : kBlack, 1, 16);
+    }
+}
+
+/// What makes the sides of a real one busy: the bolted rail of the canopy, ribs, and wires in their clamps.
+void add_fittings(SolidBuilder& solid, std::span<const TubStation> stations) {
+    solid.set_frame(glm::dmat4(1.0));
+    // A point on the wall, `share` of the way from the knee (0) up to the sill (1), a little inside it.
+    const auto on_wall = [&](double side, double z, double share, double inside) {
+        std::size_t i = 0;
+        while (i + 2 < stations.size() && stations[i + 1].z_m < z) {
+            ++i;
+        }
+        const TubStation& a = stations[i];
+        const TubStation& b = stations[i + 1];
+        const double t = std::clamp((z - a.z_m) / (b.z_m - a.z_m), 0.0, 1.0);
+        const double sill = glm::mix(a.sill_half_m, b.sill_half_m, t) + 0.004;
+        const double height = glm::mix(a.sill_height_m, b.sill_height_m, t) - 0.03;
+        const double wall = glm::mix(a.wall_half_m, b.wall_half_m, t);
+        return glm::dvec3(side * (glm::mix(wall, sill, share) - inside), glm::mix(0.46, height, share), z);
+    };
+    constexpr double kFront = -3.95;
+    constexpr double kRear = -2.10;
+    for (const double side : {-1.0, 1.0}) {
+        std::vector<glm::dvec3> lower;
+        std::vector<glm::dvec3> upper;
+        for (int i = 0; i <= 24; ++i) {
+            const double z = kFront + (kRear - kFront) * i / 24.0;
+            upper.push_back(on_wall(side, z, 1.0, 0.004) + glm::dvec3(0.0, 0.026, 0.0));
+            lower.push_back(on_wall(side, z, 1.0, 0.010) - glm::dvec3(0.0, 0.004, 0.0));
+        }
+        solid.rod(upper, 0.0060, kRubber, 10); // The seal that the canopy closes on.
+        solid.rod(lower, 0.0070, kSeatGray, 10);
+        for (int i = 0; i < 31; ++i) {
+            const glm::dvec3 at = on_wall(side, kFront + 0.06 * i, 1.0, 0.003) + glm::dvec3(0.0, 0.011, 0.0);
+            solid.rod({at, at - glm::dvec3(side * 0.0035, 0.0, 0.0)}, 0.0042, kMetal, 6);
+        }
+        // Ribs of the fuselage, and between them the wires.
+        for (const double z : {-3.58, -3.30, -3.02, -2.74, -2.46, -2.20}) {
+            solid.loft({{on_wall(side, z, 0.0, 0.003), {0.0, 0.0, 0.009}, {0.006, 0.0, 0.0}, 6.0},
+                        {on_wall(side, z, 0.95, 0.003), {0.0, 0.0, 0.009}, {0.006, 0.0, 0.0}, 6.0}},
+                       kPanelGray, 2, 16);
+        }
+        constexpr std::array<Paint, 4> kWires{{{0.010, 0.010, 0.011, 0.0, Finish::kRubber},
+                                               {0.16, 0.15, 0.12, 0.0, Finish::kCloth},
+                                               {0.010, 0.010, 0.011, 0.0, Finish::kRubber},
+                                               {0.045, 0.050, 0.055, 0.0, Finish::kCloth}}};
+        for (std::size_t wire = 0; wire < kWires.size(); ++wire) {
+            const double share = 0.44 + 0.085 * static_cast<double>(wire);
+            const double radius = wire == 1 ? 0.0052 : 0.0036;
+            std::vector<glm::dvec3> path;
+            for (int i = 0; i <= 36; ++i) {
+                const double z = -3.62 + 1.40 * i / 36.0;
+                // Clamped at every second rib and slack between.
+                const double slack =
+                    0.05 * std::sin((z + 3.58) / 0.28 * 3.14159) * (wire % 2 == 0 ? 1.0 : 0.5);
+                path.push_back(on_wall(side, z, share + slack, 0.016));
+            }
+            solid.rod(path, radius, kWires.at(wire), 8);
+        }
+        for (const double z : {-3.58, -3.30, -3.02, -2.74, -2.46}) {
+            solid.loft({{on_wall(side, z, 0.38, 0.014), {0.0, 0.0, 0.0055}, {0.0085, 0.0, 0.0}, 4.0},
+                        {on_wall(side, z, 0.76, 0.014), {0.0, 0.0, 0.0055}, {0.0085, 0.0, 0.0}, 4.0}},
+                       kMetal, 2, 16);
+        }
+    }
+    // Rivets and a stiffener along the inner sides of the consoles, and screws in the floor.
+    for (const double side : {-1.0, 1.0}) {
+        const double x = side * (kConsoleInnerM - 0.001);
+        for (int i = 0; i < 16; ++i) {
+            const double z = kConsoleFrontM + 0.02 + 0.054 * i;
+            for (const double y : {0.455, 0.285}) {
+                solid.rod({{x, y, z}, {x - side * 0.0022, y, z}}, 0.0034, kMetal, 6);
+            }
+        }
+        solid.box({std::min(x, x - side * 0.006), 0.365, kConsoleFrontM + 0.01},
+                  {std::max(x, x - side * 0.006), 0.380, kConsoleRearM}, kPanelGray);
+    }
+    for (const double x : {-0.13, 0.13}) {
+        for (int i = 0; i < 9; ++i) {
+            const double z = -3.90 + 0.08 * i;
+            solid.rod({{x, kFloorM, z}, {x, kFloorM + 0.002, z}}, 0.0045, kMetal, 6);
+        }
+    }
 }
 
 void add_side_stick_box(SolidBuilder& solid) {
@@ -380,20 +568,6 @@ void add_pedal_rails(SolidBuilder& solid) {
     solid.rod({{-0.25, 0.315, -4.06}, {0.25, 0.315, -4.06}}, 0.014, kLightGray);
 }
 
-void darken_depths(core::MeshData& mesh) {
-    for (std::size_t i = 0; i < mesh.positions.size(); ++i) {
-        const glm::dvec3 at(mesh.positions[i]);
-        // How far below the edge of the opening, and how far under the instrument panel.
-        const double depth = std::clamp((0.56 - at.y) / 0.31, 0.0, 1.0);
-        const double under = std::clamp((-3.36 - at.z) / 0.25, 0.0, 1.0) * (at.y < 0.84 ? 1.0 : 0.0);
-        const double light = (1.0 - 0.45 * depth) * (1.0 - 0.65 * under);
-        glm::u8vec4& color = mesh.colors[i];
-        for (int channel = 0; channel < 3; ++channel) {
-            color[channel] = static_cast<std::uint8_t>(std::lround(color[channel] * light));
-        }
-    }
-}
-
 core::MeshData cockpit_structure() {
     SolidBuilder solid;
     add_tub(solid, kStations);
@@ -404,7 +578,6 @@ core::MeshData cockpit_structure() {
     add_head_up_display(solid);
     add_seat(solid);
     add_side_equipment(solid);
-    darken_depths(solid.mesh());
     add_panels(solid);
     return solid.take();
 }

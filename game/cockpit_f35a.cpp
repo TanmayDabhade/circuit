@@ -249,8 +249,7 @@ core::MeshData structure() {
     add_seat(solid);
     add_side_stick_box(solid);
     add_pedal_rails(solid);
-    add_throttle_rail(solid);
-    darken_depths(solid.mesh());
+    add_throttle_rail(solid, 1);
     for (const CockpitItem& item : all_items().items) {
         add_static_item(solid, body_from_surface(item.surface), item);
     }
@@ -259,8 +258,11 @@ core::MeshData structure() {
 }
 
 core::MeshData part(CockpitPart part) {
-    // One engine and one throttle, as in the F-16C.
-    return moved(part == CockpitPart::kThrottle ? cockpit_part(part) : glass_part(part), kToF35);
+    if (part != CockpitPart::kThrottle) {
+        return moved(glass_part(part), kToF35);
+    }
+    // One engine and one throttle, as in the F-16C, but its foot stands in the slot of the rail.
+    return moved(cockpit_part(part), glm::translate(kToF35, glm::dvec3(0.045, 0.0, 0.0)));
 }
 
 PartPose pose(CockpitPart part, const CockpitReadings& readings, double local_time_h) {

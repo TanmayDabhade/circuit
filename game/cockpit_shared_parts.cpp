@@ -1,37 +1,19 @@
+#include "game/cockpit_grips.h"
 #include "game/cockpit_paint.h"
 #include "game/cockpit_panels.h"
 #include "game/cockpit_pieces.h"
 
 #include <array>
 #include <glm/ext/matrix_transform.hpp>
-#include <tuple>
+#include <glm/trigonometric.hpp>
+#include <utility>
+#include <vector>
 
 namespace circuit::game {
 namespace {
 
 constexpr glm::dvec2 kGearHandleMm{-32.0, 262.0};
 constexpr std::array<glm::dvec2, 3> kGearLightsMm{{{-85.0, 290.0}, {-98.0, 268.0}, {-72.0, 268.0}}};
-
-/// One handle for each engine, side by side.
-void add_throttles(SolidBuilder& solid) {
-    for (const double x : {-0.448, -0.402}) {
-        solid.set_frame(glm::translate(glm::dmat4(1.0), glm::dvec3(x, 0.486, -2.99)));
-        solid.skin({ring({0.0, 0.0, 0.0}, {0.006, 0.0, 0.0}, {0.0, 0.0, 0.017}, 4.0),
-                    ring({0.0, 0.045, 0.004}, {0.007, 0.0, 0.0}, {0.0, 0.0, 0.014}, 4.0)},
-                   kMetal);
-        solid.skin({ring({0.0, 0.040, 0.004}, {0.015, 0.0, 0.0}, {0.0, 0.0, 0.022}, 3.0),
-                    ring({0.0, 0.060, 0.002}, {0.0205, 0.0, 0.0}, {0.0, 0.0, 0.032}, 3.0),
-                    ring({0.0, 0.095, -0.004}, {0.0205, 0.0, 0.0}, {0.0, 0.0, 0.034}, 3.0),
-                    ring({0.0, 0.112, -0.008}, {0.015, 0.0, 0.0}, {0.0, 0.0, 0.024}, 3.0)},
-                   kDarkGray);
-    }
-    // Switches under the thumb and the fingers.
-    solid.set_frame(glm::translate(glm::dmat4(1.0), glm::dvec3(-0.402, 0.486, -2.99)));
-    for (const auto& [y, z, paint] : {std::tuple{0.094, -0.014, kKnobGray}, std::tuple{0.088, 0.006, kMetal},
-                                      std::tuple{0.072, -0.006, kRed}}) {
-        solid.rod({{0.018, y, z}, {0.027, y, z}}, 0.0052, paint, 14);
-    }
-}
 
 } // namespace
 
@@ -66,9 +48,33 @@ void add_deck(SolidBuilder& solid, std::span<const DeckStation> stations) {
     }
 }
 
-void add_throttle_rail(SolidBuilder& solid) {
+void add_throttle_rail(SolidBuilder& solid, int throttles) {
     solid.set_frame(glm::dmat4(1.0));
-    solid.box({-0.475, 0.48, -3.09}, {-0.375, 0.486, -2.85}, kDarkGray);
+    // A raised housing with a slot for each arm, a scale beside it, and screws at its corners.
+    solid.box({-0.478, 0.470, -3.125}, {-0.368, 0.4865, -2.835}, kDarkGray);
+    const auto slots = throttles == 2 ? std::vector{-0.448, -0.402} : std::vector{-0.460};
+    for (const double x : slots) {
+        solid.box({x - 0.0085, 0.4862, -3.108}, {x + 0.0085, 0.4869, -2.852}, kBlack);
+        for (const double side : {-1.0, 1.0}) { // Brushes that keep dust and light out.
+            solid.box({x + side * 0.0062 - 0.0022, 0.4866, -3.106},
+                      {x + side * 0.0062 + 0.0022, 0.4884, -2.854}, kRubber);
+        }
+    }
+    const glm::dmat4 top = glm::translate(glm::dmat4(1.0), glm::dvec3(-0.425, 0.4868, 0.0)) *
+                           glm::rotate(glm::dmat4(1.0), glm::radians(-90.0), glm::dvec3(1.0, 0.0, 0.0));
+    solid.set_frame(top);
+    for (const auto& [z, word] : {std::pair{-3.075, "MAX"}, std::pair{-3.010, "MIL"},
+                                  std::pair{-2.915, "IDLE"}, std::pair{-2.870, "OFF"}}) {
+        solid.text({0.0, -z}, 0.0, 0.0036, word, kLettering);
+        for (const double x : {-0.0115, 0.0115}) {
+            solid.line({x - 0.002, -z}, {x + 0.002, -z}, 0.0, 0.0006, kLettering);
+        }
+    }
+    for (const double x : {-0.049, 0.053}) {
+        for (const double z : {-3.117, -2.843}) {
+            solid.cylinder({x, -z}, 0.0, 0.0009, 0.0036, 0.0030, kDarkMetal, 12);
+        }
+    }
 }
 
 void add_gear_guide(SolidBuilder& solid) {
@@ -84,7 +90,8 @@ core::MeshData glass_part(CockpitPart part) {
     SolidBuilder solid;
     switch (part) {
     case CockpitPart::kThrottle:
-        add_throttles(solid);
+        solid.set_frame(glm::translate(glm::dmat4(1.0), glm::dvec3(-0.425, 0.486, -2.99)));
+        add_twin_throttles(solid, 0.046);
         return solid.take();
     case CockpitPart::kGearHandle:
     case CockpitPart::kGearHandleLight:

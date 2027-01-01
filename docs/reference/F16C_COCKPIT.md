@@ -54,6 +54,26 @@ In millimetres, width by height. `tests/test_cockpit.cpp` compares a selection w
 Toggles, knobs, keys and thumbwheels move when clicked. Only the gear handle does something in the simulation: behind the other
 switches there is no system yet.
 
+The grips are in `game/cockpit_grips.cpp`. Shapes and the places of their switches are **estimated** from the pictures of the side stick
+and the throttle in the [DCS F-16C guide](https://www.digitalcombatsimulator.com/en/downloads/documentation/) (pages 83 and 86): we
+looked at them and copied nothing.
+
+| Grip | What is on it |
+| --- | --- |
+| Side stick, about 190 mm high | Red button, ringed trim hat, two castle hats for the thumb, one knob on the left side, a button on the right, trigger, hand rest and paddle on a bolted foot |
+| Throttle of the F-16C and F-35A, about 175 mm across | Horn, saddle for the palm, head with two ribbed knobs, cursor, range knob in front, elevation wheel, radio hat, cut-off release |
+| Two throttles of the F-22A, F/A-18C and F-15E | Our own simplification of one shape for all three |
+
+## Surfaces and light
+
+- Every solid says what it is made of (`game::Finish`): paint, moulded plastic, rubber, metal, woven cloth, fleece or gloss.
+  `shaders/cockpit.mat` computes grain, shine and worn edges from it at each pixel, so no picture files are needed and nothing blurs up
+  close. The quality level "low" leaves the grain out.
+- Edges are cut by up to 2.5 mm, as nothing made has a sharp one.
+- While the aircraft loads, `game/cockpit_light` measures how much of the sky each place sees (24 directions on average, cubes of
+  12.5 mm), so that foot wells and corners are dark. A seventh of the sunlight is added as light thrown back inside. Both **estimated**.
+- Grips, switches, seat and panels cast shadows. Lettering, and the side walls with what is fixed to them, do not.
+
 ## Instruments
 
 Airspeed, Mach number, height, attitude, heading, vertical speed, angle of attack, load factor, fuel and gear lights come from the simulation.
@@ -65,6 +85,6 @@ hydraulic pressure. Radar, warning receiver, caution lights and radios show that
 ## Estimated
 
 - Lean and place in space of the eight surfaces, and the eye at (0, 1.25, -2.75) m in body axes. They fit the canopy of our model.
-- Colours, the seat (after the ACES II: 30 degrees of recline, about 508 mm wide), the glareshield and the sides of the tub.
+- Colours and wear, wires and ribs at the side walls, the harness, the seat (after the ACES II: 30 degrees of recline, about 508 mm wide), the glareshield and the sides of the tub.
 - The scales between two marks of an instrument.
 - How far the head can lean. It stays under the canopy of the model, which is 3.08 m high above the seat in model axes.
