@@ -13,6 +13,14 @@ namespace circuit::world {
 TerrainSurface::TerrainSurface(const TerrainFunction& terrain) : terrain_(&terrain) {
     for (const Airfield& airfield : terrain.airfields()) {
         airports_.push_back(airport_layout(airfield));
+        for (const double along : arresting_cables(airfield)) {
+            const double half_width = airfield.runway_width_m() / 2.0;
+            const auto end = [&](double right) {
+                return simulation::ecef_from_geodetic(
+                    geodetic_from_map(map_from_field(airfield, {right, along}), airfield.elevation_m));
+            };
+            cables_.push_back({map_from_field(airfield, {0.0, along}), {end(-half_width), end(half_width)}});
+        }
     }
 }
 
@@ -67,6 +75,18 @@ simulation::SurfaceSample TerrainSurface::sample(const simulation::GeodeticPosit
         result.kind = simulation::SurfaceKind::kWater;
     }
     return result;
+}
+
+std::optional<simulation::ArrestingCable>
+TerrainSurface::arresting_cable(const simulation::GeodeticPosition& position) const {
+    constexpr double kReachKm = 0.1;
+    const MapPositionKm place = map_from_geodetic(position);
+    for (const Cable& cable : cables_) {
+        if (glm::distance(cable.middle_km, place) < kReachKm) {
+            return cable.ends;
+        }
+    }
+    return std::nullopt;
 }
 
 } // namespace circuit::world

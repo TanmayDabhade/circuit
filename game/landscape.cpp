@@ -79,6 +79,7 @@ core::Result<Landscape> Landscape::load(rendering::Renderer& renderer, const cor
         grounds.colors.assign(grounds.positions.size(),
                               {static_cast<std::uint8_t>(std::lround(255.0 * desert)), 0, 0, 255});
         core::MeshData painted_mesh = world::taxi_markings(layout);
+        world::add_arresting_cables(painted_mesh, airfield);
         world::add_signs(painted_mesh, world::airport_signs(airfield, layout));
         world::add_buildings(painted_mesh, world::airport_buildings(airfield));
         for (const auto& [mesh, material] :

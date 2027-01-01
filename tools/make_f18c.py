@@ -223,6 +223,9 @@ def sheets(detail):
 FROM_ABOVE = lambda p: (p[0], p[2] + ORIGIN_S)
 
 
+BRAKE = [(0.36, 11.85), (0.24, 13.35), (-0.24, 13.35), (-0.36, 11.85)]  # w, s.
+
+
 def canopy_outline():
     half = [(0.0, 3.02), (0.18, 3.07), (0.32, 3.22), (0.43, 3.65), (0.49, 4.4), (0.505, 5.1), (0.47, 5.8), (0.35, 6.3), (0.0, 6.55)]
     return half + [(-w, s) for w, s in half[-2:0:-1]]
@@ -341,9 +344,13 @@ def build(detail, report):
     tail.rings(rows, "skin")
     tail.fan(rows[-1][::-1], "skin")
     fixed.triangles += tail.triangles + tail.mirrored().triangles
-    if detail < 2:
-        fixed += rod(at(0.0, 1.30, 13.3), at(0.0, 1.46, 15.75), 0.035, "metal", sides)
-        fixed += box(at(-0.06, 1.38, 15.70), at(0.06, 1.50, 15.86), "metal")
+    made.others["Hook"] = af.arresting_hook(at(0.0, 1.30, 13.3), at(0.0, 1.48, 15.86), sides, striped=True)
+    # The speed brake between the fins.
+    top = body_top(BRAKE[0][1])
+    made.opening(fore, [BRAKE], FROM_ABOVE, (0.0, 1.0, 0.0), (0.0, -0.10, 0.0), [("Speed_Brake", at(-0.3, top, BRAKE[0][1]), at(0.3, top, BRAKE[0][1]), -60.0)], "brake")
+    shape, *rest = made.others["Speed_Brake"]
+    shape += rod(at(0.0, body_top(BRAKE[0][1] + 0.5) - 0.02, BRAKE[0][1] + 0.5), at(0.0, top - 0.85, BRAKE[0][1] + 0.45), 0.04, "metal", sides)
+    made.others["Speed_Brake"] = (shape, *rest)
 
     # --- Canopy
     hole = canopy_outline()

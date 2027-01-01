@@ -27,12 +27,14 @@ double lift_coefficient(const AeroParameters& wing, LiftCurve curve, double alph
 
 double drag_coefficient(const AircraftConfiguration& c, const AircraftState& s, double cl, double mach) {
     const auto& wing = c.aero;
-    // flight.rs wave_drag and drag_coeff. The hook remains stowed.
+    // flight.rs wave_drag and drag_coeff.
     const double rise = std::clamp((mach - 0.85) / 0.25, 0.0, 1.0);
     const double wave =
         std::lerp(wing.wave_peak * rise * rise, wing.wave_tail, std::clamp((mach - 1.1) / 0.5, 0.0, 1.0));
     const double gear = c.retractable_gear ? s.gear_extension * wing.cd_gear : 0;
-    return wing.cd_zero + gear + c.flaps.cd_per_rad * s.trailing_edge_flap_rad +
+    const double hook = c.hook ? s.hook * wing.cd_hook : 0;
+    const double speed_brake = c.speed_brake ? s.speed_brake * c.speed_brake->cd : 0;
+    return wing.cd_zero + gear + hook + speed_brake + c.flaps.cd_per_rad * s.trailing_edge_flap_rad +
            cl * cl / (std::numbers::pi * wing.oswald * wing.aspect_ratio) + wave;
 }
 

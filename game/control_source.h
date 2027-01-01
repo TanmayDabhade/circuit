@@ -28,6 +28,7 @@ public:
 
     /// Moves the gear handle, as its key does. Without effect while something else flies.
     void toggle_gear() { keyboard_.toggle_gear(); }
+    void toggle_hook() { keyboard_.toggle_hook(); }
 
     /// A recording is one flight from its start, so there is no restart while one is made or played.
     bool may_restart() const { return !replay_ && !recording_; }

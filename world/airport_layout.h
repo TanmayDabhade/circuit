@@ -61,6 +61,10 @@ struct AirportLayout {
 
 AirportLayout airport_layout(const Airfield& airfield);
 
+/// Where arresting cables lie across the runway, in metres along it from its middle: one behind each
+/// threshold of a military airfield. Strips and civil airports have none.
+std::vector<double> arresting_cables(const Airfield& airfield);
+
 /// 9 for 90 degrees; 36 for north. `opposite` gives the other end's.
 int runway_number(const Airfield& airfield, bool opposite = false);
 /// "09" for 90 degrees; "36" for north. `opposite` gives the other end's.

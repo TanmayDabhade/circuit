@@ -33,6 +33,8 @@ struct AircraftConfiguration {
     AeroParameters aero;
     FlapParameters flaps;
     GearParameters gear;
+    std::optional<SpeedBrakeParameters> speed_brake;
+    std::optional<HookParameters> hook;
     std::optional<GroundRig> ground_rig; ///< Absent for analytical test bodies.
     ResponseParameters response;
     std::variant<JetParameters, PistonParameters> engine;

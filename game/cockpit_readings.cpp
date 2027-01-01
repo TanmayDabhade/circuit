@@ -121,6 +121,8 @@ CockpitReadings cockpit_readings(const simulation::AircraftConfiguration& aircra
     r.fuel_lb = state.fuel_kg * kPoundsPerKilogram;
     r.full_fuel_lb = aircraft.fuel_capacity_kg * kPoundsPerKilogram;
     r.gear_extension = state.gear_extension;
+    r.speed_brake = state.speed_brake;
+    r.hook = state.hook;
     r.on_ground = state.on_ground;
     r.velocity_body_m_s = glm::conjugate(state.ecef_from_body) * state.velocity_ecef_m_s;
     r.hands = hands;

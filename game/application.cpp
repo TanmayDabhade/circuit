@@ -468,6 +468,7 @@ core::Result<Next> WindowedGame::fly() {
     const input::InputState no_input;
     simulation::AircraftControls commands = scene.initial_levers();
     HandPositions hands = HandPositions::at(commands);
+    simulation::AircraftControls shown_commands = commands;
     double local_time_h = hours(plan.local_time);
     bool show_statistics = false;
     std::string shown_outcome;
@@ -593,6 +594,8 @@ core::Result<Next> WindowedGame::fly() {
                                                hands.gear_handle);
             if (target && target->gear_handle) {
                 controls.value().toggle_gear();
+            } else if (target && target->item == hook_switch(design)) {
+                controls.value().toggle_hook();
             } else if (target) {
                 if (const auto pressed = cockpit.press(target->item); !pressed) {
                     return pressed.error();
@@ -617,6 +620,25 @@ core::Result<Next> WindowedGame::fly() {
                              flight.crash().has_value(), flight.landing()},
                             simulation::kStepSeconds);
             }
+        }
+        if (commands.speed_brake != shown_commands.speed_brake ||
+            commands.hook_down != shown_commands.hook_down) {
+            const auto& has = scene.configuration();
+            if (commands.hook_down != shown_commands.hook_down) {
+                announcement = !has.hook            ? "This aircraft has no hook"
+                               : commands.hook_down ? "Hook down"
+                                                    : "Hook up";
+            } else {
+                announcement = !has.speed_brake       ? "This aircraft has no speed brake"
+                               : commands.speed_brake ? "Speed brake out"
+                                                      : "Speed brake in";
+            }
+            announced_until = now + std::chrono::seconds(2);
+            next_message = now;
+        }
+        shown_commands = commands;
+        if (const auto shown = cockpit.show_hook(commands.hook_down); !shown) {
+            return shown.error();
         }
         const double volume = in_menu || scene.flight().crash() ? 0.0 : menu.settings().volume;
         SoundState heard = sound_state(scene.configuration(), scene.flight().simulation().state(), volume);

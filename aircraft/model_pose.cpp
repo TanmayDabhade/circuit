@@ -18,7 +18,8 @@ glm::dmat4 surface_rotation(const ControlSurface& surface, const simulation::Air
     const double angle = state.elevator * surface.elevator_rad + state.aileron * surface.aileron_rad +
                          state.rudder * surface.rudder_rad +
                          state.trailing_edge_flap_rad * surface.trailing_flap +
-                         state.leading_edge_flap_rad * surface.leading_flap;
+                         state.leading_edge_flap_rad * surface.leading_flap +
+                         state.speed_brake * surface.speed_brake_rad + state.hook * surface.hook_rad;
     const glm::dvec3 axis = glm::normalize(surface.hinge_b - surface.hinge_a);
     const glm::dmat4 to_hinge = glm::translate(glm::dmat4(1.0), surface.hinge_a);
     return glm::translate(glm::rotate(to_hinge, angle, axis), -surface.hinge_a);

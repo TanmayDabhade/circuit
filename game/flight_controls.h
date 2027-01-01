@@ -18,6 +18,7 @@ public:
 
     /// The same as a press of its key, for a click on the handle.
     void toggle_gear() { levers_.gear_down = !levers_.gear_down; }
+    void toggle_hook() { levers_.hook_down = !levers_.hook_down; }
 
     /// Moves the levers by one simulation step and returns the commands for that step. `keys` are the keys of
     /// that step, from StepInput.
@@ -25,7 +26,7 @@ public:
 
 private:
     int last_flap_setting_;
-    simulation::AircraftControls levers_; ///< Only the throttle, flap and gear fields are used.
+    simulation::AircraftControls levers_; ///< Only the fields of what stays where it is left.
 };
 
 } // namespace circuit::game

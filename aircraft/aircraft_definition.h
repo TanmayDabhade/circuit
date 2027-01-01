@@ -16,12 +16,14 @@ namespace circuit::aircraft {
 struct ControlSurface {
     std::string node; ///< Name of the joint in the model.
     glm::dvec3 hinge_a{0.0};
-    glm::dvec3 hinge_b{0.0};    ///< Positive angles turn right-handed about the direction from a to b.
-    double elevator_rad = 0.0;  ///< Angle at full back stick.
-    double aileron_rad = 0.0;   ///< Angle at full right stick.
-    double rudder_rad = 0.0;    ///< Angle at full right pedal.
-    double trailing_flap = 0.0; ///< Angle for each radian of trailing-edge flap.
-    double leading_flap = 0.0;  ///< Angle for each radian of leading-edge flap.
+    glm::dvec3 hinge_b{0.0};      ///< Positive angles turn right-handed about the direction from a to b.
+    double elevator_rad = 0.0;    ///< Angle at full back stick.
+    double aileron_rad = 0.0;     ///< Angle at full right stick.
+    double rudder_rad = 0.0;      ///< Angle at full right pedal.
+    double trailing_flap = 0.0;   ///< Angle for each radian of trailing-edge flap.
+    double leading_flap = 0.0;    ///< Angle for each radian of leading-edge flap.
+    double speed_brake_rad = 0.0; ///< Angle with the speed brake open.
+    double hook_rad = 0.0;        ///< Angle with the arresting hook down.
 };
 
 /// A leg, wheel or door of the landing gear. The model file shows the gear down.

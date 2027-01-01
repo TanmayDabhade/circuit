@@ -197,7 +197,7 @@ const Items& all_items() {
             {Surface::kRightAux, Kind::kText, 62.0, 226.0, 0.0, 2.8, 0.0, 0, "CABIN ALT"},
             {Surface::kRightAux, Kind::kCounter, 62.0, 214.0, 40.0, 12.0, 0.0, 0, ""},
             {Surface::kRightAux, Kind::kPlate, 62.0, 130.0, 112.0, 116.0, 0.0, 1, ""},
-            {Surface::kRightAux, Kind::kLever, 32.0, 150.0, 16.0, 44.0, 0.0, 0x30343A, ""},
+            {Surface::kRightAux, Kind::kToggle, 32.0, 144.0, 20.0, 1.0, 0.0, 0, ""},
             {Surface::kRightAux, Kind::kText, 32.0, 120.0, 0.0, 3.0, 0.0, 0, "HOOK"},
             {Surface::kRightAux, Kind::kLever, 88.0, 150.0, 16.0, 44.0, 0.0, 0xE0A010, ""},
             {Surface::kRightAux, Kind::kText, 88.0, 120.0, 0.0, 3.0, 0.0, 0, "WING FOLD"},

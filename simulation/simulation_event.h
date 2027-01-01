@@ -13,6 +13,7 @@ enum class SimulationEventKind {
     kLiftoff,        ///< Last wheel left contact this tick.
     kGearDownLocked,
     kGearUpLocked,
+    kCableCaught, ///< The hook caught an arresting cable. `value` is the speed in m/s.
 };
 
 /// Something that happened during a step, in physical terms. Whether a contact is a landing or a crash is a
