@@ -70,7 +70,7 @@ Source: [`game/src`](https://github.com/TanmayDabhade/flightsim/tree/42b3ad228dd
 | Tower, taxi routes | `game.rs`, `taxi.rs` | Logic done | `game/tower`, `world/taxi_route`; other aircraft are only simulated in tests, the green lights are not drawn |
 | Flight bag, flight plan | `efb.rs`, `plan.rs` | Planned after v0.1.0 | |
 | Challenges and best times | `game.rs` | Planned after v0.1.0 | |
-| Multiplayer | `net/` | Planned after v0.1.0 | Contracts already use ticks and copies |
+| Multiplayer | `net/` | Partial | `engine/net`: messages, relay, teams, invitations, smoothing (`docs/reference/MULTIPLAYER.md`). Not connected to the game yet |
 | Generated world and its 22 airfields | `theater/`, `bases.rs` | Partial | `TerrainFunction` gives heights within 1 cm of the reference, apart from our small hills; `TileSelection` and `build_tile` give the meshes, `TerrainSurface` the same ground to the wheels; `TerrainStreamer` loads them in the background; `Landscape` draws them with all runways, taxiways and aprons. `build_scenery` adds woods, hedges, farms and villages. Rock is missing, and nothing of the scenery can be hit |
 
 ## Deliberate differences

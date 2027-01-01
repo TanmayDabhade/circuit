@@ -1,6 +1,6 @@
 # Multiplayer in the old simulator
 
-**Transcribed** from `net/proto.rs`, `net/relay.rs`, `net/interp.rs` and `net/mod.rs`. Multiplayer is planned after v0.1.0; this records what
+**Transcribed** from `net/proto.rs`, `net/relay.rs`, `net/interp.rs` and `net/mod.rs`. This records what
 worked. Traffic figures are arithmetic, not measurements.
 
 ## Model
@@ -63,6 +63,8 @@ Remote aircraft are drawn 0.12 s in the past, between the two states around that
 - a sender clock that falls back by more than 5 s starts a new track; 32 states are kept, sorted, duplicates dropped
 
 ## What version 2 should change
+
+It does, except that collisions are left out: see [MULTIPLAYER.md](MULTIPLAYER.md).
 
 | Problem | Change |
 | --- | --- |

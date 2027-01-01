@@ -12,6 +12,16 @@ add_library(circuit_core STATIC
     rendering/sky.cpp)
 target_link_libraries(circuit_core PUBLIC circuit_options glm::glm)
 
+# circuit_net: what games say to each other. It neither draws nor knows what an aircraft is.
+add_library(circuit_net STATIC
+    net/address.cpp
+    net/client.cpp
+    net/invitation.cpp
+    net/protocol.cpp
+    net/relay.cpp
+    net/track.cpp)
+target_link_libraries(circuit_net PUBLIC circuit_options glm::glm)
+
 if(CIRCUIT_BUILD_APP)
     # SDL and Filament stay private: headers under engine/ do not expose them.
     add_library(circuit_engine STATIC
