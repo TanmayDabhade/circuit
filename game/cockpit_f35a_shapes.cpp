@@ -223,63 +223,18 @@ void add_bow(SolidBuilder& solid) {
 
 /// From the hood's lip over the display forward to the windshield, smooth across and along.
 void add_hood(SolidBuilder& solid) {
-    constexpr int kPoints = 41;
-    // The lip follows the frame of the display with cut corners. x right, y up on Surface::kMain.
-    const std::array<glm::dvec2, 9> outline{mm(-299, -262), mm(-301, -120), mm(-299, -50),
-                                            mm(-256, 6),    mm(0, 12),      mm(256, 6),
-                                            mm(299, -50),   mm(301, -120),  mm(299, -262)};
-    std::array<double, outline.size()> along{};
-    for (std::size_t i = 1; i < outline.size(); ++i) {
-        along.at(i) = along.at(i - 1) + glm::distance(outline.at(i), outline.at(i - 1));
-    }
     const glm::dmat4 main = f35_surface(Surface::kMain);
-    std::vector<glm::dvec3> lip;
-    std::vector<glm::dvec3> under;
-    std::vector<glm::dvec3> back;
-    for (int i = 0; i < kPoints; ++i) {
-        const double at = along.back() * i / (kPoints - 1);
-        std::size_t k = 0;
-        while (k + 2 < along.size() && along.at(k + 1) < at) {
-            ++k;
-        }
-        const glm::dvec2 point =
-            glm::mix(outline.at(k), outline.at(k + 1), (at - along.at(k)) / (along.at(k + 1) - along.at(k)));
-        // It stands out farthest over the top and runs out down the sides.
-        const double share = std::clamp((point.y + 0.262) / 0.262, 0.0, 1.0);
-        const double out = 0.010 + 0.045 * std::sqrt(share);
-        const glm::dvec2 inside = point + glm::normalize(mm(0, -130) - point) * 0.0055;
-        lip.emplace_back(main * glm::dvec4(point, out, 1.0));
-        under.emplace_back(main * glm::dvec4(inside, out - 0.0015, 1.0));
-        back.emplace_back(main * glm::dvec4(inside, -0.02, 1.0));
-    }
-    // Arches over the nose: half width, height of the edge and of the middle.
-    struct Arch {
-        double z_m;
-        double half_m;
-        double edge_m;
-        double middle_m;
-        double squareness;
-    };
-    std::vector<std::vector<glm::dvec3>> rings{lip};
-    for (const Arch& arch : {Arch{-3.58, 0.402, 0.744, 1.030, 3.4}, Arch{-3.74, 0.352, 0.745, 0.955, 3.0},
-                             Arch{-3.92, 0.285, 0.738, 0.876, 2.6}, Arch{-4.10, 0.180, 0.726, 0.796, 2.3},
-                             Arch{-4.26, 0.036, 0.702, 0.715, 2.0}}) {
-        std::vector<glm::dvec3> points;
-        for (int i = 0; i < kPoints; ++i) {
-            const double angle = std::numbers::pi * i / (kPoints - 1);
-            const double c = std::cos(angle);
-            const double power = 2.0 / arch.squareness;
-            points.emplace_back(
-                -arch.half_m * std::copysign(std::pow(std::abs(c), power), c),
-                arch.edge_m + (arch.middle_m - arch.edge_m) * std::pow(std::sin(angle), power), arch.z_m);
-        }
-        rings.push_back(std::move(points));
-    }
-    solid.set_frame(glm::dmat4(1.0));
-    std::ranges::reverse(rings);
-    solid.skin(rings, kHood, false);
-    solid.skin({lip, under}, kHood, false);
-    solid.skin({under, back}, kBlack, false);
+    // The lip follows the frame of the display with cut corners. x right, y up on Surface::kMain.
+    add_smooth_hood(solid, main,
+                    std::array<glm::dvec2, 9>{mm(-299, -262), mm(-301, -120), mm(-299, -50), mm(-256, 6),
+                                              mm(0, 12), mm(256, 6), mm(299, -50), mm(301, -120),
+                                              mm(299, -262)},
+                    mm(0, -130), kHood,
+                    std::array<HoodArch, 5>{{{-3.58, 0.402, 0.744, 1.030, 3.4},
+                                             {-3.74, 0.352, 0.745, 0.955, 3.0},
+                                             {-3.92, 0.285, 0.738, 0.876, 2.6},
+                                             {-4.10, 0.180, 0.726, 0.796, 2.3},
+                                             {-4.26, 0.036, 0.702, 0.715, 2.0}}});
     // A lamp under each corner of the lip.
     for (const double side : {-1.0, 1.0}) {
         solid.set_frame(glm::rotate(glm::translate(main, glm::dvec3(side * 0.262, -0.030, 0.012)),

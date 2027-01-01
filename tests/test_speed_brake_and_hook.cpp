@@ -246,9 +246,11 @@ TEST_CASE("Every jet has one switch for its hook", "[cockpit][fleet]") {
         const auto& design = game::cockpit_design(id);
         const auto item = game::hook_switch(design);
         REQUIRE(item);
-        // That of the F-35A is a button, as in the real one.
-        CHECK(design.items[*item].kind ==
-              (std::string_view(id) == "f35a" ? game::Kind::kLegendKey : game::Kind::kToggle));
+        // That of the F-35A is a button and that of the F/A-18C a handle, as in the real ones.
+        const std::string_view jet(id);
+        CHECK(design.items[*item].kind == (jet == "f35a"   ? game::Kind::kLegendKey
+                                           : jet == "f18c" ? game::Kind::kPaddle
+                                                           : game::Kind::kToggle));
     }
 }
 

@@ -356,46 +356,94 @@ void draw_engine_fuel(Pen& pen, const CockpitReadings& r, int engines, double lo
               std::format("{:02}:{:02}:{:02}", seconds / 3600, seconds / 60 % 60, seconds % 60), kGreen);
 }
 
-void draw_standby(Pen& pen, const CockpitReadings& r) {
-    constexpr float kRadius = 44.0F;
-    const float apart = pen.half_width() - kRadius - 3.0F;
-    // A needle and numbers around a dial. `part` of a turn from the top.
-    const auto dial = [&](float x, int marks, double part, const auto& name) {
-        const glm::vec2 middle(x, 0.0F);
-        pen.circle(middle, kRadius, kDim);
-        for (int i = 0; i < marks; ++i) {
-            const double angle = 2.0 * std::numbers::pi * i / marks;
-            pen.line(middle + on_rose(kRadius, angle), middle + on_rose(kRadius - 5.0F, angle), kInk, 1.4F);
-            pen.text(middle + on_rose(kRadius - 11.0F, angle), 6.5F, name(i), kInk);
-        }
-        const double turn = 2.0 * std::numbers::pi * part;
-        pen.line(middle - on_rose(7.0F, turn), middle + on_rose(kRadius - 17.0F, turn), kInk, 2.6F);
-    };
-    // Hundreds of knots; hundreds of feet with the whole height in digits.
-    dial(-apart, 9, std::clamp(r.airspeed_kt / 900.0, 0.0, 0.99), [](int i) { return std::format("{}", i); });
-    pen.text({-apart, 16.0F}, 5.5F, "KT", kDim);
-    dial(apart, 10, r.altitude_ft / 1000.0 - std::floor(r.altitude_ft / 1000.0),
-         [](int i) { return std::format("{}", i); });
-    pen.boxed({apart, 15.0F}, {15.0F, 5.5F}, 7.0F, std::format("{}", std::lround(r.altitude_ft / 10.0) * 10),
-              kInk);
-    // The ball, a row at a time.
+/// A needle and numbers around a dial. `part` of a turn from the top.
+template <typename Name>
+void draw_dial(Pen& pen, glm::vec2 middle, float radius, int marks, double part, const Name& name) {
+    const float scale = radius / 44.0F;
+    pen.circle(middle, radius, kDim);
+    for (int i = 0; i < marks; ++i) {
+        const double angle = 2.0 * std::numbers::pi * i / marks;
+        pen.line(middle + on_rose(radius, angle), middle + on_rose(radius - 5.0F * scale, angle), kInk,
+                 1.4F * scale);
+        pen.text(middle + on_rose(radius - 11.0F * scale, angle), std::max(6.5F * scale, 4.2F), name(i),
+                 kInk);
+    }
+    const double turn = 2.0 * std::numbers::pi * part;
+    pen.line(middle - on_rose(7.0F * scale, turn), middle + on_rose(radius - 17.0F * scale, turn), kInk,
+             2.6F * scale);
+}
+
+/// Hundreds of knots.
+void draw_airspeed_dial(Pen& pen, glm::vec2 middle, float radius, const CockpitReadings& r) {
+    draw_dial(pen, middle, radius, 9, std::clamp(r.airspeed_kt / 900.0, 0.0, 0.99),
+              [](int i) { return std::format("{}", i); });
+    pen.text(middle + glm::vec2(0.0F, radius * 0.36F), radius * 0.125F, "KT", kDim);
+}
+
+/// Hundreds of feet, with the whole height in digits.
+void draw_altitude_dial(Pen& pen, glm::vec2 middle, float radius, const CockpitReadings& r) {
+    draw_dial(pen, middle, radius, 10, r.altitude_ft / 1000.0 - std::floor(r.altitude_ft / 1000.0),
+              [](int i) { return std::format("{}", i); });
+    pen.boxed(middle + glm::vec2(0.0F, radius * 0.34F), glm::vec2(15.0F, 5.5F) * (radius / 44.0F),
+              radius * 0.16F, std::format("{}", std::lround(r.altitude_ft / 10.0) * 10), kInk);
+}
+
+void draw_ball(Pen& pen, glm::vec2 middle, float radius, const CockpitReadings& r) {
+    // A row at a time.
     const glm::vec2 up(-std::sin(r.bank_rad), -std::cos(r.bank_rad));
-    const auto pitch = static_cast<float>(glm::degrees(r.pitch_rad)) * 0.9F;
-    pen.rows(-kRadius, kRadius, [&](float y, float below) {
-        const float half = std::sqrt(std::max(kRadius * kRadius - y * y, 0.0F));
+    const float scale = radius / 44.0F;
+    const auto pitch = static_cast<float>(glm::degrees(r.pitch_rad)) * 0.9F * scale;
+    pen.rows(-radius, radius, [&](float y, float below) {
+        const float half = std::sqrt(std::max(radius * radius - y * y, 0.0F));
         const auto height = [&](float x) { return x * up.x + y * up.y + pitch; };
         const bool left = height(-half) >= 0.0F;
         const bool right = height(half) >= 0.0F;
         const float split =
             left == right ? half : -half + 2.0F * half * height(-half) / (height(-half) - height(half));
-        pen.fill({-half, y}, {split, below}, left ? kSky : kEarth);
-        pen.fill({split, y}, {half, below}, right ? kSky : kEarth);
+        pen.fill(middle + glm::vec2(-half, y), middle + glm::vec2(split, below), left ? kSky : kEarth);
+        pen.fill(middle + glm::vec2(split, y), middle + glm::vec2(half, below), right ? kSky : kEarth);
     });
-    pen.circle({0.0F, 0.0F}, kRadius, kDim);
+    pen.circle(middle, radius, kDim);
     for (const float side : {-1.0F, 1.0F}) {
-        pen.line({side * 9.0F, 0.0F}, {side * 26.0F, 0.0F}, kAmber, 2.6F);
+        pen.line(middle + glm::vec2(side * 9.0F * scale, 0.0F),
+                 middle + glm::vec2(side * 26.0F * scale, 0.0F), kAmber, 2.6F * scale);
     }
-    pen.fill({-1.5F, -1.5F}, {1.5F, 1.5F}, kAmber);
+    pen.fill(middle - 1.5F * scale, middle + 1.5F * scale, kAmber);
+}
+
+void draw_standby(Pen& pen, const CockpitReadings& r) {
+    constexpr float kRadius = 44.0F;
+    const float apart = pen.half_width() - kRadius - 3.0F;
+    draw_airspeed_dial(pen, {-apart, 0.0F}, kRadius, r);
+    draw_altitude_dial(pen, {apart, 0.0F}, kRadius, r);
+    draw_ball(pen, {0.0F, 0.0F}, kRadius, r);
+}
+
+constexpr float kDialRadius = 43.0F; ///< Of a dial that fills its display.
+
+void draw_radar_warning_dial(Pen& pen) {
+    for (const float radius : {42.0F, 27.0F, 12.0F}) {
+        pen.circle({0.0F, 0.0F}, radius, kGreen);
+    }
+    for (int i = 0; i < 12; ++i) {
+        const double angle = std::numbers::pi * i / 6.0;
+        pen.line(on_rose(42.0F, angle), on_rose(36.0F, angle), kGreen, 1.8F);
+    }
+}
+
+/// Thousands of feet a minute: level points to the left, and six are not quite half a turn each way.
+void draw_climb_dial(Pen& pen, const CockpitReadings& r) {
+    constexpr double kLevelRad = 1.5 * std::numbers::pi;
+    constexpr double kRadPerMark = 0.9; // Two thousand feet a minute.
+    pen.circle({0.0F, 0.0F}, kDialRadius, kDim);
+    constexpr std::array<std::string_view, 7> kNumbers{"6", "4", "2", "0", "2", "4", "6"};
+    for (std::size_t i = 0; i < kNumbers.size(); ++i) {
+        const double angle = kLevelRad + (static_cast<double>(i) - 3.0) * kRadPerMark;
+        pen.line(on_rose(kDialRadius, angle), on_rose(kDialRadius - 5.0F, angle), kInk, 1.4F);
+        pen.text(on_rose(kDialRadius - 12.0F, angle), 9.0F, kNumbers.at(i), kInk);
+    }
+    const double turn = kLevelRad + std::clamp(r.climb_fpm / 2000.0, -3.0, 3.0) * kRadPerMark;
+    pen.line(on_rose(-7.0F, turn), on_rose(kDialRadius - 19.0F, turn), kInk, 2.6F);
 }
 
 } // namespace
@@ -478,6 +526,21 @@ core::Image glass_pictures(std::span<const GlassDisplay> displays, glm::uvec2 sh
             break;
         case GlassPage::kStandby:
             draw_standby(pen, readings);
+            break;
+        case GlassPage::kAttitudeDial:
+            draw_ball(pen, {0.0F, 0.0F}, kDialRadius, readings);
+            break;
+        case GlassPage::kRadarWarningDial:
+            draw_radar_warning_dial(pen);
+            break;
+        case GlassPage::kAirspeedDial:
+            draw_airspeed_dial(pen, {0.0F, 0.0F}, kDialRadius, readings);
+            break;
+        case GlassPage::kAltitudeDial:
+            draw_altitude_dial(pen, {0.0F, 0.0F}, kDialRadius, readings);
+            break;
+        case GlassPage::kClimbDial:
+            draw_climb_dial(pen, readings);
             break;
         case GlassPage::kStatusStrip:
         case GlassPage::kFlightControls:

@@ -985,7 +985,8 @@ std::span<const CockpitItem> cockpit_items() {
 bool is_movable(Kind kind) {
     return kind == Kind::kToggle || kind == Kind::kKnob || kind == Kind::kButton ||
            kind == Kind::kLegendButton || kind == Kind::kLegendKey || kind == Kind::kThumbwheel ||
-           kind == Kind::kTouchKey || kind == Kind::kGuarded || kind == Kind::kRocker;
+           kind == Kind::kTouchKey || kind == Kind::kGuarded || kind == Kind::kRocker ||
+           kind == Kind::kPaddle;
 }
 
 glm::dmat4 body_from_surface(Surface surface) {

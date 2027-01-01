@@ -401,6 +401,25 @@ void add_switch(SolidBuilder& solid, const glm::dmat4& surface, const CockpitIte
         }
         break;
     }
+    case Kind::kPaddle: {
+        constexpr double kTravelM = 0.030;
+        solid.box({-x * 0.36, -y - kTravelM * 0.5, 0.0}, {x * 0.36, y * 0.6, 0.0008}, kBlack);
+        solid.set_frame(
+            glm::translate(solid.frame(), glm::dvec3(0.0, clicks % 2 == 1 ? -kTravelM : 0.0, 0.0)));
+        solid.box({-x * 0.22, -y * 0.2, 0.0}, {x * 0.22, y * 0.2, 0.016}, kMetal);
+        const Paint paint = paint_from(item.color);
+        solid.skin({ring({0.0, 0.0, 0.014}, {x * 0.94, 0.0, 0.0}, {0.0, y * 0.97, 0.0}, 7.0, 32),
+                    ring({0.0, 0.0, 0.016}, {x, 0.0, 0.0}, {0.0, y, 0.0}, 7.0, 32),
+                    ring({0.0, 0.0, 0.025}, {x, 0.0, 0.0}, {0.0, y, 0.0}, 7.0, 32),
+                    ring({0.0, 0.0, 0.027}, {x * 0.92, 0.0, 0.0}, {0.0, y * 0.96, 0.0}, 7.0, 32)},
+                   paint);
+        const double step = h * 0.84 / static_cast<double>(item.text.size());
+        for (std::size_t i = 0; i < item.text.size(); ++i) {
+            const double at = (static_cast<double>(item.text.size()) - 1.0) / 2.0 - static_cast<double>(i);
+            solid.text({0.0, at * step}, 0.0272, step * 0.68, item.text.substr(i, 1), kLettering);
+        }
+        break;
+    }
     case Kind::kRocker: {
         solid.box({-x, -y, 0.0}, {x, y, 0.0008}, kBlack);
         solid.set_frame(
@@ -566,6 +585,7 @@ void add_static_item(SolidBuilder& solid, const glm::dmat4& surface, const Cockp
     case Kind::kThumbwheel:
     case Kind::kGuarded:
     case Kind::kRocker:
+    case Kind::kPaddle:
         break; // In cockpit_switches().
     }
 }
@@ -646,8 +666,9 @@ core::MeshData cockpit_switches(const CockpitDesign& design, const SwitchPositio
 
 std::optional<std::size_t> hook_switch(const CockpitDesign& design) {
     const auto items = design.items;
-    const auto button = std::ranges::find_if(
-        items, [](const CockpitItem& item) { return item.kind == Kind::kLegendKey && item.text == "HOOK"; });
+    const auto button = std::ranges::find_if(items, [](const CockpitItem& item) {
+        return (item.kind == Kind::kLegendKey || item.kind == Kind::kPaddle) && item.text == "HOOK";
+    });
     if (button != items.end()) {
         return static_cast<std::size_t>(button - items.begin());
     }

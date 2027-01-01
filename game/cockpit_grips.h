@@ -19,6 +19,8 @@ void add_single_throttle(SolidBuilder& solid);
 void add_twin_throttles(SolidBuilder& solid, double apart_m);
 /// Two square blocks side by side, of the F-22A.
 void add_slab_throttles(SolidBuilder& solid, double apart_m);
+/// Two metal barrels across the way they move, end to end, of the F/A-18C.
+void add_barrel_throttles(SolidBuilder& solid, double apart_m);
 /// The throttle of the F-35: a broad hull under the palm that slides on a rail, with a horn for the thumb at
 /// its inner front. The origin is in the slot, at the height of the rail.
 void add_sliding_throttle(SolidBuilder& solid);

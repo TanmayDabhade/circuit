@@ -113,6 +113,9 @@ Version 0.0.1 is not tagged or released. It waits for validation on Windows.
 
 ### Changed
 
+- The cockpit of the F/A-18C is built anew after the official guide of a simulator: arched hood, up-front control with its option windows,
+  grey-blue consoles with every panel in its place, metal throttles, a HOOK handle, five round standby instruments, mirrors on the bow, and
+  its own ejection seat.
 - The cockpit of the F-22A is built anew after pictures of the real layout: nearly black, a wide control panel under an arched glass frame,
   two square throttles beside the seat with fuel and light switches outside them, a striped frame around the gear handle, radios and
   oxygen beside the stick, and beams with large holes along the sides.
