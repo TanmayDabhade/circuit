@@ -1,5 +1,6 @@
 #pragma once
 #include "aircraft/stores.h"
+#include "engine/input/input_state.h"
 #include "simulation/aircraft_state.h"
 #include "simulation/surface_query.h"
 #include <string>
@@ -9,6 +10,12 @@ struct CombatInput {
     bool arm = false;
     bool cycle = false;
     bool fire = false;
+
+    static CombatInput from_keys(const input::InputState& keys, bool clicked, bool armed) {
+        const bool trigger = keys.pressed(input::Key::kSpace);
+        return {clicked || keys.pressed(input::Key::kU) || (trigger && !armed), keys.pressed(input::Key::kI),
+                trigger};
+    }
 };
 
 // One scripted opponent and one shot in flight at a time. Positions stay in ECEF across render rebases.
@@ -20,6 +27,8 @@ public:
     bool target_visible() const { return visible_; }
     bool locked() const { return lock_ >= 45; }
     bool flying() const { return elapsed_ > 0; }
+    bool waiting() const { return pending_ > 0; }
+    bool needs_bay(const aircraft::Loadout& stores) const;
     int flash() const { return flash_; }
     int hits() const { return hits_; }
     int misses() const { return misses_; }
@@ -32,6 +41,7 @@ public:
 
 private:
     bool armed_ = false, visible_ = false, lost_ = false, radar_ = false;
+    int pending_ = 0;
     int flash_ = 0, lock_ = 0, elapsed_ = 0, duration_ = 0, hits_ = 0, misses_ = 0, delay_ = 0, age_ = 0;
     std::size_t selected_ = 0;
     double distance_ = 0;

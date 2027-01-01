@@ -193,6 +193,8 @@ void AirfieldScene::step(const simulation::AircraftControls& controls, CombatInp
         }
         const bool flying = combat_.flying();
         combat_.step(input, state, loadout_, bay_opening_ >= 1.0 && bays_open_, ground_);
+        if (combat_.needs_bay(loadout_))
+            bays_open_ = true;
         if (!flying && combat_.flying()) {
             refresh_stores();
             const auto added =

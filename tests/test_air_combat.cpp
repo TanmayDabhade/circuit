@@ -1,5 +1,6 @@
 #include "game/air_combat.h"
 #include "game/cockpit_design.h"
+#include "game/step_input.h"
 #include "game/store_meshes.h"
 #include "simulation/geodesy.h"
 #include <catch_amalgamated.hpp>
@@ -38,7 +39,7 @@ TEST_CASE("All five jets acquire a target and expend a single mounted missile", 
         combat.step({true, false, true}, state, stores, true, Sky{});
         CHECK_FALSE(combat.armed());
         state.on_ground = false;
-        combat.step({true, false, true}, state, stores, true, Sky{});
+        combat.step({true}, state, stores, true, Sky{});
         REQUIRE_FALSE(combat.flying());
         for (int i = 0; i < 60; ++i)
             combat.step({}, state, stores, true, Sky{});
@@ -94,5 +95,57 @@ TEST_CASE("Lost radar track misses and mixed loads keep tanks and empty rails", 
     CHECK(twin.release_missile(aircraft::Station::k3));
     CHECK_FALSE(twin.release_missile(aircraft::Station::k3));
     CHECK(twin.fuel_kg() == fuel);
+}
+} // namespace
+
+namespace {
+TEST_CASE("A tap of Space between frames launches once and reaches the opposing jet", "[combat]") {
+    using namespace std::chrono_literals;
+    for (auto id : {"f16c", "f18c", "f22a", "f35a", "f15e"}) {
+        CAPTURE(id);
+        auto stores = aircraft::loadout_presets(aircraft::carriage_of(id)).front().loadout;
+        auto state = airborne();
+        game::AirCombat combat;
+        game::StepInput steps;
+        input::InputState keyboard;
+        keyboard.set_key(input::Key::kSpace, true, 1ms);
+        keyboard.set_key(input::Key::kSpace, false, 2ms);
+        steps.queue(keyboard);
+        int opening = 0;
+        int launches = 0;
+        bool impact = false;
+        for (int i = 0; i < 400; ++i) {
+            const auto& keys = steps.advance_to((i + 1) * 16ms);
+            const bool away = combat.flying();
+            combat.step(game::CombatInput::from_keys(keys, false, combat.armed()), state, stores,
+                        opening >= 48, Sky{});
+            if (combat.needs_bay(stores))
+                ++opening;
+            if (!away && combat.flying())
+                ++launches;
+            if (away && !combat.flying()) {
+                CHECK_FALSE(combat.target_visible());
+                CHECK(glm::length(combat.missile - combat.target) < 0.01);
+                impact = combat.flash() > 0;
+            }
+            state.position_ecef_m += state.ecef_from_body * glm::dvec3(0, 0, -3);
+        }
+        CHECK(impact);
+        CHECK(launches == 1);
+        CHECK(combat.hits() == 1);
+    }
+}
+TEST_CASE("A pending shot cannot transfer to another station or survive disarming", "[combat]") {
+    for (bool cycle : {false, true}) {
+        auto stores = aircraft::loadout_from_text("dca").value();
+        game::AirCombat combat;
+        combat.step({true, false, true}, airborne(), stores, true, Sky{});
+        REQUIRE(combat.waiting());
+        combat.step({!cycle, cycle}, airborne(), stores, true, Sky{});
+        CHECK_FALSE(combat.waiting());
+        for (int i = 0; i < 90; ++i)
+            combat.step({}, airborne(), stores, true, Sky{});
+        CHECK_FALSE(combat.flying());
+    }
 }
 } // namespace
