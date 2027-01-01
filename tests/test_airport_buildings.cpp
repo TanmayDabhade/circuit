@@ -116,6 +116,14 @@ TEST_CASE("Service areas and perimeter leave the aircraft routes clear", "[world
         CHECK(std::ranges::all_of(mesh.indices, [&](auto i) { return i < mesh.positions.size(); }));
         CHECK(
             std::ranges::all_of(mesh.normals, [](auto n) { return std::abs(glm::length(n) - 1.F) < 1e-4F; }));
+        // The workshop forecourt must face up so back-face culling leaves it visible.
+        bool forecourt = false;
+        for (std::size_t i = 0; i < mesh.positions.size(); ++i) {
+            const auto& p = mesh.positions[i];
+            if (std::abs(p.x) == 355.F && p.y > 0 && mesh.normals[i].y > .99F)
+                forecourt = true;
+        }
+        CHECK(forecourt);
         int equipment = 0;
         int blocked = 0;
         for (const auto& p : mesh.positions) {

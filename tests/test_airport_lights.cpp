@@ -229,9 +229,13 @@ TEST_CASE("The mesh of the lights carries what the shader needs", "[world][light
                   1e-6);
         }
         const auto place = simulation::geodetic_from_ecef(placed.centre_ecef_m + middle);
-        // On short posts above level ground: the Earth's curve must not bury or lift them.
+        // The Earth's curve must not bury the inset lights or lift the two service masts.
         CHECK(place.height_m > airfield.elevation_m);
-        CHECK(place.height_m < airfield.elevation_m + 0.6);
+        if (std::abs(lights[i].position_m.x) == 324.0 && lights[i].color == Color::kWhite) {
+            CHECK_THAT(place.height_m, WithinAbs(airfield.elevation_m + 10., .001));
+        } else {
+            CHECK(place.height_m < airfield.elevation_m + 0.6);
+        }
     }
 }
 
