@@ -17,6 +17,7 @@
 #include <glm/geometric.hpp>
 #include <glm/trigonometric.hpp>
 #include <glm/vector_relational.hpp>
+#include <iterator>
 #include <string>
 #include <vector>
 
@@ -213,21 +214,134 @@ TEST_CASE("The foot well is darker than the consoles in every aircraft", "[cockp
 }
 
 TEST_CASE("The grips have the size of a hand", "[cockpit]") {
-    const auto size_of = [](auto build) {
+    const auto size_of = [](auto build, double from_y_m = -1.0) {
         SolidBuilder solid;
         build(solid);
         glm::dvec3 low(1.0);
         glm::dvec3 high(-1.0);
         for (const glm::vec3& point : solid.take().positions) {
-            low = glm::min(low, glm::dvec3(point));
-            high = glm::max(high, glm::dvec3(point));
+            if (point.y >= from_y_m) {
+                low = glm::min(low, glm::dvec3(point));
+                high = glm::max(high, glm::dvec3(point));
+            }
         }
         return high - low;
     };
     // Estimated from pictures, within a tenth: docs/reference/F16C_COCKPIT.md.
     CHECK_THAT(size_of([](SolidBuilder& s) { game::add_stick_grip(s); }).y, WithinRel(0.19, 0.1));
-    CHECK_THAT(size_of([](SolidBuilder& s) { game::add_single_throttle(s); }).x, WithinRel(0.175, 0.1));
+    CHECK_THAT(size_of([](SolidBuilder& s) { game::add_single_throttle(s); }, 0.06).x, WithinRel(0.175, 0.1));
     CHECK_THAT(size_of([](SolidBuilder& s) { game::add_twin_throttles(s, 0.046); }).y, WithinRel(0.125, 0.1));
+}
+
+TEST_CASE("The throttle touches nothing on its way, with room for the hand beside it", "[cockpit]") {
+    struct Triangle {
+        std::array<glm::dvec3, 3> corners;
+        glm::dvec3 low;
+        glm::dvec3 high;
+    };
+    const auto triangles = [](const core::MeshData& mesh) {
+        std::vector<Triangle> all;
+        for (std::size_t i = 0; i < mesh.indices.size(); i += 3) {
+            const glm::dvec3 a(mesh.positions[mesh.indices[i]]);
+            const glm::dvec3 b(mesh.positions[mesh.indices[i + 1]]);
+            const glm::dvec3 c(mesh.positions[mesh.indices[i + 2]]);
+            all.push_back({{a, b, c}, glm::min(a, glm::min(b, c)), glm::max(a, glm::max(b, c))});
+        }
+        return all;
+    };
+    // Whether an edge of one goes through the other.
+    const auto pierces = [](const Triangle& one, const Triangle& other) {
+        const auto& [a, b, c] = other.corners;
+        const glm::dvec3 normal = glm::cross(b - a, c - a);
+        for (std::size_t i = 0; i < 3; ++i) {
+            const glm::dvec3 from = one.corners.at(i);
+            const glm::dvec3 to = one.corners.at((i + 1) % 3);
+            const double before = glm::dot(from - a, normal);
+            const double after = glm::dot(to - a, normal);
+            if (before * after >= 0.0) {
+                continue;
+            }
+            const glm::dvec3 at = glm::mix(from, to, before / (before - after));
+            if (glm::dot(glm::cross(b - a, at - a), normal) >= 0.0 &&
+                glm::dot(glm::cross(c - b, at - b), normal) >= 0.0 &&
+                glm::dot(glm::cross(a - c, at - c), normal) >= 0.0) {
+                return true;
+            }
+        }
+        return false;
+    };
+    for (const game::CockpitDesign* const design :
+         {&game::f16c_cockpit(), &game::f22a_cockpit(), &game::f18c_cockpit(), &game::f35a_cockpit(),
+          &game::f15e_cockpit()}) {
+        const std::vector<Triangle> throttle = triangles(design->part(CockpitPart::kThrottle));
+        glm::dvec3 low(1e9);
+        glm::dvec3 high(-1e9);
+        for (const Triangle& triangle : throttle) {
+            low = glm::min(low, triangle.low);
+            high = glm::max(high, triangle.high);
+        }
+        const double grip_from_y = low.y + 0.055; // Nobody holds the arm under it.
+        low.y += 0.012;                           // The foot below this stands in the slot of its rail.
+        // Sorted into cells of a centimetre, because there are ten thousand.
+        const auto cell_of = [&](const glm::dvec3& point) {
+            return glm::ivec3(glm::floor((point - low) / 0.01));
+        };
+        const glm::ivec3 cells = cell_of(high) + 1;
+        std::vector<std::vector<const Triangle*>> grid(static_cast<std::size_t>(cells.x * cells.y * cells.z));
+        const auto in_cells = [&](const glm::dvec3& from, const glm::dvec3& to, auto visit) {
+            const glm::ivec3 first = glm::max(cell_of(from), glm::ivec3(0));
+            const glm::ivec3 last = glm::min(cell_of(to), cells - 1);
+            for (int x = first.x; x <= last.x; ++x) {
+                for (int y = first.y; y <= last.y; ++y) {
+                    for (int z = first.z; z <= last.z; ++z) {
+                        visit(grid[static_cast<std::size_t>((x * cells.y + y) * cells.z + z)]);
+                    }
+                }
+            }
+        };
+        for (const Triangle& triangle : throttle) {
+            if (triangle.low.y >= low.y) {
+                in_cells(triangle.low, triangle.high, [&](auto& cell) { cell.push_back(&triangle); });
+            }
+        }
+        std::vector<Triangle> around = triangles(design->structure());
+        std::ranges::copy(triangles(game::cockpit_switches(*design, game::untouched(*design))),
+                          std::back_inserter(around));
+        std::erase_if(around, [&](const Triangle& wall) {
+            constexpr double kTravelM = 0.1; // To each side of the middle, and a little more.
+            return glm::any(glm::lessThan(wall.high, low - kTravelM)) ||
+                   glm::any(glm::greaterThan(wall.low, high + kTravelM));
+        });
+        int hits = 0;
+        glm::dvec3 worst(0.0);
+        for (const double setting : {0.0, 0.25, 0.5, 0.75, 1.0}) {
+            game::CockpitReadings readings;
+            readings.hands.throttle = setting;
+            const glm::dvec3 shift(design->part_pose(CockpitPart::kThrottle, readings, 0.0).motion[3]);
+            // As it is, and a centimetre farther out: a gloved finger between the grip and the wall.
+            for (const double out_m : {0.0, 0.010}) {
+                const glm::dvec3 by = glm::dvec3(out_m, 0.0, 0.0) - shift;
+                for (const Triangle& wall : around) {
+                    const Triangle there{{wall.corners[0] + by, wall.corners[1] + by, wall.corners[2] + by},
+                                         wall.low + by,
+                                         wall.high + by};
+                    in_cells(there.low, there.high, [&](const auto& cell) {
+                        for (const Triangle* const grip : cell) {
+                            if (out_m > 0.0 && grip->low.y < grip_from_y) {
+                                continue;
+                            }
+                            if (pierces(*grip, there) || pierces(there, *grip)) {
+                                ++hits;
+                                worst = wall.low;
+                            }
+                        }
+                    });
+                }
+            }
+        }
+        INFO("Eye " << design->eye_body_m.z << ", near " << worst.x << ", " << worst.y << ", " << worst.z);
+        CHECK(hits == 0);
+    }
 }
 
 TEST_CASE("Stick, throttle, pedals and gear handle move the way the hand does", "[cockpit]") {

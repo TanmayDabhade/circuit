@@ -48,7 +48,7 @@ In millimetres, width by height. `tests/test_cockpit.cpp` compares a selection w
 | --- | --- | --- |
 | Stick | A force sensor that hardly moves: 25 lb pitch, 17 lb roll | Swings 9 degrees, so that the command can be seen. **Deliberate** |
 | Pedals | About half an inch | 25 mm each way. **Deliberate**. Toes tilt 12 degrees for the brakes |
-| Throttle | On a rail along the left console | 160 mm from idle to full. **Estimated** |
+| Throttle | On a rail along the left console | 160 mm from idle to full, at least 10 mm clear of everything beside the grip. **Estimated**. The names of the panels beside the rail are 12 to 15 mm farther in than in the drawing, to make room for it |
 | Gear handle | Wheel-shaped, red light inside while the gear moves | Swings 23 degrees up and down. **Estimated** |
 
 Toggles, knobs, keys and thumbwheels move when clicked. Only the gear handle does something in the simulation: behind the other

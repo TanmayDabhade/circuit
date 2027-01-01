@@ -279,7 +279,7 @@ core::MeshData cockpit_part(CockpitPart part) {
         add_stick_grip(solid);
         break;
     case CockpitPart::kThrottle:
-        solid.set_frame(at_point({-0.505, 0.486, -3.03}));
+        solid.set_frame(at_point({-0.486, 0.486, -3.03}));
         add_single_throttle(solid);
         break;
     case CockpitPart::kGearHandle:

@@ -219,17 +219,25 @@ void add_stick_grip(SolidBuilder& solid) {
     }
 }
 
+/// From the foot of the arm to the outer end of the grip.
+constexpr double kGripInwardM = 0.020;
+
 void add_single_throttle(SolidBuilder& solid) {
-    // Foot and arm. Its front edge has teeth, for the friction.
-    solid.box({-0.013, -0.002, -0.026}, {0.011, 0.004, 0.026}, kSteel);
-    solid.loft({{{-0.002, 0.002, 0.000}, {0.0055, 0.0, 0.0}, {0.0, 0.0, 0.0210}, 5.0},
-                {{-0.004, 0.030, 0.001}, {0.0058, 0.0, 0.0}, {0.0, 0.0, 0.0175}, 5.0},
-                {{0.000, 0.055, 0.002}, {0.0065, 0.0, 0.0}, {0.0, 0.0, 0.0190}, 5.0},
-                {{0.008, 0.072, 0.002}, {0.0070, 0.0, 0.0}, {0.0, 0.0, 0.0200}, 5.0}},
+    // Foot and arm, which leans in over the console: the grip must pass the canopy rail. Its front edge has
+    // teeth, for the friction.
+    solid.box({-0.007, -0.002, -0.026}, {0.007, 0.004, 0.026}, kSteel);
+    solid.loft({{{0.000, 0.002, 0.000}, {0.0045, 0.0, 0.0}, {0.0, 0.0, 0.0210}, 5.0},
+                {{0.007, 0.018, 0.000}, {0.0050, 0.0, 0.0}, {0.0, 0.0, 0.0190}, 5.0},
+                {{0.019, 0.038, 0.001}, {0.0058, 0.0, 0.0}, {0.0, 0.0, 0.0175}, 5.0},
+                {{0.027, 0.056, 0.002}, {0.0065, 0.0, 0.0}, {0.0, 0.0, 0.0190}, 5.0},
+                {{kGripInwardM + 0.008, 0.072, 0.002}, {0.0070, 0.0, 0.0}, {0.0, 0.0, 0.0200}, 5.0}},
                kKnobGray, 5, 32);
     for (int i = 0; i < 9; ++i) {
-        solid.box({-0.0085, 0.008 + 0.0042 * i, 0.0185}, {0.0035, 0.0102 + 0.0042 * i, 0.0215}, kSteel);
+        const double y = 0.008 + 0.0042 * i;
+        const double x = y < 0.018 ? 0.39 * y : 0.007 + 0.6 * (y - 0.018);
+        solid.box({x - 0.004, y, 0.0165}, {x + 0.004, y + 0.0022, 0.0215}, kSteel);
     }
+    solid.set_frame(solid.frame() * glm::translate(glm::dmat4(1.0), glm::dvec3(kGripInwardM, 0.0, 0.0)));
     // The grip: a horn at the outer end that stops the palm, a saddle for it, and a broad head.
     solid.loft({along_x(-0.0060, 0.0740, 0.000, 0.0020, 0.0020, 2.0),
                 along_x(-0.0050, 0.0740, 0.000, 0.0170, 0.0150, 2.2),

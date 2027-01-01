@@ -262,7 +262,7 @@ core::MeshData part(CockpitPart part) {
         return moved(glass_part(part), kToF35);
     }
     // One engine and one throttle, as in the F-16C, but its foot stands in the slot of the rail.
-    return moved(cockpit_part(part), glm::translate(kToF35, glm::dvec3(0.045, 0.0, 0.0)));
+    return moved(cockpit_part(part), glm::translate(kToF35, glm::dvec3(0.031, 0.0, 0.0)));
 }
 
 PartPose pose(CockpitPart part, const CockpitReadings& readings, double local_time_h) {

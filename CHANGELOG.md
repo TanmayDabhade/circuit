@@ -121,6 +121,8 @@ Version 0.0.1 is not tagged or released. It waits for validation on Windows.
 
 ### Fixed
 
+- The throttle of the F-16C went through the edge of the cockpit at every setting. Its arm now bends inwards, and a gloved finger
+  fits between the grip and the rail. The levers of the other jets have that room too.
 - Shapes of the jets: smooth canopy rims instead of a few straight bars, smoky instead of brown glass on the F-22A and the F-35A, inlet bumps of the
   F-35A that grow out of the nose, nozzles that one can look into, no gap before the nozzles of the F-22A, a plate beside the inlets of the
   F/A-18C, and letters made of lines instead of squares.
