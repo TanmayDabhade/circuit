@@ -15,7 +15,7 @@
 namespace circuit::game {
 namespace {
 
-using aircraft::Station;
+using aircraft::Mounting;
 
 constexpr Paint kGhost{0.20, 0.22, 0.235};
 constexpr Paint kMissileGray{0.29, 0.305, 0.315};
@@ -69,7 +69,7 @@ std::vector<glm::dvec2> body(double length, double radius, double nose, double t
     return points;
 }
 
-/// Lengths and diameters: docs/reference/F16C_STORES.md. Fins are drawn from photographs.
+/// Lengths and diameters: docs/reference/F16C_STORES.md and F22A.md. Fins are drawn from photographs.
 const std::vector<Shape>& shapes() {
     static const std::vector<Shape> all{
         {"AIM-9M",
@@ -151,6 +151,20 @@ const std::vector<Shape>& shapes() {
          kGhost,
          {{0.85, 1.05, 0.92, 1.05, 0.19, 4, 45.0, kSteel}, {2.15, 2.43, 2.22, 2.43, 0.18, 4, 45.0, kSteel}},
          {{0.0, 0.04, kGlass}, {0.04, 0.16, kDark}, {0.52, 0.55, kYellow}, {1.90, 2.45, kSteel}}},
+        {"GBU-32",
+         3.04,
+         0.1785,
+         body(3.04, 0.1785, 0.95, 0.025, 0.65, 0.12),
+         kGhost,
+         {{1.05, 1.75, 1.13, 1.68, 0.225, 4, 0.0, kSteel}, {2.62, 3.00, 2.72, 3.00, 0.25, 4, 45.0, kSteel}},
+         {{0.52, 0.56, kYellow}, {2.38, 3.04, kSteel}}},
+        {"GBU-39",
+         1.80,
+         0.095,
+         body(1.80, 0.095, 0.45, 0.012, 0.20, 0.06),
+         kGhost,
+         {{1.55, 1.76, 1.62, 1.76, 0.16, 4, 45.0, kSteel}},
+         {{0.30, 0.33, kYellow}}},
         {"MK-82",
          2.21,
          0.1365,
@@ -179,6 +193,13 @@ const std::vector<Shape>& shapes() {
          kGhost,
          {{4.62, 5.20, 4.92, 5.28, 0.46, 2, 0.0, kGhost}},
          {{1.95, 1.96, kDark}, {3.30, 3.31, kDark}}},
+        {"TANK 600",
+         6.60,
+         0.40,
+         body(6.60, 0.40, 2.10, 0.02, 2.30, 0.05),
+         kGhost,
+         {{5.75, 6.35, 6.05, 6.42, 0.55, 2, 0.0, kGhost}},
+         {{2.30, 2.31, kDark}, {4.05, 4.06, kDark}}},
         {"TANK 300",
          5.00,
          0.30,
@@ -288,45 +309,23 @@ void add_store(SolidBuilder& builder, const Shape& shape, const glm::dmat4& mesh
     }
 }
 
-/// Where a pylon ends, or a wing tip rail, and the middle of what hangs there. Body axes, measured on the 3D
-/// model; docs/reference/F16C_STORES.md.
-struct Hook {
-    glm::dvec3 body_m;
-    bool from_side = false; ///< Wing tips hold their missile beside them, not below.
-};
-Hook hook(Station station) {
-    switch (station) {
-    case Station::k1:
-        return {{-4.968, 0.18, 2.45}, true};
-    case Station::k9:
-        return {{4.968, 0.18, 2.45}, true};
-    case Station::k2:
-        return {{-3.72, -0.272, 1.95}};
-    case Station::k8:
-        return {{3.72, -0.272, 1.95}};
-    case Station::k3:
-        return {{-2.62, -0.312, 1.05}};
-    case Station::k7:
-        return {{2.62, -0.312, 1.05}};
-    case Station::k4:
-        return {{-1.70, -0.172, 0.45}};
-    case Station::k6:
-        return {{1.70, -0.172, 0.45}};
-    case Station::k5:
-        return {{0.0, -0.66, 2.05}};
-    case Station::k5L:
-        return {{-0.70, -0.42, -1.75}};
-    case Station::k5R:
-        return {{0.70, -0.42, -1.75}};
-    case Station::kShoulders:
-    case Station::kCount:
-        break;
-    }
-    return {};
-}
-
 glm::dmat4 at(const glm::dvec3& middle, const Shape& shape) {
     return glm::translate(glm::dmat4(1.0), middle - glm::dvec3(0.0, 0.0, shape.length / 2.0));
+}
+
+/// Below the wing, `height_m` high, down to where the frame is. Swept in front, thin like a wing.
+void add_pylon(SolidBuilder& builder, double height_m) {
+    const auto slice = [&](double y, double from, double to) {
+        std::vector<glm::dvec3> points;
+        for (const glm::dvec2 p : {glm::dvec2(0.0, 0.0), {0.12, 0.7}, {0.35, 1.0}, {0.7, 0.8}, {1.0, 0.05}}) {
+            points.emplace_back(0.055 * p.y, y, std::lerp(from, to, p.x));
+        }
+        for (const glm::dvec2 p : {glm::dvec2(0.7, 0.8), {0.35, 1.0}, {0.12, 0.7}}) {
+            points.emplace_back(-0.055 * p.y, y, std::lerp(from, to, p.x));
+        }
+        return points;
+    };
+    builder.skin({slice(height_m, -1.35, 1.25), slice(0.0, -0.75, 0.95)}, kGhost);
 }
 
 /// Low blisters on the shoulders behind the canopy. The surface under them is that of the 3D model.
@@ -357,27 +356,29 @@ void add_conformal_tanks(SolidBuilder& builder) {
 
 core::MeshData store_mesh(const aircraft::Loadout& loadout) {
     SolidBuilder builder;
-    for (std::size_t i = 0; i < aircraft::kStationCount; ++i) {
-        const auto station = static_cast<Station>(i);
-        const aircraft::StoreFit& fit = loadout.at(station);
+    for (std::size_t i = 0; i < loadout.station_count(); ++i) {
+        const aircraft::StationPlace& station = loadout.carriage().stations[i];
+        const aircraft::StoreFit& fit = loadout.at(static_cast<aircraft::Station>(i));
         if (fit.type == nullptr) {
             continue;
         }
-        if (station == Station::kShoulders) {
+        if (station.mounting == Mounting::kSkin) {
             add_conformal_tanks(builder);
             continue;
         }
         const Shape& shape = shape_of(fit.type->name);
-        const Hook place = hook(station);
-        const glm::dvec3 end = place.body_m;
+        const glm::dvec3 end = station.hook_m;
         const double side = end.x < 0.0 ? -1.0 : 1.0;
-        if (place.from_side) {
+        if (station.mounting == Mounting::kWingTip) {
             add_store(builder, shape, at(end + glm::dvec3(side * (shape.radius + 0.02), 0.0, 0.0), shape));
             builder.set_frame(glm::translate(glm::dmat4(1.0), end));
             builder.box({-0.03, -0.02, -0.45}, {0.03, 0.02, 0.45}, kSteel); // Its hangers.
             continue;
         }
         builder.set_frame(glm::translate(glm::dmat4(1.0), end));
+        if (station.pylon_m > 0.0) {
+            add_pylon(builder, station.pylon_m);
+        }
         if (fit.type->role == aircraft::StoreRole::kAirToAir) {
             constexpr double kRail = 0.075;
             if (fit.count == 1) {
@@ -391,6 +392,15 @@ core::MeshData store_mesh(const aircraft::Loadout& loadout) {
                     builder.set_frame(glm::translate(glm::dmat4(1.0), end));
                     builder.box({x - 0.035, -0.16, -1.25}, {x + 0.035, -0.04, 1.25}, kGhost);
                     add_store(builder, shape, at(end + glm::dvec3(x, -0.168 - shape.radius, 0.0), shape));
+                }
+            }
+        } else if (fit.rack == "BRU-61") {
+            // Two pairs of small bombs, one behind the other.
+            builder.box({-0.09, -0.12, -1.75}, {0.09, 0.02, 1.75}, kSteel);
+            const double behind = shape.length / 2.0 + 0.02;
+            for (const double z : {-behind, behind}) {
+                for (const double x : {-0.125, 0.125}) {
+                    add_store(builder, shape, at(end + glm::dvec3(x, -0.12 - shape.radius, z), shape));
                 }
             }
         } else if (fit.count == 1) {

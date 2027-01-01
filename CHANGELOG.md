@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions fol
 
 ### Added
 
+- The F-22A Raptor. Its model is made in code (`tools/make_f22a.py`): moving surfaces and nozzles, gear with doors, and weapon bays that
+  open and shut on `O`. It has its own cockpit with five colour displays whose keys choose the page, two throttles and a wide
+  head-up display, and its own stores: AIM-120C, AIM-9, GBU-32 and GBU-39 inside, tanks and rails outside. Pick it on the
+  launch screen or with `--aircraft f22a`.
 - Help to find the runway. The head-up display shows a diamond on the touchdown point, a caret towards the runway, its distance
   and the bars of an instrument landing system. The tower says in the air where the runway is.
 - Approach lights before every runway, and edge lights that can be seen from the side. By day the lights are ten times as bright.

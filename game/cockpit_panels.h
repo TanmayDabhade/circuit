@@ -13,7 +13,10 @@ namespace circuit::game {
 /// Half the distance between the middles of the rudder pedals.
 inline constexpr double kPedalApartM = 0.23;
 
-/// Everything on the panels that stays where it is, with the faces of the instruments.
+/// One thing on a panel that does not move. Movable ones are in cockpit_switches().
+void add_static_item(SolidBuilder& solid, const glm::dmat4& surface, const CockpitItem& item);
+
+/// Everything on the panels of the F-16C that stays where it is, with the faces of the instruments.
 void add_panels(SolidBuilder& solid);
 
 /// A point of the drawing the panels were read from, in metres on a surface.
@@ -49,5 +52,8 @@ struct Ball {
 Ball attitude_ball(bool standby);
 /// Height of a needle or card above its panel.
 inline constexpr double kNeedleHeightM = 0.0045;
+
+/// Hinge of the gear handle, behind the middle of its slot. Its x axis is the hinge.
+glm::dmat4 f16c_gear_hinge();
 
 } // namespace circuit::game

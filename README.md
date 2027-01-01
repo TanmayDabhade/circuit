@@ -4,13 +4,13 @@ A native flight simulator for macOS and Windows, written in C++20. The goal of t
 circuit: start, taxi, take off, fly the pattern and land.
 
 The launch screen has four pages, on the keys `1` to `4`: **Mission** with a map to pick the airfield from and a picture of
-it, **Aircraft** with the 3D model and what hangs on its eleven stations, **Pilot** with your grade and logbook, and
-**Setup**. **Fly**, or Enter, loads the airport and the world. The F-16C starts on the runway in chase view. Hold `=` to
+it, **Aircraft** with the 3D model and what hangs on its stations, **Pilot** with your grade and logbook, and
+**Setup**. **Fly**, or Enter, loads the airport and the world. The aircraft starts on the runway in chase view. Hold `=` to
 reach full throttle, then hold **Down Arrow** to pull back. The nose rises as airspeed builds. Ease off after liftoff.
 Press `8` to return to chase view. `Circuit --airport BSTR --start air` skips the launch screen and begins in level
 flight, `--start stand` on the apron.
 `--loadout lgb` hangs laser-guided bombs under the F-16C and `--loadout dogfight` eight Sidewinders and two tanks;
-`--help` lists the others. Weapons weigh and drag, but cannot be released yet.
+`--aircraft f22a` takes the F-22A, whose weapon bays open on `O`. `--help` lists the others. Weapons weigh and drag, but cannot be released yet.
 
 | Platform | Status |
 | --- | --- |
@@ -60,6 +60,7 @@ Gatekeeper blocks a downloaded copy on other Macs.
 | Click in the cockpit | Work a switch, a key or a knob; the gear handle moves the gear |
 | 1 to 7 | Quarter, left, right, front, rear, top, runway view |
 | 8, 9, 0 | Chase (default), cockpit, fly-by view |
+| O | Open or shut the weapon bays, on aircraft that have them |
 | H or left stick click | Toggle the movable instrument panel |
 | R | Reset the camera, or the head in the cockpit |
 | F, F3, F12 | Fullscreen, frame times on the screen, screenshot |
@@ -98,8 +99,8 @@ precision, Catch2 for tests. The simulation runs at a fixed 60 Hz and does not k
 ## Known limitations
 
 - Takeoff distance and rotation speed still need comparison with published performance.
-- Only the F-16C can be flown: the other three aircraft have flight data but no 3D model. Nobody has tried whether it can
-  take off from the 1,200 m and 1,500 m strips.
+- The F-16C and the F-22A can be flown; the other three aircraft have flight data but no 3D model. Nobody has tried whether
+  they can take off from the 1,200 m and 1,500 m strips.
 - The generated world is bare: no towns, trees or roads yet.
 - With the gear up, a bar of each main leg still shows below the fuselage. The defect is in the model.
 - Canopy and speedbrakes do not move.

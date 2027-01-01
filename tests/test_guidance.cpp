@@ -240,7 +240,7 @@ TEST_CASE("The situation is read from the simulation", "[game][warnings]") {
 }
 
 TEST_CASE("Whoever follows the guide flies a circuit and arrives on the glide path", "[game][guide]") {
-    for (const char* id : {"f16c", "f18c", "c172s", "da40ng"}) {
+    for (const char* id : {"f16c", "f22a", "f18c", "c172s", "da40ng"}) {
         CAPTURE(id);
         const auto aircraft = configuration(id);
         CircuitGuide guide(aircraft, 3000.0, 0.0);
@@ -294,7 +294,7 @@ TEST_CASE("The guide gives altitudes above the sea, as the altimeter shows them"
 }
 
 TEST_CASE("The guide leaves time to line up below the glide path", "[game][guide]") {
-    for (const char* id : {"f16c", "f18c", "c172s", "da40ng"}) {
+    for (const char* id : {"f16c", "f22a", "f18c", "c172s", "da40ng"}) {
         CAPTURE(id);
         const auto aircraft = configuration(id);
         const CircuitGuide guide(aircraft, 3000.0, 0.0);

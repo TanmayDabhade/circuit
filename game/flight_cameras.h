@@ -11,8 +11,8 @@
 
 namespace circuit::game {
 
-/// No part of the F-16C is farther than 8.21 m from its origin, measured from the vertices of f16c_lod0.glb.
-inline constexpr double kAirframeRadiusM = 8.3;
+/// No part of any aircraft is farther from its origin. The nose of the F-22A is, 11.21 m: tests/ measure it.
+inline constexpr double kAirframeRadiusM = 11.3;
 /// Every camera stays at least this far above the ground.
 inline constexpr double kLowestCameraM = 0.4;
 
@@ -52,7 +52,8 @@ rendering::CameraView cockpit_view(const AircraftPose& aircraft, const PilotHead
 /// chase, 9 cockpit, 0 fly-by. In the cockpit R recentres the pilot's head instead.
 class FlightCameras {
 public:
-    explicit FlightCameras(const AircraftPose& aircraft, GroundHeight ground = flat_ground);
+    explicit FlightCameras(const AircraftPose& aircraft, GroundHeight ground = flat_ground,
+                           const glm::dvec3& pilot_eye_body_m = kPilotEyeBodyM);
 
     static bool has_view(std::string_view name);
     /// Unknown names are ignored; check with has_view().

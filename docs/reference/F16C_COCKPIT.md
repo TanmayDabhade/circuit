@@ -3,6 +3,8 @@
 The cockpit is built in code, not modelled: `game/cockpit_layout.cpp` lists every plate, switch, knob, key, lamp and word with its
 place in millimetres on one of eight surfaces, `game/cockpit_panels.cpp` turns that list into a mesh, and
 `game/cockpit_structure.cpp` builds the tub, the seat and the frames around it. `game/cockpit_parts.cpp` holds what moves.
+`game/cockpit_design.h` says what a cockpit consists of, so that other aircraft can have their own; they share the seat, consoles and
+hand controls through `game/cockpit_pieces.h`.
 
 **Not every place is right to the millimetre.** Sizes of most instruments and panels are published measurements. Places on a
 panel are read from a drawing, within about half a millimetre of that drawing. How the panels lean in space is estimated.

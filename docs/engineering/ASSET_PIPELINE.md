@@ -33,7 +33,8 @@ errors, and nothing has a silent default.
 `model.origin_m` is the model point that coincides with the aircraft origin.
 A control surface has a hinge line from `hinge_a_m` to `hinge_b_m` in model coordinates and an angle for full deflection of
 each control, right-handed about that line. `trailing_flap` and `leading_flap` are its angle for each degree of flap.
-`model.gear_parts` names the joints of the landing gear, each with its `pivot_m` and its rotation when stowed. `tests/test_aircraft_and_world.cpp` checks that every edge moves the right way.
+`model.gear_parts` names the joints of the landing gear, each with its `pivot_m` and its rotation when stowed. `model.bay_parts` names the doors of the weapon
+bays, each with its `pivot_m` and its rotation when open. `tests/test_aircraft_and_world.cpp` checks that every edge moves the right way.
 
 ## The F-16C
 
@@ -121,6 +122,24 @@ for level in 1 2; do
   python3 tools/plain_f16c_glass.py build/refined$level.glb assets/aircraft/f16c/f16c_lod$level.glb
 done
 ```
+
+## Aircraft made in code
+
+`tools/make_f22a.py` writes the whole F-22A: hull, wings, moving surfaces, gear, weapon bays with their doors, glass and paint, at
+three levels of detail. It needs only Python's standard library, which is why the shape can be reviewed and changed like other code.
+What several aircraft need, such as curves, wings, wheels, a palette of paints and the glTF writer, is in `tools/airframe.py`.
+
+```sh
+python3 tools/make_f22a.py assets/aircraft/f22a      # prints the moving parts for aircraft.cfg
+```
+
+Dimensions and their sources: `docs/reference/F22A.md`.
+
+| File | Triangles | SHA-256 |
+| --- | --- | --- |
+| `f22a_lod0.glb` | 17,593 | `2ed79cb7789eeadcd2016f85d05c019bee5e8d2c13078dc2287a66ab68415b84` |
+| `f22a_lod1.glb` | 7,801 | `763eb03d49d3db7d5a6f1ada42ccdab622f8760acb6ce156a3dda2e502c22c09` |
+| `f22a_lod2.glb` | 5,025 | `58c006c040f62ec238742fb1e906cb43f40c8fada117d942331a919c3ad7c7f0` |
 
 ## Materials
 

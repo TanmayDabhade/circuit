@@ -3,20 +3,22 @@
 #include "engine/core/resource_store.h"
 #include "engine/core/result.h"
 #include "engine/rendering/renderer.h"
+#include "game/cockpit_design.h"
 #include "game/cockpit_mesh.h"
 #include "game/cockpit_readings.h"
 
-#include <array>
 #include <glm/mat4x4.hpp>
 #include <optional>
+#include <vector>
 
 namespace circuit::game {
 
 /// The solid cockpit in the picture: built from code, moved with the aircraft and its controls.
 class Cockpit {
 public:
-    /// `renderer` must outlive the cockpit.
-    static core::Result<Cockpit> load(rendering::Renderer& renderer, const core::ResourceStore& resources);
+    /// `renderer` and `design` must outlive the cockpit.
+    static core::Result<Cockpit> load(rendering::Renderer& renderer, const core::ResourceStore& resources,
+                                      const CockpitDesign& design);
 
     /// The aircraft is too small on the screen for anybody to see its cockpit, or it is large enough again.
     void set_visible(bool visible);
@@ -30,20 +32,24 @@ public:
     core::Result<void> release();
 
 private:
-    explicit Cockpit(rendering::Renderer& renderer) : renderer_(&renderer) {}
+    Cockpit(rendering::Renderer& renderer, const CockpitDesign& design)
+        : renderer_(&renderer), design_(&design), positions_(untouched(design)),
+          pages_(design.first_pages.begin(), design.first_pages.end()) {}
 
     core::Result<void> rebuild_switches();
 
     rendering::Renderer* renderer_;
+    const CockpitDesign* design_;
     rendering::MaterialId paint_{};
     rendering::MaterialId screens_{};
     rendering::MaterialId glass_{};
     rendering::GroundMeshId structure_{};
     std::optional<rendering::GroundMeshId> switches_;
-    std::array<rendering::GroundMeshId, kCockpitPartCount> parts_{};
+    std::vector<rendering::GroundMeshId> parts_; ///< In the order of the design.
     rendering::GroundMeshId screen_faces_{};
     rendering::GroundMeshId hud_face_{};
     SwitchPositions positions_;
+    std::vector<int> pages_; ///< What each display shows.
     bool visible_ = true;
     double until_displays_s_ = 0.0;
 };

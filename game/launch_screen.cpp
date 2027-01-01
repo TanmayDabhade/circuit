@@ -176,7 +176,7 @@ std::optional<std::string> LaunchScreen::obstacle() const {
 }
 
 std::string LaunchScreen::load_name() const {
-    const auto presets = aircraft::loadout_presets();
+    const auto presets = aircraft::loadout_presets(plan_.loadout.carriage());
     const auto found = std::ranges::find(presets, plan_.loadout, &aircraft::LoadoutPreset::loadout);
     return found != presets.end() ? std::string(found->name) : "CUSTOM LOAD";
 }
@@ -263,8 +263,10 @@ void LaunchScreen::describe_footer(const Layout& at) {
     const double pounds = aircraft::takeoff_mass_kg(aircraft().configuration, plan_.loadout) * kPoundsPerKg;
     footer.text({1.4F * c, 1.0F * c}, 1.0F * c,
                 aircraft().has_model
-                    ? std::format("{}   {}   GW {:.0f} LB   CAT {}", aircraft().name, load_name(), pounds,
-                                  plan_.loadout.category_three() ? "III" : "I")
+                    ? std::format("{}   {}   GW {:.0f} LB{}", aircraft().name, load_name(), pounds,
+                                  plan_.loadout.carriage().category_three == 0 ? ""
+                                  : plan_.loadout.category_three()             ? "   CAT III"
+                                                                               : "   CAT I")
                     : aircraft().name,
                 kText);
     footer.text({1.4F * c, 3.1F * c}, 0.9F * c,
@@ -397,7 +399,7 @@ void LaunchScreen::describe_aircraft(const Layout& at) {
     top += 1.0F * c;
     left.text({c, top}, 0.9F * c, "MISSION LOAD", kAccent);
     top += 1.8F * c;
-    const auto presets = aircraft::loadout_presets();
+    const auto presets = aircraft::loadout_presets(plan_.loadout.carriage());
     std::string_view purpose = "Your own load, station by station";
     for (std::size_t i = 0; i < presets.size(); ++i) {
         const bool chosen = presets[i].loadout == plan_.loadout;
@@ -417,33 +419,35 @@ void LaunchScreen::describe_aircraft(const Layout& at) {
     const float right_width = static_cast<float>(right.size_px.x);
     top = 0.9F * c;
     right.text({c, top}, 0.9F * c, "STORES", kAccent);
-    right.text_right({right_width - c, top + 0.1F * c}, 0.7F * c, "LEFT WING TIP IS 1", kFaint);
+    right.text_right({right_width - c, top + 0.1F * c}, 0.7F * c,
+                     plan_.aircraft_id == "f16c" ? "LEFT WING TIP IS 1" : "FROM LEFT TO RIGHT", kFaint);
     top += 1.7F * c;
-    for (std::size_t i = 0; i < aircraft::kStationCount; ++i) {
+    for (std::size_t i = 0; i < plan_.loadout.station_count(); ++i) {
         const auto station = static_cast<aircraft::Station>(i);
-        top = choice_line(right, top, {Item::kStation, i}, aircraft::name_of(station),
+        top = choice_line(right, top, {Item::kStation, i}, plan_.loadout.name_of(station),
                           words_for(plan_.loadout.at(station)));
     }
     top += 0.9F * c;
     const aircraft::Loadout& load = plan_.loadout;
     const double gross_kg = aircraft::takeoff_mass_kg(aircraft().configuration, load);
+    const double most_kg = load.carriage().max_takeoff_mass_kg;
     const auto row = [&](std::string_view name, const std::string& text, const TextColor& color = kText) {
         right.text({c, top}, 0.8F * c, name, kFaint);
         right.text_right({right_width - c, top}, 0.8F * c, text, color);
         top += 1.45F * c;
     };
-    row("GROSS WEIGHT", std::format("{:.0f} LB", gross_kg * kPoundsPerKg),
-        gross_kg > aircraft::kMaxTakeoffMassKg ? kRed : kText);
+    row("GROSS WEIGHT", std::format("{:.0f} LB", gross_kg * kPoundsPerKg), gross_kg > most_kg ? kRed : kText);
     const float bar = (right_width - 2.0F * c);
-    const auto part = static_cast<float>(std::min(gross_kg / aircraft::kMaxTakeoffMassKg, 1.0));
+    const auto part = static_cast<float>(std::min(gross_kg / most_kg, 1.0));
     right.fill({c, top - 0.25F * c}, {c + bar, top + 0.15F * c}, kChosen);
-    right.fill({c, top - 0.25F * c}, {c + bar * part, top + 0.15F * c},
-               gross_kg > aircraft::kMaxTakeoffMassKg ? kRed : kGreen);
+    right.fill({c, top - 0.25F * c}, {c + bar * part, top + 0.15F * c}, gross_kg > most_kg ? kRed : kGreen);
     top += 0.7F * c;
-    row("MAX TAKEOFF", std::format("{:.0f} LB", aircraft::kMaxTakeoffMassKg * kPoundsPerKg));
+    row("MAX TAKEOFF", std::format("{:.0f} LB", most_kg * kPoundsPerKg));
     row("EXTERNAL FUEL", std::format("{:.0f} LB", load.fuel_kg() * kPoundsPerKg));
-    row("STORES CONFIG", load.category_three() ? "CAT III" : "CAT I",
-        load.category_three() ? kAmber : kGreen);
+    if (load.carriage().category_three != 0) {
+        row("STORES CONFIG", load.category_three() ? "CAT III" : "CAT I",
+            load.category_three() ? kAmber : kGreen);
+    }
     top += 0.3F * c;
     for (const aircraft::LoadoutRemark& remark : aircraft::remarks(aircraft().configuration, load)) {
         for (const std::string& line : wrapped(remark.text, 0.72F * c, right_width - 2.0F * c)) {
@@ -637,9 +641,13 @@ std::optional<LaunchScreen::Action> LaunchScreen::press(Choice choice) {
         return std::nullopt;
     case Item::kAircraft:
         plan_.aircraft_id = aircraft_.at(choice.index).id;
+        if (const auto& carriage = aircraft::carriage_of(plan_.aircraft_id);
+            &carriage != &plan_.loadout.carriage()) {
+            plan_.loadout = aircraft::loadout_presets(carriage).front().loadout;
+        }
         return std::nullopt;
     case Item::kPreset:
-        plan_.loadout = aircraft::loadout_presets()[choice.index].loadout;
+        plan_.loadout = aircraft::loadout_presets(plan_.loadout.carriage())[choice.index].loadout;
         return std::nullopt;
     case Item::kFly:
         return ready() ? std::optional(Action::kFly) : std::nullopt;

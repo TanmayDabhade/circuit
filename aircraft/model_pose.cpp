@@ -24,6 +24,11 @@ glm::dmat4 surface_rotation(const ControlSurface& surface, const simulation::Air
     return glm::translate(glm::rotate(to_hinge, angle, axis), -surface.hinge_a);
 }
 
+glm::dmat4 bay_rotation(const BayPart& part, double opened) {
+    const glm::dquat turn = glm::slerp(glm::dquat(1.0, 0.0, 0.0, 0.0), part.open, opened);
+    return glm::translate(glm::translate(glm::dmat4(1.0), part.pivot) * glm::mat4_cast(turn), -part.pivot);
+}
+
 glm::dmat4 gear_rotation(const GearPart& part, const simulation::AircraftState& state) {
     const double share =
         std::clamp((state.gear_extension - part.moves_from) / (part.moves_to - part.moves_from), 0.0, 1.0);

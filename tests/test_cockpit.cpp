@@ -1,3 +1,4 @@
+#include "game/cockpit_design.h"
 #include "game/cockpit_displays.h"
 #include "game/cockpit_layout.h"
 #include "game/cockpit_mesh.h"
@@ -120,7 +121,7 @@ TEST_CASE("No two controls are in the same place", "[cockpit]") {
 
 TEST_CASE("The cockpit is built inside the fuselage", "[cockpit]") {
     check_mesh(game::cockpit_structure());
-    check_mesh(game::cockpit_switches({}));
+    check_mesh(game::cockpit_switches(game::f16c_cockpit(), game::untouched(game::f16c_cockpit())));
     check_mesh(game::cockpit_display_faces());
     check_mesh(game::head_up_display_face());
     for (std::size_t i = 0; i < game::kCockpitPartCount; ++i) {
@@ -244,16 +245,16 @@ TEST_CASE("A switch moves when it is clicked", "[cockpit]") {
     CHECK(game::toggle_position(toggle, 1) == 1);
 
     const auto items = game::cockpit_items();
-    const game::SwitchPositions before;
-    const core::MeshData old_mesh = game::cockpit_switches(before);
+    const game::SwitchPositions before = game::untouched(game::f16c_cockpit());
+    const core::MeshData old_mesh = game::cockpit_switches(game::f16c_cockpit(), before);
     for (const Kind kind : {Kind::kToggle, Kind::kKnob, Kind::kThumbwheel, Kind::kLegendKey, Kind::kButton}) {
         const auto item = std::ranges::find(items, kind, &game::CockpitItem::kind);
         REQUIRE(item != items.end());
-        game::SwitchPositions after;
+        game::SwitchPositions after = before;
         const auto index = static_cast<std::size_t>(item - items.begin());
         ++after.clicks.at(index);
         after.held = index;
-        CHECK(game::cockpit_switches(after).positions != old_mesh.positions);
+        CHECK(game::cockpit_switches(game::f16c_cockpit(), after).positions != old_mesh.positions);
     }
 }
 
@@ -274,20 +275,21 @@ TEST_CASE("The pilot can see and reach every control", "[cockpit]") {
         }
         const glm::dvec3 place = place_of(items[i]);
         const bool reached = std::ranges::any_of(eyes, [&](const glm::dvec3& eye) {
-            const auto target = game::cockpit_target(eye, glm::normalize(place - eye), 1.0);
+            const auto target =
+                game::cockpit_target(game::f16c_cockpit(), eye, glm::normalize(place - eye), 1.0);
             return target && !target->gear_handle && target->item == i;
         });
         CAPTURE(i, items[i].x_mm, items[i].y_mm);
         CHECK(reached);
     }
     const glm::dvec3 up(0.0, 1.0, 0.0);
-    CHECK_FALSE(game::cockpit_target(game::kPilotEyeBodyM, up, 1.0));
+    CHECK_FALSE(game::cockpit_target(game::f16c_cockpit(), game::kPilotEyeBodyM, up, 1.0));
     game::CockpitReadings r;
     for (const double handle : {0.0, 1.0}) {
         r.hands.gear_handle = handle;
         const glm::dvec3 wheel = moved(CockpitPart::kGearHandle, r, middle_of(CockpitPart::kGearHandleLight));
-        const auto target =
-            game::cockpit_target(game::kPilotEyeBodyM, glm::normalize(wheel - game::kPilotEyeBodyM), handle);
+        const auto target = game::cockpit_target(game::f16c_cockpit(), game::kPilotEyeBodyM,
+                                                 glm::normalize(wheel - game::kPilotEyeBodyM), handle);
         CHECK((target && target->gear_handle));
     }
 }

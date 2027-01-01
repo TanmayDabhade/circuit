@@ -101,7 +101,8 @@ void draw_stores(TextCanvas& canvas, glm::vec2 from, const CockpitReadings& r) {
         entry(kPairs.at(i).second, from + glm::vec2(304.0F, y));
         canvas.line(from + glm::vec2(155.0F, y), from + glm::vec2(229.0F, y), 1.5F, kDimGreen);
         centered(canvas, from + glm::vec2(192.0F, y - 13.0F), 12.0F,
-                 std::format("{}   {}", name_of(kPairs.at(i).first), name_of(kPairs.at(i).second)),
+                 std::format("{}   {}", r.loadout.name_of(kPairs.at(i).first),
+                             r.loadout.name_of(kPairs.at(i).second)),
                  kDimGreen);
     }
     centered(canvas, from + glm::vec2(192.0F, 334.0F), 14.0F,
@@ -190,32 +191,20 @@ void draw_counter(TextCanvas& canvas, FaceIndex face, long value) {
     }
 }
 
-void add_quad(core::MeshData& mesh, const std::array<glm::dvec3, 4>& corners, glm::vec2 uv_from,
-              glm::vec2 uv_to) {
-    // From the top left, clockwise as the pilot sees it.
-    const auto first = static_cast<std::uint32_t>(mesh.positions.size());
-    const glm::dvec3 normal = glm::normalize(glm::cross(corners[3] - corners[0], corners[1] - corners[0]));
-    const std::array<glm::vec2, 4> uvs = {uv_from, {uv_to.x, uv_from.y}, uv_to, {uv_from.x, uv_to.y}};
-    for (std::size_t i = 0; i < 4; ++i) {
-        mesh.positions.emplace_back(corners.at(i));
-        mesh.normals.emplace_back(normal);
-        mesh.uvs.push_back(uvs.at(i));
-    }
-    for (const std::uint32_t index : {0U, 3U, 2U, 0U, 2U, 1U}) {
-        mesh.indices.push_back(first + index);
-    }
-}
-
 // ---- Head-up display -----------------------------------------------------------------------------------
 
-constexpr glm::uvec2 kHudPx{560, 510};
+/// The glass of the F-16C gets 560 by 510 pixels, a larger one more.
+glm::uvec2 hud_px(const HudGlass& glass) {
+    return glm::uvec2(glm::round(glm::dvec2(glass.half_width_m, glass.half_height_m) *
+                                 glm::dvec2(560.0 / 0.158, 510.0 / 0.144) * 2.0));
+}
 
 /// Draws with directions in body axes instead of pixels.
 class HudPen {
 public:
-    explicit HudPen(const glm::dvec3& eye) : eye_(eye) {}
+    HudPen(const glm::dvec3& eye, const HudGlass& glass) : eye_(eye), glass_(glass), canvas_(hud_px(glass)) {}
 
-    glm::vec2 at(const glm::dvec3& direction) const { return on_head_up_display(eye_, direction); }
+    glm::vec2 at(const glm::dvec3& direction) const { return on_head_up_display(eye_, direction, glass_); }
     /// Degrees right of and above the nose.
     glm::vec2 fixed(double right_deg, double up_deg) const {
         const double right = glm::radians(right_deg);
@@ -244,12 +233,28 @@ public:
 private:
     static constexpr float kLinePx = 2.0F;
     glm::dvec3 eye_;
-    TextCanvas canvas_{kHudPx};
+    HudGlass glass_;
+    TextCanvas canvas_;
 };
 
 constexpr float kHudCapitalPx = 17.0F;
 
 } // namespace
+
+void add_picture(core::MeshData& mesh, const std::array<glm::dvec3, 4>& corners, glm::vec2 uv_from,
+                 glm::vec2 uv_to) {
+    const auto first = static_cast<std::uint32_t>(mesh.positions.size());
+    const glm::dvec3 normal = glm::normalize(glm::cross(corners[3] - corners[0], corners[1] - corners[0]));
+    const std::array<glm::vec2, 4> uvs = {uv_from, {uv_to.x, uv_from.y}, uv_to, {uv_from.x, uv_to.y}};
+    for (std::size_t i = 0; i < 4; ++i) {
+        mesh.positions.emplace_back(corners.at(i));
+        mesh.normals.emplace_back(normal);
+        mesh.uvs.push_back(uvs.at(i));
+    }
+    for (const std::uint32_t index : {0U, 3U, 2U, 0U, 2U, 1U}) {
+        mesh.indices.push_back(first + index);
+    }
+}
 
 core::Image cockpit_displays(const CockpitReadings& readings, double local_time_h) {
     // What never changes is drawn once: that is most of the pixels.
@@ -282,15 +287,15 @@ core::MeshData cockpit_display_faces() {
         const auto placed = [&](double x, double y) {
             return glm::dvec3(body * glm::dvec4(x, y, face.height_m, 1.0));
         };
-        add_quad(mesh, {placed(a.x, a.y), placed(b.x, a.y), placed(b.x, b.y), placed(a.x, b.y)},
-                 face.sheet_from / glm::vec2(kSheetPx),
-                 (face.sheet_from + face.sheet_size) / glm::vec2(kSheetPx));
+        add_picture(mesh, {placed(a.x, a.y), placed(b.x, a.y), placed(b.x, b.y), placed(a.x, b.y)},
+                    face.sheet_from / glm::vec2(kSheetPx),
+                    (face.sheet_from + face.sheet_size) / glm::vec2(kSheetPx));
     }
     return mesh;
 }
 
-glm::dvec2 on_head_up_display(const glm::dvec3& eye_body_m, const glm::dvec3& direction) {
-    const HudGlass glass = hud_glass();
+glm::dvec2 on_head_up_display(const glm::dvec3& eye_body_m, const glm::dvec3& direction,
+                              const HudGlass& glass) {
     const glm::dvec3 normal = glm::cross(glass.right, glass.up);
     const double towards = glm::dot(direction, normal);
     const double distance = glm::dot(glass.center - eye_body_m, normal) / towards;
@@ -300,11 +305,11 @@ glm::dvec2 on_head_up_display(const glm::dvec3& eye_body_m, const glm::dvec3& di
     const glm::dvec3 hit = eye_body_m + direction * distance - glass.center;
     const glm::dvec2 part(glm::dot(hit, glass.right) / glass.half_width_m,
                           -glm::dot(hit, glass.up) / glass.half_height_m);
-    return glm::clamp((part + 1.0) / 2.0 * glm::dvec2(kHudPx), glm::dvec2(-1e5), glm::dvec2(1e5));
+    return glm::clamp((part + 1.0) / 2.0 * glm::dvec2(hud_px(glass)), glm::dvec2(-1e5), glm::dvec2(1e5));
 }
 
-core::Image head_up_display(const CockpitReadings& r, const glm::dvec3& eye_body_m) {
-    HudPen pen(eye_body_m);
+core::Image head_up_display(const CockpitReadings& r, const glm::dvec3& eye_body_m, const HudGlass& glass) {
+    HudPen pen(eye_body_m, glass);
     // World directions in body axes: heading, then pitch, then bank.
     const auto body = [&](const glm::dvec3& local) { // x right of the nose's heading, y up, -z ahead.
         const double cp = std::cos(r.pitch_rad);
@@ -467,13 +472,13 @@ core::Image head_up_display(const CockpitReadings& r, const glm::dvec3& eye_body
     return pen.take();
 }
 
-core::MeshData head_up_display_face() {
-    const HudGlass glass = hud_glass();
+core::MeshData head_up_display_face(const HudGlass& glass) {
     const glm::dvec3 x = glass.right * glass.half_width_m;
     const glm::dvec3 y = glass.up * glass.half_height_m;
     core::MeshData mesh;
-    add_quad(mesh, {glass.center - x + y, glass.center + x + y, glass.center + x - y, glass.center - x - y},
-             {0.0F, 0.0F}, {1.0F, 1.0F});
+    add_picture(mesh,
+                {glass.center - x + y, glass.center + x + y, glass.center + x - y, glass.center - x - y},
+                {0.0F, 0.0F}, {1.0F, 1.0F});
     return mesh;
 }
 

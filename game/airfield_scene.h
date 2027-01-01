@@ -69,6 +69,12 @@ public:
     RunwaySight runway_sight() const;
     /// Leaves out the canopy's glass, with its reflections and its tint.
     void set_canopy_glass(bool visible);
+    /// Opens the weapon bays, or shuts them, if the aircraft has any. False if it has none.
+    bool toggle_bays();
+    bool bays_open() const { return bays_open_; }
+    double bay_opening() const { return bay_opening_; }
+    /// Moves their doors, before present().
+    void move_bays(double elapsed_s);
     /// Height of the ground in the render frame, above or below a place in it.
     double ground_height_m(const glm::dvec3& render_position_m) const;
 
@@ -90,6 +96,7 @@ private:
         rendering::ModelId id;
         std::vector<rendering::NodeId> surfaces;
         std::vector<rendering::NodeId> gear;
+        std::vector<rendering::NodeId> bays;
     };
 
     AirfieldScene(rendering::Renderer& renderer, aircraft::AircraftDefinition definition,
@@ -119,6 +126,8 @@ private:
     simulation::AircraftState displayed_;
     std::vector<Model> models_; ///< From the most detailed to the coarsest. One is shown.
     std::size_t shown_model_ = 0;
+    bool bays_open_ = false;
+    double bay_opening_ = 0.0; ///< 0 shut to 1 open.
     aircraft::Loadout loadout_;
     std::optional<rendering::GroundMeshId> stores_;
     DetailLevel detail_{0};

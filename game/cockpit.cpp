@@ -10,8 +10,9 @@ constexpr double kDisplayPeriodS = 1.0 / 12.0;
 
 } // namespace
 
-core::Result<Cockpit> Cockpit::load(rendering::Renderer& renderer, const core::ResourceStore& resources) {
-    Cockpit cockpit(renderer);
+core::Result<Cockpit> Cockpit::load(rendering::Renderer& renderer, const core::ResourceStore& resources,
+                                    const CockpitDesign& design) {
+    Cockpit cockpit(renderer, design);
     // The displays need a material each: a picture belongs to a material.
     for (const auto& [material, file] : {std::pair{&cockpit.paint_, "shaders/cockpit.filamat"},
                                          std::pair{&cockpit.screens_, "shaders/display.filamat"},
@@ -31,25 +32,24 @@ core::Result<Cockpit> Cockpit::load(rendering::Renderer& renderer, const core::R
         id = added.value();
         return {};
     };
-    if (const auto added = add(cockpit_structure(), cockpit.paint_, cockpit.structure_); !added) {
+    if (const auto added = add(design.structure(), cockpit.paint_, cockpit.structure_); !added) {
         return added.error();
     }
-    for (std::size_t i = 0; i < kCockpitPartCount; ++i) {
-        if (const auto added =
-                add(cockpit_part(static_cast<CockpitPart>(i)), cockpit.paint_, cockpit.parts_.at(i));
+    for (const CockpitPart part : design.parts) {
+        if (const auto added = add(design.part(part), cockpit.paint_, cockpit.parts_.emplace_back());
             !added) {
             return added.error();
         }
     }
-    if (const auto added = add(cockpit_display_faces(), cockpit.screens_, cockpit.screen_faces_); !added) {
+    if (const auto added = add(design.display_faces(), cockpit.screens_, cockpit.screen_faces_); !added) {
         return added.error();
     }
-    if (const auto added = add(head_up_display_face(), cockpit.glass_, cockpit.hud_face_); !added) {
+    if (const auto added = add(head_up_display_face(design.hud), cockpit.glass_, cockpit.hud_face_); !added) {
         return added.error();
     }
     // Before the first update() there must be some picture.
-    renderer.set_picture(cockpit.screens_, cockpit_displays({}, 0.0));
-    renderer.set_picture(cockpit.glass_, head_up_display({}, kPilotEyeBodyM));
+    renderer.set_picture(cockpit.screens_, design.displays({}, 0.0, cockpit.pages_));
+    renderer.set_picture(cockpit.glass_, head_up_display({}, design.eye_body_m, design.hud));
     if (const auto built = cockpit.rebuild_switches(); !built) {
         return built.error();
     }
@@ -57,7 +57,7 @@ core::Result<Cockpit> Cockpit::load(rendering::Renderer& renderer, const core::R
 }
 
 core::Result<void> Cockpit::rebuild_switches() {
-    const auto added = renderer_->add_ground_mesh(cockpit_switches(positions_), paint_);
+    const auto added = renderer_->add_ground_mesh(cockpit_switches(*design_, positions_), paint_);
     if (!added) {
         return added.error();
     }
@@ -72,6 +72,12 @@ core::Result<void> Cockpit::rebuild_switches() {
 core::Result<void> Cockpit::press(std::size_t item) {
     ++positions_.clicks.at(item);
     positions_.held = item;
+    for (const PageKey& key : design_->page_keys) {
+        if (key.item == item) {
+            pages_.at(key.display) = key.page;
+            until_displays_s_ = 0.0;
+        }
+    }
     return rebuild_switches();
 }
 
@@ -92,8 +98,8 @@ void Cockpit::set_visible(bool visible) {
 
 void Cockpit::update(const glm::dmat4& render_from_body, const CockpitReadings& readings, double local_time_h,
                      const std::optional<glm::dvec3>& eye_body_m, double elapsed_s) {
-    for (std::size_t i = 0; i < kCockpitPartCount; ++i) {
-        const PartPose pose = cockpit_part_pose(static_cast<CockpitPart>(i), readings, local_time_h);
+    for (std::size_t i = 0; i < parts_.size(); ++i) {
+        const PartPose pose = design_->part_pose(design_->parts[i], readings, local_time_h);
         renderer_->set_ground_visible(parts_.at(i), visible_ && pose.visible);
         if (visible_) {
             renderer_->set_ground_transform(parts_.at(i), render_from_body * pose.motion);
@@ -109,11 +115,11 @@ void Cockpit::update(const glm::dmat4& render_from_body, const CockpitReadings& 
     if (!eye_body_m) {
         return; // Nobody reads them from outside.
     }
-    renderer_->set_picture(glass_, head_up_display(readings, *eye_body_m));
+    renderer_->set_picture(glass_, head_up_display(readings, *eye_body_m, design_->hud));
     until_displays_s_ -= elapsed_s;
     if (until_displays_s_ <= 0.0) {
         until_displays_s_ = kDisplayPeriodS;
-        renderer_->set_picture(screens_, cockpit_displays(readings, local_time_h));
+        renderer_->set_picture(screens_, design_->displays(readings, local_time_h, pages_));
     }
 }
 

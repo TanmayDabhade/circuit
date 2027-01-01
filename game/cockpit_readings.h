@@ -61,8 +61,10 @@ struct CockpitReadings {
     double angle_of_attack_deg = 0.0;
     double load_factor = 1.0;
     double fuel_lb = 0.0;
+    double full_fuel_lb = 0.0; ///< With all tanks full.
     double fuel_flow_pph = 0.0;
     double gear_extension = 1.0;
+    double bay_opening = 0.0; ///< Doors of the weapon bays: 0 shut to 1 open.
     bool on_ground = false;
     /// Of the aircraft over the ground, in body axes.
     glm::dvec3 velocity_body_m_s{0.0, 0.0, 0.0};

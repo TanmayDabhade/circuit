@@ -149,6 +149,7 @@ void update_cockpit(Cockpit& cockpit, const AirfieldScene& scene, const HandPosi
     CockpitReadings readings =
         cockpit_readings(scene.configuration(), scene.displayed_state(), hands, scene.loadout());
     readings.runway = scene.runway_sight();
+    readings.bay_opening = scene.bay_opening();
     cockpit.update(glm::translate(glm::dmat4(1.0), pose.position_m) * glm::mat4_cast(pose.render_from_body),
                    readings, local_time_h,
                    camera.pilot() != nullptr ? std::optional(camera.pilot()->eye_body_m()) : std::nullopt,
@@ -165,16 +166,18 @@ core::Result<void> run_headless(const CommandLine& options, const FlightPlan& pl
     if (!scene) {
         return scene.error();
     }
-    FlightCameras camera(scene.value().aircraft_pose(), [&scene](const glm::dvec3& position_m) {
-        return scene.value().ground_height_m(position_m);
-    });
+    const CockpitDesign& design = cockpit_design(plan.aircraft_id);
+    FlightCameras camera(
+        scene.value().aircraft_pose(),
+        [&scene](const glm::dvec3& position_m) { return scene.value().ground_height_m(position_m); },
+        design.eye_body_m);
     camera.select_view(options.view);
 
     auto controls = create_controls(options, scene.value());
     if (!controls) {
         return controls.error();
     }
-    auto cockpit = Cockpit::load(renderer.value(), resources);
+    auto cockpit = Cockpit::load(renderer.value(), resources, design);
     if (!cockpit) {
         return cockpit.error();
     }
@@ -346,7 +349,7 @@ core::Result<Next> WindowedGame::launch_screen() {
             launch.page() == LaunchScreen::Page::kAircraft && launch.aircraft().has_model;
         // The page itself comes first, and the model a moment later.
         if (model_wanted && !hangar && frames_on_page > 2) {
-            auto loaded = HangarScene::load(renderer.value(), *resources_, launch.aircraft());
+            auto loaded = HangarScene::load(renderer.value(), *resources_);
             if (!loaded) {
                 return loaded.error();
             }
@@ -355,7 +358,9 @@ core::Result<Next> WindowedGame::launch_screen() {
         if (hangar) {
             hangar->set_visible(model_wanted);
             if (model_wanted) {
-                if (const auto updated = hangar->update(launch.plan().loadout, launch.orbit()); !updated) {
+                if (const auto updated =
+                        hangar->update(launch.aircraft(), launch.plan().loadout, launch.orbit());
+                    !updated) {
                     return updated.error();
                 }
             }
@@ -409,7 +414,8 @@ core::Result<Next> WindowedGame::fly() {
     if (close_requested) {
         return Next::kQuit;
     }
-    auto loaded_cockpit = Cockpit::load(renderer, *resources_);
+    const CockpitDesign& design = cockpit_design(plan.aircraft_id);
+    auto loaded_cockpit = Cockpit::load(renderer, *resources_, design);
     if (!loaded_cockpit) {
         return loaded_cockpit.error();
     }
@@ -418,9 +424,10 @@ core::Result<Next> WindowedGame::fly() {
     AirfieldScene& scene = loaded_scene.value();
     core::log_info("{} at {}, start: {}; loaded in {:.1f} s", scene.configuration().name, plan.airport.name,
                    name_of(plan.start), std::chrono::duration<double>(Clock::now() - load_began).count());
-    FlightCameras camera(scene.aircraft_pose(), [&scene](const glm::dvec3& position_m) {
-        return scene.ground_height_m(position_m);
-    });
+    FlightCameras camera(
+        scene.aircraft_pose(),
+        [&scene](const glm::dvec3& position_m) { return scene.ground_height_m(position_m); },
+        design.eye_body_m);
     camera.select_view(options.view);
 
     core::FixedStepScheduler scheduler(simulation::kStepsPerSecond);
@@ -541,6 +548,13 @@ core::Result<Next> WindowedGame::fly() {
             renderer.resize(window.pixel_size());
             core::log_debug("Drawing at {}x{}", window.pixel_size().x, window.pixel_size().y);
         }
+        if (flight_input.pressed(input::Key::kO)) {
+            announcement = !scene.toggle_bays() ? "This aircraft has no weapon bays"
+                           : scene.bays_open()  ? "Weapon bays open"
+                                                : "Weapon bays shut";
+            announced_until = now + std::chrono::seconds(2);
+            next_message = now;
+        }
         if (flight_input.pressed(input::Key::kF)) {
             window.toggle_fullscreen();
         }
@@ -574,7 +588,7 @@ core::Result<Next> WindowedGame::fly() {
             }
         }
         if (const PilotHead* const pilot = camera.pilot(); pilot != nullptr && flight_input.clicked()) {
-            const auto target = cockpit_target(pilot->eye_body_m(),
+            const auto target = cockpit_target(design, pilot->eye_body_m(),
                                                pilot->direction_body(input.pointer_px(), window.pixel_size()),
                                                hands.gear_handle);
             if (target && target->gear_handle) {
@@ -633,6 +647,7 @@ core::Result<Next> WindowedGame::fly() {
             std::this_thread::sleep_for(kHiddenPollInterval);
             continue;
         }
+        scene.move_bays(in_menu ? 0.0 : std::chrono::duration<double>(elapsed).count());
         if (const auto moved = scene.present(frame.interpolation)) {
             camera.carry(*moved);
         }

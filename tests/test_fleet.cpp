@@ -1,0 +1,319 @@
+// What has to hold for every aircraft that was built for Circuit: airframe, cockpit, stores and performance.
+// The F-16C came from elsewhere and has its own tests, on which these are modelled.
+
+#include "aircraft/aircraft_definition.h"
+#include "aircraft/model_pose.h"
+#include "aircraft/stores.h"
+#include "engine/core/file.h"
+#include "engine/core/sha256.h"
+#include "game/cockpit_design.h"
+#include "game/cockpit_displays.h"
+#include "game/detail_level.h"
+#include "game/flight.h"
+#include "game/flight_start.h"
+#include "game/glass_displays.h"
+#include "game/pilot_head.h"
+#include "game/store_meshes.h"
+#include "halden.h"
+#include "simulation/aerodynamics.h"
+#include "simulation/propulsion.h"
+#include "simulation/standard_atmosphere.h"
+#include "world/airfield.h"
+
+#include <algorithm>
+#include <array>
+#include <catch_amalgamated.hpp>
+#include <cmath>
+#include <filesystem>
+#include <glm/geometric.hpp>
+#include <glm/trigonometric.hpp>
+#include <glm/vector_relational.hpp>
+#include <string>
+#include <vector>
+
+using namespace circuit;
+using aircraft::Loadout;
+using aircraft::Station;
+using Catch::Matchers::ContainsSubstring;
+using Catch::Matchers::WithinAbs;
+using Catch::Matchers::WithinRel;
+using game::CockpitPart;
+
+namespace {
+
+struct Known {
+    std::string id;
+    /// The cockpit is inside this box, which is inside the skin and the canopy of the model.
+    glm::vec3 cockpit_low;
+    glm::vec3 cockpit_high;
+    /// Mach numbers in level flight at 40,000 ft, clean and with half the fuel.
+    double dry_mach;
+    double wet_mach;
+};
+const std::array kFleet{
+    // Fact sheets: "Mach two class with supercruise capability", more than Mach 1.5 without afterburner.
+    Known{"f22a", {-0.58F, 0.02F, -8.60F}, {0.58F, 1.32F, -5.35F}, 1.5, 2.0},
+};
+
+std::filesystem::path folder(const std::string& id) {
+    return std::filesystem::path(CIRCUIT_SOURCE_DIR) / "assets/aircraft" / id;
+}
+
+aircraft::AircraftDefinition definition(const std::string& id) {
+    return aircraft::load_aircraft_definition(folder(id) / "aircraft.cfg").value();
+}
+
+const world::FlatAirfieldSurface& airfield() {
+    static const world::FlatAirfieldSurface surface({0.0, -2.6, 0.0}, world::RunwayDefinition{});
+    return surface;
+}
+
+/// Full afterburner down the runway, and back stick from 80 m/s. Zero if it never left the ground.
+double seconds_to_lift_off(const simulation::AircraftConfiguration& aircraft) {
+    const auto start =
+        game::flight_start(game::StartPlace::kRunway, aircraft, halden(), airfield().frame(), airfield())
+            .value();
+    auto flight = game::Flight::create(aircraft, start, airfield().frame()).value();
+    simulation::AircraftControls controls;
+    controls.throttle = 1.0;
+    for (int step = 1; step <= 60 * 45; ++step) {
+        const auto& state = flight.simulation().state();
+        const double speed = glm::length(state.velocity_ecef_m_s);
+        controls.pitch = speed > 80.0 && state.angle_of_attack_rad < glm::radians(11.0) ? 0.5 : 0.0;
+        flight.step(controls, airfield());
+        if (flight.crash()) {
+            return 0.0;
+        }
+        if (!flight.simulation().state().on_ground) {
+            return step / 60.0;
+        }
+    }
+    return 0.0;
+}
+
+/// The fastest level flight at a throttle setting.
+double level_mach(const simulation::AircraftConfiguration& c, double throttle, double height_m) {
+    const auto air = simulation::standard_atmosphere(height_m);
+    simulation::AircraftState state;
+    state.fuel_kg = c.fuel_capacity_kg / 2.0;
+    state.gear_extension = 0.0;
+    for (double mach = 3.0; mach > 0.5; mach -= 0.01) {
+        const double speed = mach * air.speed_of_sound_m_s;
+        const double pressure_area = 0.5 * air.air_density_kg_m3 * speed * speed * c.aero.area_m2;
+        const double cl = simulation::mass_kg(c, state) * simulation::kStandardGravityM_s2 / pressure_area;
+        if (simulation::engine_output(c, throttle, air.air_density_kg_m3, speed).thrust_n >
+            pressure_area * simulation::drag_coefficient(c, state, cl, mach)) {
+            return mach;
+        }
+    }
+    return 0.0;
+}
+
+} // namespace
+
+TEST_CASE("Each aircraft reaches its published speeds and can fly", "[fleet]") {
+    for (const Known& known : kFleet) {
+        CAPTURE(known.id);
+        const auto c = definition(known.id).configuration;
+        constexpr double kFortyThousandFeetM = 12'192.0;
+        // The simulation's drag is a simple curve, so 10%.
+        CHECK(level_mach(c, 0.9, kFortyThousandFeetM) > known.dry_mach);
+        CHECK_THAT(level_mach(c, 1.0, kFortyThousandFeetM), WithinRel(known.wet_mach, 0.1));
+        for (const auto& preset : aircraft::loadout_presets(aircraft::carriage_of(known.id))) {
+            CAPTURE(preset.id);
+            const auto loaded = aircraft::with_loadout(c, preset.loadout);
+            const double lift_off_s = seconds_to_lift_off(loaded);
+            CHECK(lift_off_s > 0.0);
+            CHECK(lift_off_s < 40.0);
+            CHECK(
+                game::flight_start(game::StartPlace::kAir, loaded, halden(), airfield().frame(), airfield()));
+        }
+    }
+}
+
+TEST_CASE("Each airframe has its parts at every level of detail", "[fleet]") {
+    const auto document = core::read_file(CIRCUIT_SOURCE_DIR "/docs/engineering/ASSET_PIPELINE.md").value();
+    for (const Known& known : kFleet) {
+        const auto model = definition(known.id).model;
+        const auto files = game::detail_files(folder(known.id) / model.file);
+        REQUIRE(files.size() == 3);
+        std::vector<std::string> parts;
+        for (const auto& part : model.surfaces) {
+            parts.push_back(part.node);
+        }
+        for (const auto& part : model.gear) {
+            parts.push_back(part.node);
+        }
+        for (const auto& part : model.bays) {
+            parts.push_back(part.node);
+        }
+        CHECK(parts.size() >= 20);
+        for (const auto& file : files) {
+            CAPTURE(file);
+            const auto bytes = core::read_file(file).value();
+            const std::string text(bytes.begin(), bytes.end());
+            for (const std::string& part : parts) {
+                CHECK_THAT(text, ContainsSubstring('"' + part + '"'));
+            }
+            CHECK_THAT(std::string(document.begin(), document.end()),
+                       ContainsSubstring(core::sha256_hex(bytes)));
+        }
+    }
+}
+
+TEST_CASE("Each nose leg folds forward into its bay", "[fleet]") {
+    for (const Known& known : kFleet) {
+        CAPTURE(known.id);
+        const auto model = definition(known.id).model;
+        const auto leg = std::ranges::find(model.gear, "Gear_Nose", &aircraft::GearPart::node);
+        const auto wheel = std::ranges::find(model.gear, "Wheel_Nose", &aircraft::GearPart::node);
+        REQUIRE(leg != model.gear.end());
+        REQUIRE(wheel != model.gear.end());
+        simulation::AircraftState state;
+        state.gear_extension = 0.0;
+        const glm::dvec3 stowed(aircraft::gear_rotation(*leg, state) * glm::dvec4(wheel->pivot, 1.0));
+        // The wind helps a leg that fell forward to lock, so both retract that way. The nose is along -Z.
+        const double length_m = glm::distance(leg->pivot, wheel->pivot);
+        CHECK(stowed.z < leg->pivot.z - 0.9 * length_m);
+        CHECK(stowed.y > leg->pivot.y - 0.1);
+    }
+}
+
+TEST_CASE("Each cockpit is built inside its fuselage", "[fleet]") {
+    for (const Known& known : kFleet) {
+        CAPTURE(known.id);
+        const game::CockpitDesign& design = game::cockpit_design(known.id);
+        std::vector<core::MeshData> meshes{design.structure(),
+                                           game::cockpit_switches(design, game::untouched(design)),
+                                           design.display_faces()};
+        for (const CockpitPart part : design.parts) {
+            meshes.push_back(design.part(part));
+        }
+        for (std::size_t mesh = 0; mesh < meshes.size(); ++mesh) {
+            CAPTURE(mesh);
+            REQUIRE_FALSE(meshes[mesh].indices.empty());
+            REQUIRE(meshes[mesh].normals.size() == meshes[mesh].positions.size());
+            CHECK(std::ranges::all_of(meshes[mesh].positions, [&](const glm::vec3& at) {
+                return glm::all(glm::greaterThan(at, known.cockpit_low)) &&
+                       glm::all(glm::lessThan(at, known.cockpit_high));
+            }));
+        }
+    }
+}
+
+TEST_CASE("Each pilot can see and reach every control, and no two are in one place", "[fleet]") {
+    for (const Known& known : kFleet) {
+        CAPTURE(known.id);
+        const game::CockpitDesign& design = game::cockpit_design(known.id);
+        std::vector<glm::dvec3> eyes;
+        for (const double x : {0.0, game::PilotHead::kLowestLeanM.x, game::PilotHead::kHighestLeanM.x}) {
+            for (const double y : {0.0, -0.15, game::PilotHead::kLowestLeanM.y}) {
+                for (const double z : {0.0, -0.15, game::PilotHead::kLowestLeanM.z}) {
+                    eyes.push_back(design.eye_body_m + glm::dvec3(x, y, z));
+                }
+            }
+        }
+        for (std::size_t i = 0; i < design.items.size(); ++i) {
+            const game::CockpitItem& item = design.items[i];
+            if (!game::is_movable(item.kind)) {
+                continue;
+            }
+            CAPTURE(i, item.text, item.x_mm, item.y_mm);
+            for (std::size_t j = i + 1; j < design.items.size(); ++j) {
+                const game::CockpitItem& other = design.items[j];
+                if (game::is_movable(other.kind) && other.surface == item.surface) {
+                    REQUIRE(std::hypot(item.x_mm - other.x_mm, item.y_mm - other.y_mm) > 9.5);
+                }
+            }
+            const glm::dvec3 place(design.body_from_surface(item.surface) *
+                                   glm::dvec4(item.x_mm / 1000.0, item.y_mm / 1000.0, 0.006, 1.0));
+            CHECK(std::ranges::any_of(eyes, [&](const glm::dvec3& eye) {
+                const auto target = game::cockpit_target(design, eye, glm::normalize(place - eye), 1.0);
+                return target && !target->gear_handle && target->item == i;
+            }));
+        }
+        // The wheel at the end of the gear handle, up and down.
+        const core::MeshData light = design.part(CockpitPart::kGearHandleLight);
+        const auto [low, high] = std::ranges::minmax(light.positions, {}, &glm::vec3::y);
+        for (const double handle : {0.0, 1.0}) {
+            game::CockpitReadings r;
+            r.hands.gear_handle = handle;
+            const glm::dvec3 wheel(design.part_pose(CockpitPart::kGearHandleLight, r, 0.0).motion *
+                                   glm::dvec4((glm::dvec3(low) + glm::dvec3(high)) / 2.0, 1.0));
+            const auto target = game::cockpit_target(design, design.eye_body_m,
+                                                     glm::normalize(wheel - design.eye_body_m), handle);
+            CHECK((target && target->gear_handle));
+        }
+        // From rest the parts stay where they are drawn.
+        for (const CockpitPart part : {CockpitPart::kStick, CockpitPart::kPedalLeft}) {
+            const glm::dmat4 motion = design.part_pose(part, {}, 0.0).motion;
+            CHECK_THAT(glm::length(motion[3]), WithinAbs(1.0, 1e-9));
+        }
+    }
+}
+
+TEST_CASE("The keys of a glass cockpit change its displays", "[fleet]") {
+    for (const Known& known : kFleet) {
+        CAPTURE(known.id);
+        const game::CockpitDesign& design = game::cockpit_design(known.id);
+        const auto c = definition(known.id).configuration;
+        const Loadout load = aircraft::loadout_presets(aircraft::carriage_of(known.id)).front().loadout;
+        const auto start =
+            game::flight_start(game::StartPlace::kAir, c, halden(), airfield().frame(), airfield()).value();
+        game::CockpitReadings r = game::cockpit_readings(c, start.state, {}, load);
+        std::vector<int> pages(design.first_pages.begin(), design.first_pages.end());
+        const core::Image first = design.displays(r, 12.0, pages);
+        CHECK(design.displays(r, 12.0, pages).rgba == first.rgba);
+        CHECK_FALSE(design.page_keys.empty());
+        for (const game::PageKey& key : design.page_keys) {
+            CAPTURE(key.item, key.display, key.page);
+            REQUIRE(key.item < design.items.size());
+            CHECK(design.items[key.item].text == game::kPageKeys.at(static_cast<std::size_t>(key.page)));
+            std::vector<int> other = pages;
+            other.at(key.display) = key.page;
+            CHECK((design.displays(r, 12.0, other).rgba != first.rgba) == (other != pages));
+        }
+        if (!definition(known.id).model.bays.empty()) {
+            r.bay_opening = 1.0;
+            CHECK(design.displays(r, 12.0, pages).rgba != first.rgba);
+        }
+    }
+}
+
+TEST_CASE("Each aircraft carries only what fits, and clear of the ground", "[fleet]") {
+    for (const Known& known : kFleet) {
+        CAPTURE(known.id);
+        const aircraft::Carriage& carriage = aircraft::carriage_of(known.id);
+        REQUIRE(carriage.aircraft_id == known.id);
+        const auto c = definition(known.id).configuration;
+        const Loadout empty(carriage);
+        CHECK(game::store_mesh(empty).indices.empty());
+        for (const auto& preset : aircraft::loadout_presets(carriage)) {
+            CAPTURE(preset.id);
+            CHECK(aircraft::loadout_from_text(preset.id, carriage).value() == preset.loadout);
+            CHECK(aircraft::loadout_from_text(aircraft::text_of(preset.loadout), carriage).value() ==
+                  preset.loadout);
+            CHECK(std::ranges::none_of(aircraft::remarks(c, preset.loadout),
+                                       [](const auto& remark) { return remark.forbidden; }));
+        }
+        CHECK_THAT(aircraft::loadout_from_text("nonsense", carriage).error().message,
+                   ContainsSubstring(std::string(carriage.example)));
+        for (const aircraft::StoreFit& fit : carriage.fits) {
+            for (std::size_t i = 0; i < empty.station_count() && fit.type != nullptr; ++i) {
+                Loadout one(carriage);
+                one.set(static_cast<Station>(i), fit);
+                if (one == empty) {
+                    continue;
+                }
+                CAPTURE(fit.code, i);
+                const core::MeshData mesh = game::store_mesh(one);
+                REQUIRE_FALSE(mesh.indices.empty());
+                const auto lowest = std::ranges::min(mesh.positions, {}, &glm::vec3::y).y;
+                CHECK(static_cast<double>(lowest) > 0.15 - c.origin_height_m);
+                if (carriage.stations[i].mounting == aircraft::Mounting::kBay) {
+                    CHECK(one.drag_area_m2() == 0.0);
+                }
+            }
+        }
+    }
+}

@@ -32,6 +32,7 @@ core::Result<TouchdownLimits> touchdown_limits(const simulation::AircraftConfigu
     };
     // Transcribed from the old simulator.
     constexpr Row kRows[] = {{"f16c", 800.0, 12.0, 4.0},
+                             {"f22a", 800.0, 12.0, 4.0}, // As for the F-16C.
                              {"f18c", 900.0, 12.0, 4.0},
                              {"c172s", 700.0, 10.0, 3.0},
                              {"da40ng", 700.0, 10.0, 3.0}};

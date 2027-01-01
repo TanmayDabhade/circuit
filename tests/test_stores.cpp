@@ -106,7 +106,7 @@ TEST_CASE("Stations take only what fits them", "[stores]") {
     Loadout chosen;
     for (std::size_t i = 0; i < aircraft::kStationCount; ++i) {
         const auto station = static_cast<Station>(i);
-        CAPTURE(aircraft::name_of(station));
+        CAPTURE(chosen.name_of(station));
         const Loadout before = chosen;
         int choices = 0;
         do {
@@ -171,7 +171,7 @@ TEST_CASE("Every preset can leave the runway and start in the air", "[stores]") 
 
 TEST_CASE("Every store has a shape that hangs clear of the ground", "[stores]") {
     CHECK(game::store_mesh({}).indices.empty());
-    for (const aircraft::StoreFit& fit : aircraft::store_fits()) {
+    for (const aircraft::StoreFit& fit : aircraft::carriage_of("f16c").fits) {
         for (std::size_t i = 0; i < aircraft::kStationCount && fit.type != nullptr; ++i) {
             Loadout one;
             one.set(static_cast<Station>(i), fit);
@@ -221,6 +221,12 @@ TEST_CASE("The command line and recordings know the stores", "[stores][game]") {
     CHECK(parse("lgb").value().loadout == loadout("lgb"));
     CHECK(parse("lgb").value().skip_menu);
     CHECK_THAT(parse("5=GBU-12").error().message, ContainsSubstring("Station 5 cannot carry GBU-12"));
+    // The stores are those of the aircraft, whichever is named first.
+    const std::array<std::string_view, 4> raptor{"--loadout", "sdb", "--aircraft", "f22a"};
+    CHECK(game::parse_command_line(raptor).value().loadout.count("GBU-39") == 8);
+    CHECK(game::parse_command_line(std::span(raptor).subspan(2)).value().loadout.count("AIM-120C") == 6);
+    const std::array<std::string_view, 4> wrong{"--aircraft", "f22a", "--loadout", "lgb"};
+    CHECK_FALSE(game::parse_command_line(wrong));
 
     const auto file = std::filesystem::temp_directory_path() / "circuit_test_stores.txt";
     game::CommandLine options;

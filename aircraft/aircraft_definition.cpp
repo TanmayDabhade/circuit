@@ -259,6 +259,17 @@ core::Result<AircraftDefinition> read_definition(const core::KeyValueFile& file,
             }
             model.gear.push_back(std::move(part));
         }
+        if (read.contains("model.bay_parts")) {
+            std::istringstream bay_nodes(read.text("model.bay_parts"));
+            for (std::string node; bay_nodes >> node;) {
+                const std::string prefix = "bay." + node + ".";
+                BayPart part;
+                part.node = node;
+                part.pivot = read.vector(prefix + "pivot_m");
+                part.open = read.rotation(prefix + "open_xyzw");
+                model.bays.push_back(std::move(part));
+            }
+        }
     }
     if (auto error = read.finish()) {
         return core::Error{std::format("Aircraft definition {}: {}", name, error->message)};

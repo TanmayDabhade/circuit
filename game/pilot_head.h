@@ -1,6 +1,7 @@
 #pragma once
 
 #include "engine/input/input_state.h"
+#include "game/cockpit_layout.h"
 #include "game/head_tracking.h"
 
 #include <glm/mat4x4.hpp>
@@ -14,7 +15,12 @@ namespace circuit::game {
 /// canopy.
 class PilotHead {
 public:
-    /// How far the eye can move from kPilotEyeBodyM, in body axes: x right, y up, z back.
+    /// Of an F-16C.
+    PilotHead() : PilotHead(kPilotEyeBodyM) {}
+    /// `eye_body_m` is where the eye is when the pilot sits straight.
+    explicit PilotHead(const glm::dvec3& eye_body_m) : rest_body_m_(eye_body_m) {}
+
+    /// How far the eye can move from there, in body axes: x right, y up, z back.
     static constexpr glm::dvec3 kLowestLeanM{-0.17, -0.30, -0.32};
     static constexpr glm::dvec3 kHighestLeanM{0.17, 0.10, 0.06};
 
@@ -35,7 +41,8 @@ public:
 private:
     static constexpr double kNormalFovRad = 1.047197551196598; ///< 60 degrees.
 
-    glm::dvec3 lean_m_{0.0}; ///< From kPilotEyeBodyM.
+    glm::dvec3 rest_body_m_;
+    glm::dvec3 lean_m_{0.0}; ///< From rest_body_m_.
     double right_rad_ = 0.0; ///< Turned to the right.
     double up_rad_ = -0.10;  ///< Looks a little down, so that the instruments are in view.
     double vertical_fov_rad_ = kNormalFovRad;

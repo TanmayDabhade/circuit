@@ -7,8 +7,9 @@
 
 namespace circuit::game {
 
-/// The F-16C Block 50/52 cockpit as a list of what is on its panels. Where the numbers come from, and which
-/// of them are estimates, is in docs/reference/F16C_COCKPIT.md.
+/// A cockpit is a list of what is on its panels. Here is that of the F-16C Block 50/52; cockpit_design.h has
+/// the others. Where its numbers come from, and which of them are estimates, is in
+/// docs/reference/F16C_COCKPIT.md.
 
 /// The flat surfaces that carry the panels.
 enum class Surface : std::uint8_t {
@@ -66,7 +67,7 @@ bool is_movable(Kind kind);
 /// From metres in a surface, with z towards the pilot, to body axes.
 glm::dmat4 body_from_surface(Surface surface);
 
-/// The pilot's eye with the head at rest, in body axes.
+/// The eye of the pilot of an F-16C with the head at rest, in body axes.
 inline constexpr glm::dvec3 kPilotEyeBodyM{0.0, 1.25, -2.75};
 
 /// The glass of the head-up display: its centre, and half its width and height along its own axes.

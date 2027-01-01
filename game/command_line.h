@@ -29,8 +29,9 @@ struct CommandLine {
     bool skip_menu = false;       ///< The options already say which flight.
     std::string airport = "BHAL"; ///< As in assets/world/airfields.txt.
     StartPlace start = StartPlace::kRunway;
-    std::chrono::minutes local_time = kDefaultLocalTime; ///< Since midnight.
-    aircraft::Loadout loadout = aircraft::loadout_presets().front().loadout;
+    std::chrono::minutes local_time = kDefaultLocalTime;                     ///< Since midnight.
+    std::string aircraft = "f16c";                                           ///< A folder in assets/aircraft.
+    aircraft::Loadout loadout = aircraft::loadout_presets().front().loadout; ///< For that aircraft.
     std::string view = "chase";
     std::optional<std::filesystem::path> record;               ///< Save the commands of the flight here.
     std::optional<std::filesystem::path> replay;               ///< Fly the commands saved here.

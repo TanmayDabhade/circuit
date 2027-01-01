@@ -33,6 +33,13 @@ struct GearPart {
     double moves_to = 1.0;                 ///< Gear extension at which it is down.
 };
 
+/// A door of a weapon bay. The model file shows it shut.
+struct BayPart {
+    std::string node;
+    glm::dvec3 pivot{0.0};
+    glm::dquat open{1.0, 0.0, 0.0, 0.0}; ///< Turn from shut to open.
+};
+
 struct ModelDefinition {
     std::string file; ///< Relative to the definition file.
     /// Compass direction of the nose in the model file, turned to -Z when placed: 0 for -Z, 90 for +X.
@@ -41,6 +48,7 @@ struct ModelDefinition {
     glm::dvec3 origin_m{0.0};
     std::vector<ControlSurface> surfaces;
     std::vector<GearPart> gear;
+    std::vector<BayPart> bays; ///< Of aircraft that carry weapons inside.
 };
 
 /// One aircraft type: what the simulation needs and what the renderer needs, from one data file.

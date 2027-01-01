@@ -1,5 +1,6 @@
 #include "game/cockpit_panels.h"
 
+#include "game/cockpit_design.h"
 #include "game/cockpit_paint.h"
 
 #include <algorithm>
@@ -298,10 +299,9 @@ void add_legend(SolidBuilder& solid, std::string_view text, double width, double
     }
 }
 
-void place(SolidBuilder& solid, const CockpitItem& item, double z) {
-    solid.set_frame(glm::rotate(
-        glm::translate(body_from_surface(item.surface), glm::dvec3(item.x_mm * kMm, item.y_mm * kMm, z)),
-        glm::radians(item.turn_deg), glm::dvec3(0.0, 0.0, 1.0)));
+void place(SolidBuilder& solid, const glm::dmat4& surface, const CockpitItem& item, double z) {
+    solid.set_frame(glm::rotate(glm::translate(surface, glm::dvec3(item.x_mm * kMm, item.y_mm * kMm, z)),
+                                glm::radians(item.turn_deg), glm::dvec3(0.0, 0.0, 1.0)));
 }
 
 /// The box around a rectangle that the panel under it can carry.
@@ -312,8 +312,91 @@ void add_frame(SolidBuilder& solid, double x, double y, double border, double he
     solid.box({-x, -y - border, 0.0}, {x, -y, height}, paint);
 }
 
-void add_static_item(SolidBuilder& solid, const CockpitItem& item) {
-    place(solid, item, item.kind == Kind::kPlate ? 0.0 : kPlateM);
+void add_switch(SolidBuilder& solid, const glm::dmat4& surface, const CockpitItem& item, int clicks,
+                bool held) {
+    place(solid, surface, item, kPlateM);
+    const double w = item.width_mm * kMm;
+    const double h = item.height_mm * kMm;
+    const double x = w / 2.0;
+    const double y = h / 2.0;
+    const double pressed = held ? 0.0022 : 0.0;
+    switch (item.kind) {
+    case Kind::kToggle: {
+        solid.cylinder({0.0, 0.0}, 0.0, 0.0022, x, x, kKnobGray, 6);
+        solid.cylinder({0.0, 0.0}, 0.0022, 0.005, x * 0.68, x * 0.6, kMetal, 14);
+        const double lean = glm::radians(20.0) * toggle_position(item, clicks);
+        const glm::dvec3 along(0.0, std::sin(lean), std::cos(lean));
+        const glm::dvec3 side = glm::normalize(glm::cross(glm::dvec3(1.0, 0.0, 0.0), along));
+        const auto lever_ring = [&](double length, double radius) {
+            return ring(along * length + glm::dvec3(0.0, 0.0, 0.003), {radius, 0.0, 0.0}, side * -radius, 2.0,
+                        12);
+        };
+        solid.skin({lever_ring(0.0, 0.0021), lever_ring(0.009, 0.0024), lever_ring(0.0145, 0.0034),
+                    lever_ring(0.0172, 0.0030), lever_ring(0.0184, 0.0012)},
+                   kMetal);
+        break;
+    }
+    case Kind::kKnob: {
+        const double height = std::clamp(w * 0.55, 0.009, 0.017);
+        solid.cylinder({0.0, 0.0}, 0.0, 0.003, x, x, kKnobGray, 28);
+        solid.cylinder({0.0, 0.0}, 0.003, height, x * 0.80, x * 0.72, kDarkGray, 28);
+        const double turned = h / kMm + (clicks + (held ? 0.5 : 0.0)) * 30.0;
+        solid.set_frame(glm::rotate(solid.frame(), glm::radians(-turned), glm::dvec3(0.0, 0.0, 1.0)));
+        solid.box({-x * 0.16, -x * 0.68, height}, {x * 0.16, x * 0.70, height + 0.003}, kKnobGray);
+        solid.box({-x * 0.045, x * 0.05, height + 0.003}, {x * 0.045, x * 0.70, height + 0.0032}, kLettering);
+        solid.box({-x * 0.05, x * 0.80, 0.003}, {x * 0.05, x * 0.99, 0.0033}, kLettering);
+        break;
+    }
+    case Kind::kButton:
+        solid.cylinder({0.0, 0.0}, 0.0, 0.003, x * 1.15, x * 1.1, kDarkGray);
+        solid.cylinder({0.0, 0.0}, 0.0, 0.0065 - pressed, x * 0.92, x * 0.86, paint_from(item.color));
+        break;
+    case Kind::kLegendButton:
+        solid.cylinder({0.0, 0.0}, 0.0, 0.006 - pressed, x, x * 0.93, kDarkGray);
+        add_legend(solid, item.text, w * 0.8, w * 0.8, 0.006 - pressed + kLetterM, kLettering);
+        break;
+    case Kind::kLegendKey:
+        solid.box({-x, -y, 0.0}, {x, y, 0.0045 - pressed}, kKnobGray);
+        solid.box({-x + 0.001, -y + 0.001, 0.0045 - pressed}, {x - 0.001, y - 0.001, 0.0055 - pressed},
+                  item.surface == Surface::kEyebrow ? kKnobGray : kDarkGray);
+        add_legend(solid, item.text, w - 0.002, h - 0.002, 0.0055 - pressed + kLetterM, kLettering);
+        break;
+    case Kind::kThumbwheel: {
+        solid.box({-x - 0.0008, -y, 0.0}, {x + 0.0008, y, 0.0005}, kBlack);
+        // A disc on edge, of which a part shows.
+        const double radius = y * 1.15;
+        const double sunk = radius * 0.62;
+        const double turned = (clicks + (held ? 0.5 : 0.0)) * 24.0;
+        constexpr int kRidges = 24;
+        for (int i = 0; i < kRidges; ++i) {
+            const double from = turned + 360.0 * i / kRidges;
+            const auto rim = [&](double angle_deg, double r) {
+                const double angle = glm::radians(angle_deg);
+                return glm::dvec2(r * std::sin(angle), r * std::cos(angle) - sunk);
+            };
+            const std::array<glm::dvec2, 3> points{rim(from, radius), rim(from + 9.0, radius),
+                                                   rim(from + 15.0, radius * 0.96)};
+            for (std::size_t k = 0; k + 1 < points.size(); ++k) {
+                const glm::dvec2 a = points[k];
+                const glm::dvec2 b = points[k + 1];
+                if (std::min(a.y, b.y) < 0.0) {
+                    continue; // Below the panel.
+                }
+                solid.face({glm::dvec3(-x, b.x, b.y), {-x, a.x, a.y}, {x, a.x, a.y}, {x, b.x, b.y}},
+                           k == 0 ? kKnobGray : kBlack);
+            }
+        }
+        break;
+    }
+    default:
+        break;
+    }
+}
+
+} // namespace
+
+void add_static_item(SolidBuilder& solid, const glm::dmat4& surface, const CockpitItem& item) {
+    place(solid, surface, item, item.kind == Kind::kPlate ? 0.0 : kPlateM);
     const double w = item.width_mm * kMm;
     const double h = item.height_mm * kMm;
     const double x = w / 2.0;
@@ -421,88 +504,6 @@ void add_static_item(SolidBuilder& solid, const CockpitItem& item) {
     }
 }
 
-void add_switch(SolidBuilder& solid, const CockpitItem& item, int clicks, bool held) {
-    place(solid, item, kPlateM);
-    const double w = item.width_mm * kMm;
-    const double h = item.height_mm * kMm;
-    const double x = w / 2.0;
-    const double y = h / 2.0;
-    const double pressed = held ? 0.0022 : 0.0;
-    switch (item.kind) {
-    case Kind::kToggle: {
-        solid.cylinder({0.0, 0.0}, 0.0, 0.0022, x, x, kKnobGray, 6);
-        solid.cylinder({0.0, 0.0}, 0.0022, 0.005, x * 0.68, x * 0.6, kMetal, 14);
-        const double lean = glm::radians(20.0) * toggle_position(item, clicks);
-        const glm::dvec3 along(0.0, std::sin(lean), std::cos(lean));
-        const glm::dvec3 side = glm::normalize(glm::cross(glm::dvec3(1.0, 0.0, 0.0), along));
-        const auto lever_ring = [&](double length, double radius) {
-            return ring(along * length + glm::dvec3(0.0, 0.0, 0.003), {radius, 0.0, 0.0}, side * -radius, 2.0,
-                        12);
-        };
-        solid.skin({lever_ring(0.0, 0.0021), lever_ring(0.009, 0.0024), lever_ring(0.0145, 0.0034),
-                    lever_ring(0.0172, 0.0030), lever_ring(0.0184, 0.0012)},
-                   kMetal);
-        break;
-    }
-    case Kind::kKnob: {
-        const double height = std::clamp(w * 0.55, 0.009, 0.017);
-        solid.cylinder({0.0, 0.0}, 0.0, 0.003, x, x, kKnobGray, 28);
-        solid.cylinder({0.0, 0.0}, 0.003, height, x * 0.80, x * 0.72, kDarkGray, 28);
-        const double turned = h / kMm + (clicks + (held ? 0.5 : 0.0)) * 30.0;
-        solid.set_frame(glm::rotate(solid.frame(), glm::radians(-turned), glm::dvec3(0.0, 0.0, 1.0)));
-        solid.box({-x * 0.16, -x * 0.68, height}, {x * 0.16, x * 0.70, height + 0.003}, kKnobGray);
-        solid.box({-x * 0.045, x * 0.05, height + 0.003}, {x * 0.045, x * 0.70, height + 0.0032}, kLettering);
-        solid.box({-x * 0.05, x * 0.80, 0.003}, {x * 0.05, x * 0.99, 0.0033}, kLettering);
-        break;
-    }
-    case Kind::kButton:
-        solid.cylinder({0.0, 0.0}, 0.0, 0.003, x * 1.15, x * 1.1, kDarkGray);
-        solid.cylinder({0.0, 0.0}, 0.0, 0.0065 - pressed, x * 0.92, x * 0.86, paint_from(item.color));
-        break;
-    case Kind::kLegendButton:
-        solid.cylinder({0.0, 0.0}, 0.0, 0.006 - pressed, x, x * 0.93, kDarkGray);
-        add_legend(solid, item.text, w * 0.8, w * 0.8, 0.006 - pressed + kLetterM, kLettering);
-        break;
-    case Kind::kLegendKey:
-        solid.box({-x, -y, 0.0}, {x, y, 0.0045 - pressed}, kKnobGray);
-        solid.box({-x + 0.001, -y + 0.001, 0.0045 - pressed}, {x - 0.001, y - 0.001, 0.0055 - pressed},
-                  item.surface == Surface::kEyebrow ? kKnobGray : kDarkGray);
-        add_legend(solid, item.text, w - 0.002, h - 0.002, 0.0055 - pressed + kLetterM, kLettering);
-        break;
-    case Kind::kThumbwheel: {
-        solid.box({-x - 0.0008, -y, 0.0}, {x + 0.0008, y, 0.0005}, kBlack);
-        // A disc on edge, of which a part shows.
-        const double radius = y * 1.15;
-        const double sunk = radius * 0.62;
-        const double turned = (clicks + (held ? 0.5 : 0.0)) * 24.0;
-        constexpr int kRidges = 24;
-        for (int i = 0; i < kRidges; ++i) {
-            const double from = turned + 360.0 * i / kRidges;
-            const auto rim = [&](double angle_deg, double r) {
-                const double angle = glm::radians(angle_deg);
-                return glm::dvec2(r * std::sin(angle), r * std::cos(angle) - sunk);
-            };
-            const std::array<glm::dvec2, 3> points{rim(from, radius), rim(from + 9.0, radius),
-                                                   rim(from + 15.0, radius * 0.96)};
-            for (std::size_t k = 0; k + 1 < points.size(); ++k) {
-                const glm::dvec2 a = points[k];
-                const glm::dvec2 b = points[k + 1];
-                if (std::min(a.y, b.y) < 0.0) {
-                    continue; // Below the panel.
-                }
-                solid.face({glm::dvec3(-x, b.x, b.y), {-x, a.x, a.y}, {x, a.x, a.y}, {x, b.x, b.y}},
-                           k == 0 ? kKnobGray : kBlack);
-            }
-        }
-        break;
-    }
-    default:
-        break;
-    }
-}
-
-} // namespace
-
 glm::dvec2 from_drawing(Surface surface, double x_px, double y_px) {
     const glm::dvec2 origin = [&]() -> glm::dvec2 {
         switch (surface) {
@@ -552,7 +553,7 @@ void add_panels(SolidBuilder& solid) {
         solid.plate(outline, -0.012, 0.0, kPanelGray);
     }
     for (const CockpitItem& item : cockpit_items()) {
-        add_static_item(solid, item);
+        add_static_item(solid, body_from_surface(item.surface), item);
     }
     for (const Dial& dial : dials()) {
         add_dial(solid, dial);
@@ -561,12 +562,17 @@ void add_panels(SolidBuilder& solid) {
     add_other_faces(solid);
 }
 
-core::MeshData cockpit_switches(const SwitchPositions& positions) {
+SwitchPositions untouched(const CockpitDesign& design) {
+    return {std::vector<int>(design.items.size()), std::nullopt};
+}
+
+core::MeshData cockpit_switches(const CockpitDesign& design, const SwitchPositions& positions) {
     SolidBuilder solid;
-    const auto items = cockpit_items();
+    const auto items = design.items;
     for (std::size_t i = 0; i < items.size(); ++i) {
         if (is_movable(items[i].kind)) {
-            add_switch(solid, items[i], positions.clicks.at(i), positions.held == i);
+            add_switch(solid, design.body_from_surface(items[i].surface), items[i], positions.clicks.at(i),
+                       positions.held == i);
         }
     }
     return solid.take();

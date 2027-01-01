@@ -1,7 +1,5 @@
 #include "game/pilot_head.h"
 
-#include "game/cockpit_layout.h"
-
 #include <algorithm>
 #include <cmath>
 #include <glm/common.hpp>
@@ -49,12 +47,12 @@ void PilotHead::update(const input::InputState& input, double elapsed_s) {
 void PilotHead::recenter() {
     HeadTracking tracking = tracking_;
     tracking.recenter();
-    *this = PilotHead();
+    *this = PilotHead(rest_body_m_);
     tracking_ = tracking;
 }
 
 glm::dvec3 PilotHead::eye_body_m() const {
-    return kPilotEyeBodyM + lean_m_;
+    return rest_body_m_ + lean_m_;
 }
 
 glm::dvec3 PilotHead::direction_body(glm::dvec2 pixel, glm::dvec2 window_px) const {

@@ -7,6 +7,7 @@
 #include "engine/core/sha256.h"
 #include "world/sun_position.h"
 
+#include <algorithm>
 #include <cmath>
 #include <filesystem>
 #include <glm/ext/matrix_transform.hpp>
@@ -102,7 +103,7 @@ core::Result<void> AirfieldScene::load_models(const std::filesystem::path& folde
         if (!id) {
             return id.error();
         }
-        Model model{id.value(), {}, {}};
+        Model model{id.value(), {}, {}, {}};
         for (const aircraft::ControlSurface& surface : definition_.model.surfaces) {
             const auto node = renderer_->find_node(model.id, surface.node);
             if (!node) {
@@ -116,6 +117,13 @@ core::Result<void> AirfieldScene::load_models(const std::filesystem::path& folde
                 return node.error();
             }
             model.gear.push_back(node.value());
+        }
+        for (const aircraft::BayPart& part : definition_.model.bays) {
+            const auto node = renderer_->find_node(model.id, part.node);
+            if (!node) {
+                return node.error();
+            }
+            model.bays.push_back(node.value());
         }
         renderer_->set_model_visible(model.id, models_.empty());
         models_.push_back(std::move(model));
@@ -228,6 +236,20 @@ void AirfieldScene::set_canopy_glass(bool visible) {
     }
 }
 
+bool AirfieldScene::toggle_bays() {
+    if (definition_.model.bays.empty()) {
+        return false;
+    }
+    bays_open_ = !bays_open_;
+    return true;
+}
+
+void AirfieldScene::move_bays(double elapsed_s) {
+    constexpr double kOpeningTimeS = 0.8; // Estimate: launches show the doors open for a second or so.
+    const double step = elapsed_s / kOpeningTimeS;
+    bay_opening_ = std::clamp(bay_opening_ + (bays_open_ ? step : -step), 0.0, 1.0);
+}
+
 void AirfieldScene::pose_model() {
     const Model& model = models_.at(shown_model_);
     const glm::dmat4 render_from_body =
@@ -243,6 +265,10 @@ void AirfieldScene::pose_model() {
     for (std::size_t i = 0; i < model.gear.size(); ++i) {
         renderer_->set_node_motion(model.gear[i],
                                    aircraft::gear_rotation(definition_.model.gear[i], displayed_));
+    }
+    for (std::size_t i = 0; i < model.bays.size(); ++i) {
+        renderer_->set_node_motion(model.bays[i],
+                                   aircraft::bay_rotation(definition_.model.bays[i], bay_opening_));
     }
 }
 

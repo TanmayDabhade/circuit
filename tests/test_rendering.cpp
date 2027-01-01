@@ -1,6 +1,7 @@
 // These draw real frames off screen, so they need a GPU.
 #include "aircraft/aircraft_definition.h"
 #include "aircraft/model_pose.h"
+#include "aircraft/stores.h"
 #include "engine/core/resource_store.h"
 #include "engine/rendering/renderer.h"
 #include "game/airfield_scene.h"
@@ -8,6 +9,7 @@
 #include "game/landscape.h"
 #include "game/orbit_camera.h"
 #include "game/render_anchor.h"
+#include "game/store_meshes.h"
 #include "halden.h"
 #include "world/approach_guidance.h"
 #include "world/field_frame.h"
@@ -200,8 +202,13 @@ TEST_CASE("Changing the level of detail changes less than half a pixel of moveme
     rendering::Renderer renderer = make_renderer(rendering::GraphicsQuality::kHigh);
     const core::ResourceStore store = resources();
     renderer.set_sun(glm::normalize(glm::vec3(-0.4F, 0.8F, 0.6F)));
+    // docs/engineering/ASSET_PIPELINE.md and docs/reference/ have the lengths.
+    const auto [id, length_m] =
+        GENERATE(std::pair{std::string("f16c"), 15.06}, std::pair{std::string("f22a"), 18.92});
+    CAPTURE(id);
     std::vector<rendering::ModelId> models;
-    for (const auto& file : game::detail_files(store.path("assets/aircraft/f16c/f16c_lod0.glb"))) {
+    for (const auto& file :
+         game::detail_files(store.path("assets/aircraft/" + id + "/" + id + "_lod0.glb"))) {
         models.push_back(renderer.load_model(file).value());
     }
     const auto draw = [&](std::size_t shown, const glm::dvec3& moved_m) {
@@ -219,10 +226,9 @@ TEST_CASE("Changing the level of detail changes less than half a pixel of moveme
         return sum;
     };
 
-    constexpr double kLengthM = 15.06; // docs/engineering/ASSET_PIPELINE.md
     constexpr double kFovRad = 0.2;
     for (const auto& [size_px, coarser] : {std::pair{300.0, std::size_t{1}}, {150.0, std::size_t{2}}}) {
-        const double distance_m = kLengthM / size_px * kSize.y / 2.0 / std::tan(kFovRad / 2.0);
+        const double distance_m = length_m / size_px * kSize.y / 2.0 / std::tan(kFovRad / 2.0);
         for (const double azimuth : {0.0, 90.0, 215.0}) {
             CAPTURE(size_px, azimuth);
             const glm::dmat4 turn =
@@ -232,10 +238,11 @@ TEST_CASE("Changing the level of detail changes less than half a pixel of moveme
                                      glm::translate(glm::dmat4(1.0), glm::dvec3(0.0, 0.0, distance_m)),
                                  kFovRad});
             const core::Image finer = draw(coarser - 1, glm::dvec3(0.0));
-            CHECK_THAT(renderer.model_size_px(models[coarser - 1]),
-                       Catch::Matchers::WithinRel(size_px, 0.02)); // The box is not centred on the camera.
+            CHECK_THAT(
+                renderer.model_size_px(models[coarser - 1]),
+                Catch::Matchers::WithinRel(size_px, 0.04)); // The middle of the box is up to 1.7 m off.
             const std::int64_t half_a_pixel =
-                total_difference(finer, draw(coarser - 1, glm::dvec3(turn[0]) * (0.5 * kLengthM / size_px)));
+                total_difference(finer, draw(coarser - 1, glm::dvec3(turn[0]) * (0.5 * length_m / size_px)));
             REQUIRE(half_a_pixel > 0);
             CHECK(total_difference(finer, draw(coarser, glm::dvec3(0.0))) < half_a_pixel);
         }
@@ -334,12 +341,14 @@ TEST_CASE("Nothing of the landing gear shows when it is up", "[rendering]") {
     rendering::Renderer renderer = make_renderer();
     const core::ResourceStore store = resources();
     renderer.set_sun(glm::normalize(glm::vec3(-0.4F, 0.5F, 0.6F)));
-    const auto definition =
-        aircraft::load_aircraft_definition(store.path("assets/aircraft/f16c/aircraft.cfg")).value();
-    for (const char* file : {"f16c_lod0.glb", "f16c_lod1.glb", "f16c_lod2.glb"}) {
+    for (const std::string file : {"f16c/f16c_lod0.glb", "f16c/f16c_lod1.glb", "f16c/f16c_lod2.glb",
+                                   "f22a/f22a_lod0.glb", "f22a/f22a_lod1.glb", "f22a/f22a_lod2.glb"}) {
         CAPTURE(file);
-        const auto model =
-            renderer.load_model(store.path(std::string("assets/aircraft/f16c/") + file)).value();
+        const auto definition =
+            aircraft::load_aircraft_definition(
+                store.path("assets/aircraft/" + file.substr(0, file.find('/')) + "/aircraft.cfg"))
+                .value();
+        const auto model = renderer.load_model(store.path("assets/aircraft/" + file)).value();
         // From below, a little ahead of the main wheels.
         renderer.set_camera({glm::rotate(glm::translate(glm::dmat4(1.0), glm::dvec3(0.2, -8.0, 0.0)),
                                          glm::radians(90.0), glm::dvec3(1.0, 0.0, 0.0)),
@@ -367,6 +376,40 @@ TEST_CASE("Nothing of the landing gear shows when it is up", "[rendering]") {
         CHECK(differing_pixels(up, draw(0.0, "Door")) > 300); // They do cover something.
         CHECK(differing_pixels(up, draw(1.0, "")) > 300);
         renderer.set_model_visible(model, false);
+    }
+}
+
+TEST_CASE("The doors of the weapon bays hide what is inside until they open", "[rendering]") {
+    rendering::Renderer renderer = make_renderer();
+    const core::ResourceStore store = resources();
+    renderer.set_sun(glm::normalize(glm::vec3(-0.4F, 0.5F, 0.6F)));
+    const auto model =
+        aircraft::load_aircraft_definition(store.path("assets/aircraft/f22a/aircraft.cfg")).value().model;
+    const auto drawn = renderer.load_model(store.path("assets/aircraft/f22a/f22a_lod0.glb")).value();
+    renderer.set_model_transform(drawn, aircraft::body_from_model(model));
+    const std::string load = GENERATE("air", "jdam", "sdb"); // Those with nothing outside.
+    CAPTURE(load);
+    const auto stores = renderer.add_ground_mesh(
+        game::store_mesh(aircraft::loadout_from_text(load, aircraft::carriage_of("f22a")).value()),
+        renderer.load_material(store.path("shaders/cockpit.filamat")).value());
+    REQUIRE(stores);
+    const auto draw = [&](double opened, bool with_stores) {
+        for (const aircraft::BayPart& part : model.bays) {
+            renderer.set_node_motion(renderer.find_node(drawn, part.node).value(),
+                                     aircraft::bay_rotation(part, opened));
+        }
+        renderer.set_ground_visible(stores.value(), with_stores);
+        return renderer.draw_and_capture().value();
+    };
+    // From below, and from the left and right of that.
+    for (const double side : {0.0, 6.0, -6.0}) {
+        CAPTURE(side);
+        renderer.set_camera(
+            {glm::inverse(glm::lookAt(glm::dvec3(side, -9.0, -2.5), glm::dvec3(0.0, 0.0, -2.5),
+                                      glm::dvec3(0.0, 0.0, -1.0))),
+             0.7});
+        CHECK(differing_pixels(draw(0.0, true), draw(0.0, false)) == 0);
+        CHECK(differing_pixels(draw(1.0, true), draw(1.0, false)) > 300);
     }
 }
 
