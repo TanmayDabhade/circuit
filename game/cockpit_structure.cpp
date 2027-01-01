@@ -119,7 +119,7 @@ void add_side_equipment(SolidBuilder& solid) {
     add_side_stick_box(solid);
     solid.set_frame(glm::dmat4(1.0));
     // Rail and friction wheel of the throttle, at the outer edge of the left console.
-    solid.box({-0.516, kConsoleTopM, -3.17}, {-0.494, kConsoleTopM + 0.006, -2.89}, kDarkGray);
+    solid.box({-0.494, kConsoleTopM, -3.17}, {-0.478, kConsoleTopM + 0.006, -2.89}, kDarkGray);
     solid.set_frame(
         glm::rotate(glm::translate(glm::dmat4(1.0), glm::dvec3(-0.530, kConsoleTopM - 0.035, -3.02)),
                     glm::radians(90.0), glm::dvec3(0.0, 1.0, 0.0)));

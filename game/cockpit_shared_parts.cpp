@@ -52,7 +52,7 @@ void add_throttle_rail(SolidBuilder& solid, int throttles) {
     solid.set_frame(glm::dmat4(1.0));
     // A raised housing with a slot for each arm, a scale beside it, and screws at its corners.
     solid.box({-0.478, 0.470, -3.125}, {-0.368, 0.4865, -2.835}, kDarkGray);
-    const auto slots = throttles == 2 ? std::vector{-0.448, -0.402} : std::vector{-0.460};
+    const auto slots = throttles == 2 ? std::vector{-0.434, -0.388} : std::vector{-0.455};
     for (const double x : slots) {
         solid.box({x - 0.0085, 0.4862, -3.108}, {x + 0.0085, 0.4869, -2.852}, kBlack);
         for (const double side : {-1.0, 1.0}) { // Brushes that keep dust and light out.
@@ -60,7 +60,8 @@ void add_throttle_rail(SolidBuilder& solid, int throttles) {
                       {x + side * 0.0062 + 0.0022, 0.4884, -2.854}, kRubber);
         }
     }
-    const glm::dmat4 top = glm::translate(glm::dmat4(1.0), glm::dvec3(-0.425, 0.4868, 0.0)) *
+    const double middle = throttles == 2 ? -0.411 : -0.425;
+    const glm::dmat4 top = glm::translate(glm::dmat4(1.0), glm::dvec3(middle, 0.4868, 0.0)) *
                            glm::rotate(glm::dmat4(1.0), glm::radians(-90.0), glm::dvec3(1.0, 0.0, 0.0));
     solid.set_frame(top);
     for (const auto& [z, word] : {std::pair{-3.075, "MAX"}, std::pair{-3.010, "MIL"},
@@ -70,7 +71,7 @@ void add_throttle_rail(SolidBuilder& solid, int throttles) {
             solid.line({x - 0.002, -z}, {x + 0.002, -z}, 0.0, 0.0006, kLettering);
         }
     }
-    for (const double x : {-0.049, 0.053}) {
+    for (const double x : {-0.474 - middle, -0.372 - middle}) {
         for (const double z : {-3.117, -2.843}) {
             solid.cylinder({x, -z}, 0.0, 0.0009, 0.0036, 0.0030, kDarkMetal, 12);
         }
@@ -90,7 +91,7 @@ core::MeshData glass_part(CockpitPart part) {
     SolidBuilder solid;
     switch (part) {
     case CockpitPart::kThrottle:
-        solid.set_frame(glm::translate(glm::dmat4(1.0), glm::dvec3(-0.425, 0.486, -2.99)));
+        solid.set_frame(glm::translate(glm::dmat4(1.0), glm::dvec3(-0.411, 0.486, -2.99)));
         add_twin_throttles(solid, 0.046);
         return solid.take();
     case CockpitPart::kGearHandle:
