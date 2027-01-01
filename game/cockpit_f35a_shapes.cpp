@@ -1,5 +1,6 @@
 #include "game/cockpit_f35a_shapes.h"
 
+#include "game/cockpit_fittings.h"
 #include "game/cockpit_grips.h"
 #include "game/cockpit_paint.h"
 #include "game/cockpit_panels.h"
@@ -30,7 +31,6 @@ constexpr double kBowM = -3.28; ///< Of the canopy, as in tools/make_f35a.py.
 
 constexpr Paint kRail{0.030, 0.031, 0.029, 0.0}; ///< Brown-black beams and hood.
 constexpr Paint kHood{0.024, 0.024, 0.022, 0.0, Finish::kPolymer};
-constexpr Paint kFastener{0.060, 0.058, 0.056, 0.0, Finish::kMetal};
 constexpr Paint kPale{0.40, 0.40, 0.385, 0.0};
 constexpr Paint kWeave{0.024, 0.026, 0.032, 0.0, Finish::kCloth};
 constexpr Paint kWebbing{0.060, 0.072, 0.095, 0.0, Finish::kCloth}; ///< Blue-grey.
@@ -53,62 +53,6 @@ constexpr std::array<TubStation, 13> kStations = {{
     {-1.52, 0.266, 1.293, 0.300},
     {-1.36, 0.030, 1.385, 0.100},
 }};
-
-/// Between two of them.
-TubStation station_at(double z_m) {
-    std::size_t i = 0;
-    while (i + 2 < kStations.size() && kStations.at(i + 1).z_m < z_m) {
-        ++i;
-    }
-    const TubStation& a = kStations.at(i);
-    const TubStation& b = kStations.at(i + 1);
-    const double t = std::clamp((z_m - a.z_m) / (b.z_m - a.z_m), 0.0, 1.0);
-    return {z_m, glm::mix(a.sill_half_m, b.sill_half_m, t), glm::mix(a.sill_height_m, b.sill_height_m, t),
-            glm::mix(a.wall_half_m, b.wall_half_m, t)};
-}
-
-glm::dmat4 turned_to(const glm::dvec3& origin, double lean_deg, double turn_deg = 0.0) {
-    const glm::dmat4 turned = glm::rotate(glm::translate(glm::dmat4(1.0), origin), glm::radians(turn_deg),
-                                          glm::dvec3(0.0, 1.0, 0.0));
-    return glm::rotate(turned, glm::radians(-lean_deg), glm::dvec3(1.0, 0.0, 0.0));
-}
-
-glm::dvec2 mm(double x, double y) {
-    return glm::dvec2(x, y) * 0.001;
-}
-
-/// z along `out`, x along `right` as far as that allows.
-glm::dmat4 lying(const glm::dvec3& place, const glm::dvec3& out, const glm::dvec3& right) {
-    const glm::dvec3 z = glm::normalize(out);
-    const glm::dvec3 y = glm::normalize(glm::cross(z, right));
-    return {glm::dvec4(glm::cross(y, z), 0.0), glm::dvec4(y, 0.0), glm::dvec4(z, 0.0),
-            glm::dvec4(place, 1.0)};
-}
-
-/// A flat screw with a cross.
-void add_screw_head(SolidBuilder& solid, const glm::dvec2& at, double z, double radius, const Paint& paint) {
-    solid.cylinder(at, z, z + radius * 0.35, radius, radius * 0.86, paint, 12);
-    solid.line(at - glm::dvec2(radius * 0.5, 0.0), at + glm::dvec2(radius * 0.5, 0.0),
-               z + radius * 0.35 + 0.0001, radius * 0.22, kBlack);
-    solid.line(at - glm::dvec2(0.0, radius * 0.5), at + glm::dvec2(0.0, radius * 0.5),
-               z + radius * 0.35 + 0.0001, radius * 0.22, kBlack);
-}
-
-/// A cover plate with screws along its edge.
-void add_cover(SolidBuilder& solid, const glm::dvec2& middle, const glm::dvec2& half, double z,
-               const Paint& paint, int across, int along) {
-    solid.box({middle - half, z}, {middle + half, z + 0.0016}, paint);
-    for (int i = 0; i < across; ++i) {
-        for (int j = 0; j < along; ++j) {
-            if (i > 0 && i + 1 < across && j > 0 && j + 1 < along) {
-                continue;
-            }
-            const glm::dvec2 share(across > 1 ? 2.0 * i / (across - 1) - 1.0 : 0.0,
-                                   along > 1 ? 2.0 * j / (along - 1) - 1.0 : 0.0);
-            add_screw_head(solid, middle + share * (half - 0.0075), z + 0.0016, 0.0034, kMetal);
-        }
-    }
-}
 
 /// Side walls, the dark beam along the edge of the canopy with its bolts, and the floor.
 void add_walls(SolidBuilder& solid) {
@@ -145,7 +89,7 @@ void add_walls(SolidBuilder& solid) {
         // Large flat bolts along the beam, in two rows out of step.
         for (int i = 0; i < 21; ++i) {
             const double z = -3.36 + 0.062 * i;
-            const TubStation at = station_at(z);
+            const TubStation at = station_at(kStations, z);
             const double down = i % 2 == 0 ? 0.042 : 0.066;
             solid.set_frame(lying({side * (at.sill_half_m - 0.0514), at.sill_height_m - down, z},
                                   {-side, 0.0, 0.0}, {0.0, 0.0, side}));
@@ -155,7 +99,7 @@ void add_walls(SolidBuilder& solid) {
         // The seal that the canopy closes on.
         std::vector<glm::dvec3> seal;
         for (int i = 0; i <= 24; ++i) {
-            const TubStation at = station_at(-4.0 + 1.85 * i / 24.0);
+            const TubStation at = station_at(kStations, -4.0 + 1.85 * i / 24.0);
             seal.emplace_back(side * (at.sill_half_m - 0.008), at.sill_height_m + 0.006, at.z_m);
         }
         solid.rod(seal, 0.0060, kRubber, 10);
@@ -190,7 +134,7 @@ void add_beam_fittings(SolidBuilder& solid) {
     }
     for (const double side : {-1.0, 1.0}) {
         for (const double z : {-3.06, -2.56}) {
-            const TubStation at = station_at(z);
+            const TubStation at = station_at(kStations, z);
             solid.set_frame(lying({side * (at.sill_half_m - 0.0400), at.sill_height_m - 0.0040, z},
                                   {-side * 0.55, 0.83, 0.0}, {0.0, 0.0, side}));
             solid.plate(star, 0.0005, 0.0040, kPale);
@@ -201,7 +145,7 @@ void add_beam_fittings(SolidBuilder& solid) {
                 }
             }
         }
-        const TubStation at = station_at(-2.84);
+        const TubStation at = station_at(kStations, -2.84);
         solid.set_frame(lying({side * (at.sill_half_m - 0.0400), at.sill_height_m - 0.0040, -2.84},
                               {-side * 0.55, 0.83, 0.0}, {0.0, 0.0, side}));
         solid.loft({{{0.0, 0.0, 0.0002}, {0.040, 0.0, 0.0}, {0.0, 0.0110, 0.0}, 4.0},
@@ -211,7 +155,7 @@ void add_beam_fittings(SolidBuilder& solid) {
         // Brackets from the beam down to the consoles.
         solid.set_frame(glm::dmat4(1.0));
         for (const double z : {-2.72, -2.42}) {
-            const TubStation by = station_at(z);
+            const TubStation by = station_at(kStations, z);
             solid.skin({ring({side * (by.sill_half_m - 0.030), by.sill_height_m - 0.085, z},
                              {0.030, 0.0, 0.0}, {0.0, 0.0, 0.020}, 8.0, 20),
                         ring({side * (by.sill_half_m + 0.005), 0.62, z - 0.02}, {0.022, 0.0, 0.0},
@@ -229,7 +173,7 @@ void add_beam_fittings(SolidBuilder& solid) {
                 {{-0.512, 0.650, -2.890}, {0.0, 0.006, 0.0}, {0.006, 0.0, 0.0}, 4.0}},
                kYellow, 2, 20);
     // Handle that breaks the canopy, on the right beam.
-    const TubStation at = station_at(-3.00);
+    const TubStation at = station_at(kStations, -3.00);
     const glm::dvec3 foot(at.sill_half_m - 0.062, at.sill_height_m - 0.024, -3.00);
     solid.rod({foot + glm::dvec3(0.008, -0.006, -0.085), foot + glm::dvec3(0.0, 0.0, -0.030), foot}, 0.0070,
               kDarkMetal, 14);
@@ -418,7 +362,7 @@ void add_side_frames(SolidBuilder& solid) {
         std::vector<glm::dvec3> wall;
         for (std::size_t i = 1; i + 1 < half.size(); ++i) {
             const glm::dvec3 at(frame * glm::dvec4(side * half.at(i).x, half.at(i).y, -0.004, 1.0));
-            const TubStation by = station_at(at.z - 0.10);
+            const TubStation by = station_at(kStations, at.z - 0.10);
             edge.push_back(at);
             const double share = std::clamp((at.y - 0.52) / (by.sill_height_m - 0.60), 0.0, 1.0);
             wall.emplace_back(side * glm::mix(by.wall_half_m, by.sill_half_m - 0.01, share),
@@ -569,19 +513,7 @@ void add_consoles(SolidBuilder& solid) {
     }
     add_cover(solid, mm(140, -405), mm(106, 66), 0.0002, kLightGray, 3, 2);
     add_cover(solid, mm(140, -570), mm(106, 76), 0.0002, kF35Gray, 4, 3);
-    const auto bar = [&](const glm::dvec3& from, const glm::dvec3& to) {
-        solid.rod({from, to}, 0.0055, kLightGray, 10);
-    };
-    bar({0.050, -0.275, 0.006}, {0.160, -0.275, 0.006});
-    bar({0.050, -0.275, 0.006}, {0.085, -0.315, 0.062});
-    bar({0.160, -0.275, 0.006}, {0.125, -0.315, 0.062});
-    solid.loft({{{0.105, -0.285, 0.060}, {0.018, 0.0, 0.0}, {0.0, 0.0, 0.006}, 5.0},
-                {{0.105, -0.300, 0.066}, {0.030, 0.0, 0.0}, {0.0, 0.0, 0.010}, 4.0},
-                {{0.105, -0.420, 0.070}, {0.034, 0.0, 0.0}, {0.0, 0.0, 0.011}, 4.0},
-                {{0.105, -0.440, 0.066}, {0.022, 0.0, 0.0}, {0.0, 0.0, 0.006}, 4.0}},
-               kWeave, 3, 28);
-    bar({0.085, -0.400, 0.060}, {0.085, -0.380, 0.004});
-    bar({0.125, -0.400, 0.060}, {0.125, -0.380, 0.004});
+    add_folded_armrest(solid, mm(105, -285), kLightGray, kWeave);
 }
 
 /// A strap through these points, `across` its width there.

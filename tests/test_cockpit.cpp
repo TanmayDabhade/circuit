@@ -234,6 +234,9 @@ TEST_CASE("The grips have the size of a hand", "[cockpit]") {
     // Those of the F-35, against the switches around them: docs/reference/F35A.md.
     CHECK_THAT(size_of([](SolidBuilder& s) { game::add_square_stick_grip(s); }).y, WithinRel(0.19, 0.1));
     CHECK_THAT(size_of([](SolidBuilder& s) { game::add_sliding_throttle(s); }, 0.02).z, WithinRel(0.13, 0.1));
+    // That of the F-22, against the switches around it: docs/reference/F22A.md.
+    CHECK_THAT(size_of([](SolidBuilder& s) { game::add_slab_throttles(s, 0.046); }, 0.02).z,
+               WithinRel(0.108, 0.1));
 }
 
 TEST_CASE("The throttle touches nothing on its way, with room for the hand beside it", "[cockpit]") {
