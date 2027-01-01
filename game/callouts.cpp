@@ -8,11 +8,11 @@
 namespace circuit::game {
 core::Result<void> Callouts::load(const std::filesystem::path& directory) {
     static_assert(FlightSound::kSampleRate == 48000);
-    constexpr std::array names{"pull_up.pcm", "lock.pcm", "tone.pcm",    "taxi.pcm", "hold.pcm",
-                               "takeoff.pcm", "land.pcm", "traffic.pcm", "stand.pcm"};
-    static_assert(names.size() == kNone);
-    for (std::size_t i = 0; i < names.size(); ++i) {
-        const auto path = directory / names[i];
+    constexpr std::array kNames{"pull_up.pcm", "lock.pcm", "tone.pcm",    "taxi.pcm", "hold.pcm",
+                                "takeoff.pcm", "land.pcm", "traffic.pcm", "stand.pcm"};
+    static_assert(kNames.size() == kNone);
+    for (std::size_t i = 0; i < kNames.size(); ++i) {
+        const auto path = directory / kNames[i];
         const auto data = core::read_file(path);
         if (!data)
             return data.error();
@@ -35,8 +35,8 @@ core::Result<void> Callouts::load(const std::filesystem::path& directory) {
 }
 
 void Callouts::tower(Clearance clearance) {
-    constexpr std::array replies{kTaxi, kHold, kTakeoff, kLand, kTraffic, kStand};
-    radio_.store(replies.at(static_cast<std::size_t>(clearance)));
+    constexpr std::array kReplies{kTaxi, kHold, kTakeoff, kLand, kTraffic, kStand};
+    radio_.store(kReplies.at(static_cast<std::size_t>(clearance)));
 }
 
 void Callouts::update(double volume, bool tone, bool tracked, bool pull_up) {
