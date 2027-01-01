@@ -25,6 +25,8 @@ public:
               const simulation::SurfaceQuery& ground);
     bool armed() const { return armed_; }
     bool target_visible() const { return visible_; }
+    /// A scripted training threat during the middle of each opposing pass.
+    bool tracked() const { return visible_ && age_ >= 240 && age_ < 480; }
     bool locked() const { return lock_ >= 45; }
     bool flying() const { return elapsed_ > 0; }
     bool waiting() const { return pending_ > 0; }

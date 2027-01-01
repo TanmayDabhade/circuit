@@ -228,8 +228,12 @@ TowerTraffic AirfieldScene::pilot_as_traffic() const {
             state.on_ground};
 }
 
-std::string AirfieldScene::call_tower() {
-    return tower_.call(pilot_as_traffic(), {}).text; // Nobody else flies yet.
+TowerReply AirfieldScene::call_tower() {
+    return tower_.call(pilot_as_traffic(), {});
+}
+
+bool AirfieldScene::pull_up() const {
+    return warning(situation(flight_.simulation(), ground_, flight_.has_flown())) == Warning::kPullUp;
 }
 
 AirfieldScene::Advice AirfieldScene::advice() const {

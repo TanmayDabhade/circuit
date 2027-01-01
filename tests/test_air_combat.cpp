@@ -149,3 +149,18 @@ TEST_CASE("A pending shot cannot transfer to another station or survive disarmin
     }
 }
 } // namespace
+
+namespace {
+TEST_CASE("A simulated opposing lock begins and clears on a training pass", "[combat]") {
+    auto stores = aircraft::loadout_from_text("dca").value();
+    game::AirCombat combat;
+    combat.step({true}, airborne(), stores, true, Sky{});
+    CHECK_FALSE(combat.tracked());
+    for (int i = 0; i < 240; ++i)
+        combat.step({}, airborne(), stores, true, Sky{});
+    CHECK(combat.tracked());
+    for (int i = 0; i < 240; ++i)
+        combat.step({}, airborne(), stores, true, Sky{});
+    CHECK_FALSE(combat.tracked());
+}
+} // namespace
