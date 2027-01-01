@@ -30,6 +30,8 @@ SwitchPositions untouched(const CockpitDesign& design);
 core::MeshData cockpit_switches(const CockpitDesign& design, const SwitchPositions& positions);
 /// 1 up, 0 centre, -1 down. Each click goes to the other end.
 int toggle_position(const CockpitItem& toggle, int clicks);
+/// The switch of the arresting hook: the one beside its name.
+std::optional<std::size_t> hook_switch(const CockpitDesign& design);
 
 /// What moves with the aircraft and the controls. Everything is modelled at rest: stick and pedals neutral,
 /// throttle in the middle, gear handle down, instruments at zero.
@@ -60,6 +62,8 @@ enum class CockpitPart : std::uint8_t {
     kHydraulicNeedleB,
     kEpuFuelNeedle,
     kCabinNeedle,
+    kSpeedBrakeOpen, ///< The dots that its indicator shows while it is not shut.
+    kHookLight,      ///< Lit unless the arresting hook is up.
     kHourHand,
     kMinuteHand,
     kCount

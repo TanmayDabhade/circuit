@@ -73,7 +73,7 @@ TEST_CASE("The F-16C definition loads", "[aircraft]") {
     CHECK(definition.configuration.id == "f16c");
     CHECK(definition.configuration.empty_mass_kg == 8570.0);
     CHECK(definition.configuration.origin_height_m == 1.6);
-    CHECK(definition.model.surfaces.size() == 7);
+    CHECK(definition.model.surfaces.size() == 12);
 }
 
 TEST_CASE("Definition mistakes are errors, not defaults", "[aircraft]") {

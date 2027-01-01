@@ -4,6 +4,7 @@
 #include "world/airport_layout.h"
 #include "world/terrain_function.h"
 
+#include <optional>
 #include <vector>
 
 namespace circuit::world {
@@ -19,10 +20,17 @@ public:
     explicit TerrainSurface(const TerrainFunction& terrain);
 
     simulation::SurfaceSample sample(const simulation::GeodeticPosition& position) const override;
+    std::optional<simulation::ArrestingCable>
+    arresting_cable(const simulation::GeodeticPosition& position) const override;
 
 private:
     const TerrainFunction* terrain_;
     std::vector<AirportLayout> airports_; ///< In the order of terrain_->airfields().
+    struct Cable {
+        MapPositionKm middle_km{0.0};
+        simulation::ArrestingCable ends;
+    };
+    std::vector<Cable> cables_;
 };
 
 } // namespace circuit::world

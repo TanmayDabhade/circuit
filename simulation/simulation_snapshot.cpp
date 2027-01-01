@@ -25,6 +25,8 @@ AircraftState interpolated(const SimulationSnapshot& snapshot, double fraction) 
     state.rudder = std::lerp(a.rudder, b.rudder, t);
     state.throttle = std::lerp(a.throttle, b.throttle, t);
     state.gear_extension = std::lerp(a.gear_extension, b.gear_extension, t);
+    state.speed_brake = std::lerp(a.speed_brake, b.speed_brake, t);
+    state.hook = std::lerp(a.hook, b.hook, t);
     state.trailing_edge_flap_rad = std::lerp(a.trailing_edge_flap_rad, b.trailing_edge_flap_rad, t);
     state.leading_edge_flap_rad = std::lerp(a.leading_edge_flap_rad, b.leading_edge_flap_rad, t);
     // Cross the branch cut along the shorter arc during inverted or reverse flight.

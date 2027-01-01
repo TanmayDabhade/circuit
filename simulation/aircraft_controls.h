@@ -16,6 +16,8 @@ struct AircraftControls {
     double brake_right = 0.0; ///< [0, 1]
     int flap_setting = 0;     ///< Index into the aircraft's flap settings; clamped by the simulation.
     bool gear_down = true;    ///< Handle position; ignored by fixed-gear aircraft.
+    bool speed_brake = false; ///< Switch out; ignored by aircraft without one.
+    bool hook_down = false;   ///< Switch down; ignored by aircraft without one.
 };
 
 /// Brings every axis into its documented range and turns non-finite values into neutral. The simulation

@@ -47,6 +47,8 @@ Gatekeeper blocks a downloaded copy on other Macs.
 | =, - | Throttle up, down while held |
 | ], [ | Flaps down, up by one setting; automatic on the F-16C |
 | G | Gear handle up or down |
+| K | Speed brake open or shut |
+| J | Arresting hook down or up. Military runways have a cable near both ends, marked by yellow discs |
 | B; comma, period | Both wheel brakes; left, right brake |
 | Gamepad | Left stick pitch and roll, right stick yaw, RT/LT throttle up/down, north gear, south brakes, D-pad up/down flaps |
 | Gamepad views | West chase, east cockpit, right stick click fly-by. Left/right shoulder brake the corresponding wheel |
@@ -103,7 +105,7 @@ precision, Catch2 for tests. The simulation runs at a fixed 60 Hz and does not k
   they can take off from the 1,200 m and 1,500 m strips.
 - The generated world is bare: no towns, trees or roads yet.
 - With the gear up, a bar of each main leg still shows below the fuselage. The defect is in the model.
-- Canopy and speedbrakes do not move.
+- The canopy does not move.
 - No rolling wheels. Nobody has judged the sound by ear yet; `sound.volume = 0` in the settings turns it off.
 - Weather is fixed, and the sun does not move during a flight. After dark only airports have lights; there are no moon or stars.
 - Nobody has seen the application run on Windows, with Vulkan, or on Apple Silicon. CI only compiles it and runs tests

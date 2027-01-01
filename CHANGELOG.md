@@ -6,6 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions fol
 
 ### Added
 
+- Speed brakes and arresting hooks on all five jets: in flight, on the model and in the cockpit. `K` opens the brake, `J` or the HOOK
+  switch lowers the hook. Military runways have a cable near both ends, marked by yellow discs, that stops an aircraft within 1,200 ft.
 - The F-15E Strike Eagle can be flown. Its model is made in code (`tools/make_f15e.py`), with conformal tanks and room for two. Its front
   cockpit has two 6 in displays with a colour one between them. Eleven stations carry up to twelve bombs, a targeting and a
   navigation pod. Choose it on the launch screen or with `--aircraft f15e`.

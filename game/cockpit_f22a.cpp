@@ -157,6 +157,8 @@ const Items& all_items() {
             {Surface::kLeftAux, Kind::kToggle, -29.0, 150.0, 13.0, 1.0, 0.0, 0, ""},
             {Surface::kLeftAux, Kind::kText, -29.0, 166.0, 0.0, 3.0, 0.0, 0, "ANTISKID"},
             {Surface::kLeftAux, Kind::kText, -29.0, 134.0, 0.0, 3.0, 0.0, 0, "PARK"},
+            {Surface::kLeftAux, Kind::kToggle, -45.0, 115.0, 13.0, 1.0, 0.0, 0, ""},
+            {Surface::kLeftAux, Kind::kText, -22.0, 115.0, 0.0, 3.0, 0.0, 0, "HOOK"},
             {Surface::kLeftAux, Kind::kHazard, -62.0, 96.0, 84.0, 8.0, 0.0, 0, ""},
             {Surface::kLeftAux, Kind::kLever, -62.0, 84.0, 40.0, 9.0, 0.0, 0xE0A010, ""},
             {Surface::kLeftAux, Kind::kText, -62.0, 76.0, 0.0, 2.8, 0.0, 0, "CANOPY JETTISON"},

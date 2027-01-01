@@ -215,6 +215,40 @@ core::MeshData taxi_markings(const AirportLayout& layout) {
     return mesh;
 }
 
+void add_arresting_cables(core::MeshData& mesh, const Airfield& airfield) {
+    // Discs of 10 ft every 30 ft over the whole width, the middle two beside the centreline:
+    // docs/reference/SPEED_BRAKE_AND_HOOK.md.
+    constexpr double kDiscM = 10 * 0.3048;
+    constexpr double kApartM = 30 * 0.3048;
+    constexpr int kSides = 16;
+    constexpr double kCableM = 0.03; // 1.25 inches.
+    constexpr double kDrumM = 1.2;   // The brake beside the runway; estimated.
+    constexpr Paint kSteel{0.03, 0.03, 0.03};
+    constexpr Paint kHousing{0.20, 0.21, 0.19};
+    const double half_width = airfield.runway_width_m() / 2.0;
+    for (const double along : arresting_cables(airfield)) {
+        const int discs = 2 * static_cast<int>(std::lround((half_width - kDiscM / 2.0) / kApartM));
+        for (int disc = 0; disc < discs; ++disc) {
+            const FieldPositionM middle((disc - (discs - 1) / 2.0) * kApartM, along);
+            const auto rim = [&](int i) {
+                const double angle = 2.0 * std::numbers::pi * i / kSides;
+                return ground(middle + FieldPositionM(std::cos(angle), std::sin(angle)) * (kDiscM / 2.0));
+            };
+            for (int i = 0; i < kSides; i += 2) {
+                add_face(mesh, {ground(middle), rim(i), rim(i + 1), rim(i + 2)}, kYellow);
+            }
+        }
+        // As high above the runway as its rubber discs hold it.
+        add_box(mesh, ground({-half_width - 8.0, along}, 0.05), {2.0 * half_width + 16.0, 0.0, 0.0},
+                {0.0, kCableM, 0.0}, {0.0, 0.0, -kCableM}, kSteel);
+        for (const double side : {-1.0, 1.0}) {
+            const double x = side * (half_width + 9.0) - kDrumM / 2.0;
+            add_box(mesh, ground({x, along - kDrumM / 2.0}, 0.0), {kDrumM, 0.0, 0.0},
+                    {0.0, 0.7 * kDrumM, 0.0}, {0.0, 0.0, -kDrumM}, kHousing);
+        }
+    }
+}
+
 void add_signs(core::MeshData& mesh, const std::vector<AirportSign>& signs) {
     const glm::dvec3 up(0.0, 1.0, 0.0);
     for (const AirportSign& sign : signs) {

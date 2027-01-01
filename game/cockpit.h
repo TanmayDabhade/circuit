@@ -31,6 +31,8 @@ public:
     /// Presses or turns a switch. It stays down until release().
     core::Result<void> press(std::size_t item);
     core::Result<void> release();
+    /// Puts the switch of the arresting hook where the hook is commanded, whoever moved it.
+    core::Result<void> show_hook(bool down);
 
 private:
     Cockpit(rendering::Renderer& renderer, const CockpitDesign& design)

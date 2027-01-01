@@ -364,6 +364,23 @@ core::MeshData cockpit_part(CockpitPart part) {
                            paint_from(0x30F050, kLampGlow));
         }
         break;
+    case CockpitPart::kSpeedBrakeOpen:
+        // The window of the indicator in cockpit_layout.cpp, left of the gear handle.
+        solid.set_frame(body_from_surface(Surface::kLeftAux));
+        for (int i = 0; i < 9; ++i) {
+            const int row = i / 3;
+            const glm::dvec2 dot_mm(-168.8 + 4.6 * (i % 3 - 1), 129.1 + 6.2 * (row - 1));
+            solid.cylinder(dot_mm * 0.001, 0.003, 0.0034, 0.0013, 0.0013, paint_from(0xE8E8E0));
+        }
+        break;
+    case CockpitPart::kHookLight: {
+        solid.set_frame(body_from_surface(Surface::kRightAux));
+        const glm::dvec2 middle(0.0974, 0.1672); // The lamp of the same name in cockpit_layout.cpp.
+        const glm::dvec2 half(0.0105, 0.0030);
+        solid.box({middle - half, 0.0026}, {middle + half, 0.0032}, paint_from(0xF0B020, kLampGlow));
+        solid.text(middle, 0.0033, 0.0032, "HOOK", kBlack);
+        break;
+    }
     case CockpitPart::kPedalLeft:
         add_pedal(solid, -1.0);
         break;
@@ -439,6 +456,10 @@ PartPose cockpit_part_pose(CockpitPart part, const CockpitReadings& r, double lo
     }
     case CockpitPart::kGearLights:
         return {still, r.gear_extension >= 1.0};
+    case CockpitPart::kSpeedBrakeOpen:
+        return {still, r.speed_brake > 0.02};
+    case CockpitPart::kHookLight:
+        return {still, r.hook > 0.0};
     case CockpitPart::kPedalLeft:
     case CockpitPart::kPedalRight: {
         const double side = part == CockpitPart::kPedalLeft ? -1.0 : 1.0;

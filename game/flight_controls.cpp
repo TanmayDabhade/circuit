@@ -30,6 +30,12 @@ simulation::AircraftControls FlightControls::step(const input::InputState& keys)
     if (keys.pressed(Key::kG)) {
         toggle_gear();
     }
+    if (keys.pressed(Key::kJ)) {
+        toggle_hook();
+    }
+    if (keys.pressed(Key::kK)) {
+        levers_.speed_brake = !levers_.speed_brake;
+    }
     const double throttle_direction =
         std::clamp(static_cast<double>(keys.axis(Key::kMinus, Key::kEquals)) +
                        axis_response(static_cast<double>(keys.axis(Axis::kRightTrigger))) -

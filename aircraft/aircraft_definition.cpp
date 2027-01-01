@@ -170,6 +170,19 @@ void read_physics(FieldReader& read, simulation::AircraftConfiguration& configur
     configuration.response.alpha_limit_rad = glm::radians(read.number("response.alpha_limit_deg", 0, 90));
     configuration.response.vne_m_s = read.number("response.vne_m_s", 0.01, 2000);
     configuration.response.approach_m_s = read.number("response.approach_m_s", 0.01, 2000);
+    if (read.contains("speed_brake.cd")) {
+        simulation::SpeedBrakeParameters brake;
+        brake.cd = read.number("speed_brake.cd", 0, 1);
+        brake.travel_time_s = read.number("speed_brake.travel_time_s", 0, 60);
+        brake.gear_down_share = read.number("speed_brake.gear_down_share", 0, 1);
+        configuration.speed_brake = brake;
+    }
+    if (read.contains("hook.tip_m")) {
+        simulation::HookParameters hook;
+        hook.tip_body_m = read.vector("hook.tip_m");
+        hook.travel_time_s = read.number("hook.travel_time_s", 0, 60);
+        configuration.hook = hook;
+    }
     const auto kind = read.text("engine.kind");
     if (kind == "jet") {
         simulation::JetParameters engine;
@@ -240,6 +253,12 @@ core::Result<AircraftDefinition> read_definition(const core::KeyValueFile& file,
             surface.rudder_rad = glm::radians(read.number(prefix + "rudder_deg", -90.0, 90.0));
             surface.trailing_flap = read.number(prefix + "trailing_flap", -1.0, 1.0);
             surface.leading_flap = read.number(prefix + "leading_flap", -1.0, 1.0);
+            if (read.contains(prefix + "speed_brake_deg")) {
+                surface.speed_brake_rad = glm::radians(read.number(prefix + "speed_brake_deg", -90.0, 90.0));
+            }
+            if (read.contains(prefix + "hook_deg")) {
+                surface.hook_rad = glm::radians(read.number(prefix + "hook_deg", -120.0, 120.0));
+            }
             if (glm::distance(surface.hinge_a, surface.hinge_b) < 1e-3) {
                 read.fail(std::format("surface '{}' needs two distinct hinge points", node));
             }

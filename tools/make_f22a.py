@@ -264,6 +264,9 @@ FROM_ABOVE = lambda p: (p[0], p[2] + ORIGIN_S)
 FROM_SIDE = lambda p: (p[2] + ORIGIN_S, p[1])
 
 
+HOOK_BAY = [(0.0, 13.25), (0.13, 13.25), (0.13, 15.45), (0.0, 15.45)]  # w, s.
+
+
 def canopy_outline():
     # Pointed in front and behind, straight sides.
     half = [(0.0, 2.62), (0.30, 3.05), (0.45, 3.55), (0.49, 4.2), (0.47, 4.85), (0.36, 5.3), (0.0, 5.62)]
@@ -362,6 +365,12 @@ def build(detail, report):
         ("Bay_Main_Outer_R", at(1.02, under, 6.95), at(1.02, under, 10.85), 100.0),
     ]
     made.opening(body, MAIN_BAY, FROM_ABOVE, down, (0.0, 0.58, 0.0), leaves, "bay")
+
+    # Arresting hook, behind two doors of its own.
+    keel = lambda s, above: at(0.0, main_low_y(s) - 0.036 + above, s)
+    hinge = [at(HOOK_BAY[1][0], main_low_y(HOOK_BAY[i][1]) - 0.035, HOOK_BAY[i][1]) for i in (1, 2)]
+    made.opening(body, [HOOK_BAY], FROM_ABOVE, down, (0.0, 0.26, 0.0), [("Door_Hook_R", *hinge, 100.0)], "hook")
+    made.others["Hook"] = af.arresting_hook(keel(13.4, 0.16), keel(15.35, 0.16), {0: 12, 1: 8, 2: 5}[detail])
 
     fixed.triangles += body.triangles + body.mirrored().triangles
 
@@ -533,8 +542,8 @@ def hinge_lines():
     """The ends of each hinge, and the degrees that it turns at full elevator, aileron, rudder, trailing and leading flaps."""
     hinges = {
         "Leading_Flap": (at(2.5, wing_y(2.5), 9.24), at(6.78, wing_y(6.78), 13.10), (0, 0, 0, 0, 1)),
-        "Flaperon": (at(2.98, wing_y(2.98), 14.32), at(4.5, wing_y(4.5), 14.064), (0, 20, 0, 1, 0)),
-        "Aileron": (at(4.5, wing_y(4.5), 14.064), at(5.95, wing_y(5.95), 13.82), (0, 25, 0, 0.5, 0)),
+        "Flaperon": (at(2.98, wing_y(2.98), 14.32), at(4.5, wing_y(4.5), 14.064), (0, 20, 0, 1, 0, 20)),
+        "Aileron": (at(4.5, wing_y(4.5), 14.064), at(5.95, wing_y(5.95), 13.82), (0, 25, 0, 0.5, 0, -25)),
         "Stabilator": (at(1.9, 2.0, 17.2), at(4.4, 2.0, 17.2), (-25, 8, 0, 0, 0)),
         "Nozzle_Upper": (at(0.19, 2.11, 15.52), at(1.2, 2.11, 15.52), (-20, 0, 0, 0, 0)),
         "Nozzle_Lower": (at(0.19, 1.33, 15.52), at(1.2, 1.33, 15.52), (-20, 0, 0, 0, 0)),
@@ -542,7 +551,7 @@ def hinge_lines():
     fin_up = unit((FIN_TIP[0] - FIN_ROOT[0], FIN_TIP[1] - FIN_ROOT[1], 0.0))
     low = add(at(*FIN_ROOT, line(RUDDER_LINE)(0.16)), fin_up, 0.16)
     high = add(at(*FIN_ROOT, line(RUDDER_LINE)(3.22)), fin_up, 3.22)
-    hinges["Rudder"] = (low, high, (0, 0, 30, 0, 0))
+    hinges["Rudder"] = (low, high, (0, 0, 30, 0, 0, 25))
     return hinges
 
 

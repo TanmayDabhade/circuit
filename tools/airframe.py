@@ -334,6 +334,23 @@ def wheel(centre, axle, radius, width, detail):
     return shape
 
 
+def arresting_hook(pivot, tip, sides, striped=False):
+    """The stowed hook from its joint back to its end: the shape, its hinge, and the angle that brings the end to the ground.
+    The joint of a hook sits on the centreline."""
+    bar = mix(pivot, tip, 0.93)
+    shape = rod(add(pivot, (-0.07, 0, 0)), add(pivot, (0.07, 0, 0)), 0.045, "metal", sides)
+    bands = 8 if striped else 1
+    for i in range(bands):  # Black and white, so that the landing signal officer sees it.
+        shape += rod(mix(pivot, bar, i / bands), mix(pivot, bar, (i + 1) / bands), 0.036, ("white", "tyre")[i % 2] if striped else "metal", sides)
+    # The claw: wide, and open in front so that the cable slips in.
+    shape += box(add(bar, (-0.05, -0.055, -0.02)), add(tip, (0.05, 0.035, 0.0)), "metal")
+    shape += box(add(bar, (-0.05, -0.085, 0.07)), add(tip, (0.05, -0.055, 0.0)), "metal")
+    length = math.hypot(tip[1] - pivot[1], tip[2] - pivot[2])
+    down = math.asin((pivot[1] - 0.09) / length) - math.asin((pivot[1] - tip[1]) / length)
+    hinge = (add(pivot, (-0.1, 0, 0)), add(pivot, (0.1, 0, 0)))
+    return shape, *hinge, 0, round(math.degrees(down), 1)
+
+
 class Wing:
     """A thin surface over a plane of `h`, along the span, and `s`, backwards: wings, tailplanes, fins.
 
@@ -719,6 +736,9 @@ class Assembly:
         self.parts = {}
         # Name, pivot, and the turn as a quaternion from what the file shows to stowed gear or open bays.
         self.gear, self.bays = [], []
+        # What moves with the speed brake or the arresting hook and is not one of a pair of control surfaces: name to its
+        # shape, the two ends of its hinge, and its angles with the brake open and with the hook down.
+        self.others = {}
 
     def opening(self, skin, outlines, project, facing, inward, leaves, kind):
         """Cuts one hole for all `outlines` and gives it a room. Each leaf has a name, the two ends of its hinge and the
@@ -736,6 +756,12 @@ class Assembly:
             if kind == "gear":  # The file shows the gear down and its doors open.
                 plate = plate.mapped(lambda p, turn=turn, hinge=hinge_a: turned(p, turn, hinge))
                 self.gear.append((name, hinge_a, (-turn[0], -turn[1], -turn[2], turn[3])))
+            elif kind == "hook":
+                self.others[name] = (plate, hinge_a, hinge_b, 0, open_deg)
+                continue
+            elif kind == "brake":
+                self.others[name] = (plate, hinge_a, hinge_b, open_deg, 0)
+                continue
             else:
                 self.bays.append((name, hinge_a, turn))
             self.parts[name] = plate
@@ -745,6 +771,11 @@ class Assembly:
         self.model.part("Airframe", fixed)
         flip_turn = lambda q: (q[0], -q[1], -q[2], q[3])
         flip = lambda p: (-p[0], p[1], p[2])
+        for name, (shape, a, b, brake, hook) in list(self.others.items()):
+            if name.endswith("_R"):  # Mirrored, with the ends changed over, the same angle is the mirrored turn.
+                self.others[name[:-2] + "_L"] = (shape.mirrored(), flip(b), flip(a), brake, hook)
+        for name, (shape, *_) in self.others.items():
+            self.model.part(name, shape)
         for name, shape in movers.items():
             self.model.part(name + "_L", shape.mirrored())
             self.model.part(name + "_R", shape)
@@ -762,8 +793,9 @@ class Assembly:
         """Prints the moving parts for aircraft.cfg. A hinge has two ends, for the right side from the inside to the outside
         or from the bottom to the top, and degrees at full elevator, aileron, rudder, trailing and leading flaps."""
         number = lambda values, digits: " ".join(f"{v:.{digits}f}" for v in (round(v, digits) + 0.0 for v in values))
-        print("model.surfaces = " + " ".join(f"{name}_{side}" for name in hinges for side in "LR") + "\n")
-        for name, (a, b, (elevator, aileron, rudder, trailing, leading)) in hinges.items():
+        names = [f"{name}_{side}" for name in hinges for side in "LR"] + list(self.others)
+        print("model.surfaces = " + " ".join(names) + "\n")
+        for name, (a, b, (elevator, aileron, rudder, trailing, leading, *brake)) in hinges.items():
             for side in "LR":
                 # From left to right on both sides, so that a positive angle lowers a rear edge; upwards for a rudder.
                 if side == "L":
@@ -774,11 +806,20 @@ class Assembly:
                 # Right-handed about +x a rear edge (+z) goes down.
                 values = {"elevator_deg": elevator, "aileron_deg": sign * aileron, "rudder_deg": rudder}
                 values.update({"trailing_flap": trailing, "leading_flap": -leading})
+                if brake:  # Both rudders turn outwards, other surfaces the same way.
+                    values["speed_brake_deg"] = brake[0] * (-1 if name == "Rudder" and side == "L" else 1)
                 print(f"surface.{name}_{side}.hinge_a_m = {number(first, 4)}")
                 print(f"surface.{name}_{side}.hinge_b_m = {number(second, 4)}")
                 for key, value in values.items():
                     print(f"surface.{name}_{side}.{key} = {value + 0:g}")
                 print()
+        for name, (_, a, b, brake, hook) in self.others.items():
+            print(f"surface.{name}.hinge_a_m = {number(a, 4)}")
+            print(f"surface.{name}.hinge_b_m = {number(b, 4)}")
+            for key in ("elevator_deg", "aileron_deg", "rudder_deg", "trailing_flap", "leading_flap"):
+                print(f"surface.{name}.{key} = 0")
+            print(f"surface.{name}.speed_brake_deg = {brake:g}")
+            print(f"surface.{name}.hook_deg = {hook:g}\n")
         for title, group in (("gear", self.gear), ("bay", self.bays)):
             # Legs before their wheels.
             group.sort(key=lambda part: ["Gear", "Whee", "Door", "Bay_"].index(part[0][:4]))

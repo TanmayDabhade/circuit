@@ -1,4 +1,4 @@
-# Simulation contracts, version 3
+# Simulation contracts, version 4
 
 The headers in `simulation/` are the contract; this page explains how they fit together. `kContractVersion` in
 `contract_version.h` increases when a field, sign, unit, range or ordering changes meaning.
@@ -50,6 +50,8 @@ Angular velocity is in body axes, right-handed, relative to the Earth.
 | `brake_left`, `brake_right` | [0, 1] | more braking |
 | `flap_setting` | 0 and up | more flap |
 | `gear_down` | | handle down |
+| `speed_brake` | | open |
+| `hook_down` | | arresting hook down |
 
 `sanitized()` clamps every field and turns NaN and infinity into neutral. The simulation applies it itself.
 
@@ -150,3 +152,13 @@ The nose, left main and right main report positive compression in metres, normal
 and lateral slip in m/s, positive toward wheel right. Display compression interpolates between ticks.
 Forces and slip use the most recent tick. Snapshot fields default to zero until the contact step runs.
 Recordings include the contract version and aircraft data hash. Version 2 recordings require re-recording.
+
+## Version 4 speed brake and arresting hook
+
+`AircraftControls` gains `speed_brake` and `hook_down`, `AircraftState` the actuators `speed_brake` and `hook` from 0 to 1 and
+`cable_braking_m_s2`, which is above zero while a cable holds the hook. Both parts are optional in `AircraftConfiguration`; an aircraft without them
+ignores the commands. `speed_brake.*` and `hook.*` in the aircraft file belong together: leave out the whole group or give all its keys.
+
+`SurfaceQuery::arresting_cable` returns the cable within reach of a position, or nothing, which is the default. It is asked only
+while a lowered hook rolls along. When the end of the hook crosses the cable, `kCableCaught` carries the ground speed in m/s.
+Numbers and limits: [speed brake and hook](../reference/SPEED_BRAKE_AND_HOOK.md). Version 3 recordings require re-recording.

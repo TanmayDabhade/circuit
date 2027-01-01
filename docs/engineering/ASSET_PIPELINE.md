@@ -42,7 +42,7 @@ bays, each with its `pivot_m` and its rotation when open. `tests/test_aircraft_a
 | --- | --- |
 | Source | [`F16C/F16C_Refined_LOD0.glb`](https://github.com/TanmayDabhade/flightsim/tree/42b3ad228dd80cccdd7b221553d5266519fce96e/F16C) of the Rust simulator, with its lettering corrected, without its simple cockpit and its stores, and with new gear, bays and tail |
 | SHA-256, original | `7504b333216ae6b6db922ad2718a97842cfd46b8c1e4c419a5d251515f931c69` |
-| SHA-256, shipped | `0630af1126db3f1b819f6ecc3ad8a1a381a85dcad6a3a5acc713ed74702744de` |
+| SHA-256, shipped | `3b842451a748d2d24769b05f190cef6763532226956c753674eb42023fd9cef5` |
 | Size | 15.06 m long, 4.88 m high, 9.96 m clean span |
 | Contents | 60,770 triangles, 22 meshes, 20 materials, 1 skin, 13 embedded PNGs, 3 animation clips |
 | Axes | nose -X, +Y up, left wing +Z, wheels touch y = 0 |
@@ -64,7 +64,8 @@ cmake -P tools/fetch_aircraft_sources.cmake
 python3 tools/fix_f16c_lettering.py .deps/aircraft-sources/F16C_Refined_LOD0.glb build/lod0.glb
 python3 tools/open_f16c_cockpit.py build/lod0.glb build/open0.glb
 python3 tools/refine_f16c.py build/open0.glb 0 build/refined0.glb
-python3 tools/plain_f16c_glass.py build/refined0.glb assets/aircraft/f16c/f16c_lod0.glb
+python3 tools/plain_f16c_glass.py build/refined0.glb build/clear0.glb
+python3 tools/free_f16c_hook.py build/clear0.glb assets/aircraft/f16c/f16c_lod0.glb
 ```
 
 Another version of Python's zlib may pack the pictures differently and so change the checksum, but not the pictures. A test
@@ -90,6 +91,10 @@ rest of the body, its pictures and its paint alone:
 - Missiles, bombs, tanks and the targeting pod are left out, and their joints stay. The player chooses what to carry, so
   `game/store_meshes.cpp` builds it in code: `docs/reference/F16C_STORES.md`.
 
+### Arresting hook
+
+In the original the hook belongs to the hull. `tools/free_f16c_hook.py` moves its triangles to a node of their own, so that it can be lowered.
+
 ### Glass
 
 The original canopy refracts. The renderer then draws the scene twice and reads past the edge of the first picture, which left a
@@ -104,8 +109,8 @@ by half a pixel. Any model whose file name ends in `_lod0` needs both others bes
 
 | File | Triangles | Widest picture | SHA-256 |
 | --- | --- | --- | --- |
-| `f16c_lod1.glb` | 31,733 | 1024 | `7a65ad0d86588dc77ab924fce1b93b860ae5efb3106015d37036e1455e502bd3` |
-| `f16c_lod2.glb` | 16,082 | 512 | `cd863542bd35e0ad2e137d594fe461816af9291bb2c49aacc071e1c934a66fd2` |
+| `f16c_lod1.glb` | 31,733 | 1024 | `93c5e7dfaafff20275ba8af40d7f69984fa4bfe118f3e409d0f12529fa6dfd2b` |
+| `f16c_lod2.glb` | 16,082 | 512 | `739e00efd849d0897d1c99098ababc9a52d1631472258f976a17211b4f719f77` |
 
 `tools/make_f16c_level.py` derives them from the originals, which had 42,145 and 15,933 triangles. In those, wings, tail and
 pylons were shaded as if bent, visibly when the level changed, and the tailplane of LOD2 had the wrong paint. These parts
@@ -119,7 +124,8 @@ python3 tools/make_f16c_level.py build/lod1.glb build/lod0.glb 1024 build/open1.
 python3 tools/make_f16c_level.py build/lod2.glb build/lod0.glb 512 build/open2.glb
 for level in 1 2; do
   python3 tools/refine_f16c.py build/open$level.glb $level build/refined$level.glb
-  python3 tools/plain_f16c_glass.py build/refined$level.glb assets/aircraft/f16c/f16c_lod$level.glb
+  python3 tools/plain_f16c_glass.py build/refined$level.glb build/clear$level.glb
+  python3 tools/free_f16c_hook.py build/clear$level.glb assets/aircraft/f16c/f16c_lod$level.glb
 done
 ```
 
@@ -140,18 +146,18 @@ Dimensions and their sources: `docs/reference/F22A.md` and `F18C.md`.
 
 | File | Triangles | SHA-256 |
 | --- | --- | --- |
-| `f22a_lod0.glb` | 17,593 | `2ed79cb7789eeadcd2016f85d05c019bee5e8d2c13078dc2287a66ab68415b84` |
-| `f22a_lod1.glb` | 7,801 | `763eb03d49d3db7d5a6f1ada42ccdab622f8760acb6ce156a3dda2e502c22c09` |
-| `f22a_lod2.glb` | 5,025 | `58c006c040f62ec238742fb1e906cb43f40c8fada117d942331a919c3ad7c7f0` |
-| `f18c_lod0.glb` | 20,997 | `ff0621339ede1ca359d72b948a558a7a6d786a10f95f7d7a49d2d85f22254371` |
-| `f18c_lod1.glb` | 8,391 | `eabb1dd128d80d1fc02c827495b9d3944480091975633885a63f04725cd4e81f` |
-| `f18c_lod2.glb` | 4,709 | `793e9da59aba2f0831a2112e913ccf81e9b171c6822046f55bbe2c4e9a39c52b` |
-| `f35a_lod0.glb` | 17,224 | `101572048b47493a69e172e50fc6d8eb880c05466995669d349ca434357f1172` |
-| `f35a_lod1.glb` | 7,334 | `6c5ee94c18c039936c25857412540898dadf02eb6adf5a94c99d8c5d73f13cd1` |
-| `f35a_lod2.glb` | 4,354 | `07e3d9eb7d444f35ede4578205c51b569c0d4ddc9e62d39965a729d74bbd9870` |
-| `f15e_lod0.glb` | 20,610 | `8de000888009b9069465ef240e225c4aaef01a627168b4c52a2aca3d35bba21a` |
-| `f15e_lod1.glb` | 8,368 | `5c23a54eb3256504a4bc730b19bc6a3724b6e911f5371266551c4145ddc3803d` |
-| `f15e_lod2.glb` | 4,660 | `5c9408c156421bd29c73a967eb43d98b047dc29cdd7888f7bf6f4ceaf64f07e0` |
+| `f22a_lod0.glb` | 17,965 | `77fe831bb6895449d7cb1e0dfda84c2383e2a24d830d37e2a8cd719c656e294f` |
+| `f22a_lod1.glb` | 8,057 | `5b5f8add0d63e04d176489f806ae2fe12e36a4495bafc9a95c4794b6d94bd312` |
+| `f22a_lod2.glb` | 5,213 | `2305aa33544b594602f8c60d74ce8a8d08f922fa1d2627284f8978f4eefec129` |
+| `f18c_lod0.glb` | 22,117 | `f019c0cc1e14572dabe2a35e918f791200dd36c106f0ea278b1da8be4c45d8d9` |
+| `f18c_lod1.glb` | 9,023 | `295c6de9c40ad3804e88d496f9517b79bd9e271a7fc80c8232542c905e0225ca` |
+| `f18c_lod2.glb` | 5,161 | `36dccb656de61687098c06a5390361170847e33230abfbe76b2600e2edae312f` |
+| `f35a_lod0.glb` | 17,556 | `51f96ce16283be149d17bd76fd6098249519d4c2f4e662891cb533ff73fd4fcf` |
+| `f35a_lod1.glb` | 7,586 | `1e90a673ffa454023d743abeda8300f6190aa46ee313eeff9ceaec9ed4f530e8` |
+| `f35a_lod2.glb` | 4,558 | `ed721f0b549e0d14b123fe4826725dd14049fa0caf3804013d88038a7a64b94f` |
+| `f15e_lod0.glb` | 21,414 | `17ed95b7fd7ecc2f21854f968f69e1912257a53ed4c929f3813d34b77de3c61f` |
+| `f15e_lod1.glb` | 8,792 | `99d92598770417b9de56452395cdaa00b5613559e360791b44ae24039805f1d7` |
+| `f15e_lod2.glb` | 4,960 | `8c72c87191b51a42865dac6a001466fc0265f56867b426901f13d7853944f004` |
 
 ## Materials
 

@@ -1,5 +1,6 @@
 #pragma once
 
+#include <glm/vec3.hpp>
 #include <vector>
 
 namespace circuit::simulation {
@@ -23,6 +24,19 @@ struct AeroParameters {
     double wave_peak = 0.0;
     double wave_tail = 0.0;
     double side_force = 0.0;
+};
+
+struct SpeedBrakeParameters {
+    double cd = 0.0;            ///< Added drag coefficient when open as far as it goes in the air.
+    double travel_time_s = 0.0; ///< From shut to open.
+    /// How far it opens with the gear down, until the nose wheel is on the ground. 1 if nothing limits it.
+    double gear_down_share = 1.0;
+};
+
+struct HookParameters {
+    /// The end of the hook from the aircraft origin in body axes, with the hook down.
+    glm::dvec3 tip_body_m{0.0};
+    double travel_time_s = 0.0;
 };
 
 struct FlapParameters {

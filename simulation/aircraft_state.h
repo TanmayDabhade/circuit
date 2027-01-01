@@ -35,6 +35,11 @@ struct AircraftState {
     double throttle = 0.0;       ///< [0, 1]
     double gear_extension = 1.0; ///< 0 is up and locked, 1 is down and locked.
 
+    double speed_brake = 0.0; ///< 0 is shut, 1 is open as far as it goes in the air.
+    double hook = 0.0;        ///< Arresting hook: 0 is up, 1 is down.
+    /// How hard an arresting cable brakes the aircraft. Zero while it has caught none.
+    double cable_braking_m_s2 = 0.0;
+
     double trailing_edge_flap_rad = 0.0;
     double leading_edge_flap_rad = 0.0;
     double angle_of_attack_rad = 0.0;

@@ -39,6 +39,9 @@ std::vector<AirportSign> airport_signs(const Airfield& airfield, const AirportLa
 /// taxiway_mesh().
 core::MeshData taxi_markings(const AirportLayout& layout);
 
+/// The arresting cables of an airfield and the yellow discs that mark them on the runway.
+void add_arresting_cables(core::MeshData& mesh, const Airfield& airfield);
+
 /// Adds the boards for the same material and axes.
 void add_signs(core::MeshData& mesh, const std::vector<AirportSign>& signs);
 

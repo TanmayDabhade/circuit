@@ -14,6 +14,10 @@
 namespace circuit::simulation {
 namespace {
 
+/// BAK-12 with extended runout, 1,200 ft: docs/reference/SPEED_BRAKE_AND_HOOK.md.
+constexpr double kCableRunoutM = 1200 * 0.3048;
+constexpr double kCableLetsGoM_s = 0.5;
+
 double approach(double current, double target, double full_travel_s) {
     if (full_travel_s <= 0.0) {
         return target;
@@ -62,6 +66,25 @@ void steer_by_air_on_runway(const AircraftConfiguration& c, AircraftState& s, co
     const double yaw = (s.rudder * c.response.yaw_rad_s + 2.2 * s.sideslip_rad) * ratio;
     auto& rate = s.angular_velocity_body_rad_s.y;
     rate += kStepSeconds * 4 * pressure * (-yaw - rate);
+}
+
+/// Whether the end of the hook moved over the cable between two states.
+bool crossed_cable(const HookParameters& hook, const AircraftState& before, const AircraftState& after,
+                   const ArrestingCable& cable) {
+    const auto tip = [&](const AircraftState& s) {
+        return s.position_ecef_m + s.ecef_from_body * hook.tip_body_m;
+    };
+    const glm::dvec3 from = tip(before) - cable.from_ecef_m;
+    const glm::dvec3 to = tip(after) - cable.from_ecef_m;
+    const glm::dvec3 along = cable.to_ecef_m - cable.from_ecef_m;
+    const glm::dvec3 across = glm::cross(glm::normalize(cable.from_ecef_m), along);
+    const double side_before = glm::dot(from, across);
+    const double side_after = glm::dot(to, across);
+    if ((side_before < 0.0) == (side_after < 0.0))
+        return false;
+    const double part = side_before / (side_before - side_after);
+    const double place = glm::dot(glm::mix(from, to, part), along) / glm::dot(along, along);
+    return place >= 0.0 && place <= 1.0;
 }
 
 void advance_pose(AircraftState& state, double dt) {
@@ -156,6 +179,15 @@ void AircraftSimulation::step(const AircraftControls& controls, const Environmen
         }
     }
 
+    const double speed_over_ground_m_s = glm::length(state.velocity_ecef_m_s);
+    if (state.cable_braking_m_s2 > 0.0) {
+        if (speed_over_ground_m_s < kCableLetsGoM_s || state.hook < 1.0) {
+            state.cable_braking_m_s2 = 0.0;
+        } else {
+            acceleration -= state.velocity_ecef_m_s / speed_over_ground_m_s * state.cable_braking_m_s2;
+        }
+    }
+
     // Semi-implicit Euler: velocity first, then position with the new velocity.
     state.velocity_ecef_m_s += acceleration * kStepSeconds;
     if (configuration_.aero.area_m2 <= 0)
@@ -194,6 +226,15 @@ void AircraftSimulation::step(const AircraftControls& controls, const Environmen
             events_.push({SimulationEventKind::kLiftoff, snapshot_.clock.tick, 0});
     }
     advance_pose(state, dt);
+    if (configuration_.hook && state.hook == 1.0 && state.on_ground && state.cable_braking_m_s2 == 0.0 &&
+        speed_over_ground_m_s > kCableLetsGoM_s) {
+        const auto cable = surface.arresting_cable(geodetic_from_ecef(state.position_ecef_m));
+        if (cable && crossed_cable(*configuration_.hook, snapshot_.previous, state, *cable)) {
+            // The brake of the cable is set so that every aircraft stops after the same distance.
+            state.cable_braking_m_s2 = speed_over_ground_m_s * speed_over_ground_m_s / (2.0 * kCableRunoutM);
+            events_.push({SimulationEventKind::kCableCaught, snapshot_.clock.tick, speed_over_ground_m_s});
+        }
+    }
     if (!wheeled)
         resolve_ground_contact(state, surface);
 }
@@ -204,6 +245,16 @@ void AircraftSimulation::move_actuators(AircraftState& state, const AircraftCont
     state.aileron = approach(state.aileron, controls.roll, travel_s);
     state.rudder = approach(state.rudder, controls.yaw, travel_s);
     state.throttle = controls.throttle;
+
+    if (const auto& brake = configuration_.speed_brake) {
+        const bool nose_wheel_down = state.on_ground && state.wheels[0].normal_n > 0.0;
+        const double widest = state.gear_extension == 1.0 && !nose_wheel_down ? brake->gear_down_share : 1.0;
+        state.speed_brake =
+            approach(state.speed_brake, controls.speed_brake ? widest : 0.0, brake->travel_time_s);
+    }
+    if (const auto& hook = configuration_.hook) {
+        state.hook = approach(state.hook, controls.hook_down ? 1.0 : 0.0, hook->travel_time_s);
+    }
 
     // Weight on wheels holds the gear down, whatever the handle says.
     const bool extend = controls.gear_down || !configuration_.retractable_gear || state.on_ground;

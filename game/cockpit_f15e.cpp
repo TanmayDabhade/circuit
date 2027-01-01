@@ -214,7 +214,7 @@ const Items& all_items() {
             {Surface::kRightAux, Kind::kCounter, 36.0, 162.0, 40.0, 12.0, 0.0, 0, ""},
             {Surface::kRightAux, Kind::kText, 92.0, 176.0, 0.0, 2.8, 0.0, 0, "EMER VENT"},
             {Surface::kRightAux, Kind::kLever, 92.0, 150.0, 14.0, 28.0, 0.0, 0xE0A010, ""},
-            {Surface::kRightAux, Kind::kLever, 34.0, 112.0, 16.0, 44.0, 0.0, 0x30343A, ""},
+            {Surface::kRightAux, Kind::kToggle, 34.0, 108.0, 20.0, 1.0, 0.0, 0, ""},
             {Surface::kRightAux, Kind::kText, 34.0, 82.0, 0.0, 3.0, 0.0, 0, "HOOK"},
             {Surface::kRightAux, Kind::kToggle, 88.0, 112.0, 13.0, 0.0, 0.0, 0, ""},
             {Surface::kRightAux, Kind::kText, 88.0, 96.0, 0.0, 3.0, 0.0, 0, "JFS"},

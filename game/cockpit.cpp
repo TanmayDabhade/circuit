@@ -89,6 +89,15 @@ core::Result<void> Cockpit::release() {
     return rebuild_switches();
 }
 
+core::Result<void> Cockpit::show_hook(bool down) {
+    const auto item = hook_switch(*design_);
+    if (!item || (positions_.clicks.at(*item) % 2 == 1) == down) {
+        return {};
+    }
+    ++positions_.clicks.at(*item);
+    return rebuild_switches();
+}
+
 void Cockpit::set_visible(bool visible) {
     visible_ = visible;
     renderer_->set_ground_visible(structure_, visible);

@@ -257,6 +257,9 @@ FROM_ABOVE = lambda p: (p[0], p[2] + ORIGIN_S)
 FROM_SIDE = lambda p: (p[2] + ORIGIN_S, p[1])
 
 
+HOOK_BAY = [(0.0, 11.50), (0.12, 11.50), (0.12, 13.20), (0.0, 13.20)]  # w, s.
+
+
 def canopy_outline():
     # Pointed in front and behind, straight sides.
     half = [(0.0, 1.80), (0.24, 2.05), (0.42, 2.50), (0.52, 3.05), (0.53, 3.60), (0.47, 4.15), (0.31, 4.55), (0.0, 4.76)]
@@ -351,6 +354,12 @@ def build(detail, report):
     made.opening(body, MAIN_BAY, FROM_ABOVE, down, (0.0, 0.70, 0.0), leaves, "bay")
     # The bump that turns the slow air near the skin away from the inlet.
     body += egg(at(0.86, 1.58, 4.95), (0.22, 0.42, 0.80), count(12, 6), "skin")
+
+    # Arresting hook, behind two doors of its own.
+    keel = lambda s, above: at(0.0, main_low_y(s) - 0.036 + above, s)
+    hinge = [at(HOOK_BAY[1][0], main_low_y(HOOK_BAY[i][1]) - 0.035, HOOK_BAY[i][1]) for i in (1, 2)]
+    made.opening(body, [HOOK_BAY], FROM_ABOVE, down, (0.0, 0.26, 0.0), [("Door_Hook_R", *hinge, 100.0)], "hook")
+    made.others["Hook"] = af.arresting_hook(keel(11.62, 0.16), keel(13.12, 0.16), {0: 12, 1: 8, 2: 5}[detail])
 
     fixed.triangles += body.triangles + body.mirrored().triangles
 
@@ -534,13 +543,13 @@ def hinge_lines():
     flap = line(WING_FLAP_LINE)
     hinges = {
         "Leading_Flap": (at(2.35, wing_y(2.35), 8.38), at(5.35, wing_y(5.35), 10.34), (0, 0, 0, 0, 1)),
-        "Flaperon": (at(1.86, wing_y(1.86), flap(1.86)), at(4.75, wing_y(4.75), flap(4.75)), (0, 22, 0, 1, 0)),
+        "Flaperon": (at(1.86, wing_y(1.86), flap(1.86)), at(4.75, wing_y(4.75), flap(4.75)), (0, 22, 0, 1, 0, 10)),
         "Stabilator": (at(1.6, 1.96, 14.20), at(3.43, 1.96, 14.20), (-25, 8, 0, 0, 0)),
     }
     fin_up = unit((FIN_TIP[0] - FIN_ROOT[0], FIN_TIP[1] - FIN_ROOT[1], 0.0))
     low = add(at(*FIN_ROOT, line(RUDDER_LINE)(RUDDER_FROM)), fin_up, RUDDER_FROM)
     high = add(at(*FIN_ROOT, line(RUDDER_LINE)(FIN_H)), fin_up, FIN_H)
-    hinges["Rudder"] = (low, high, (0, 0, 30, 0, 0))
+    hinges["Rudder"] = (low, high, (0, 0, 30, 0, 0, 25))
     return hinges
 
 

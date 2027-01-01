@@ -17,7 +17,7 @@
 namespace circuit::game {
 namespace {
 
-constexpr int kFormatVersion = 2;
+constexpr int kFormatVersion = 3;
 constexpr std::string_view kMagic = "circuit-controls";
 
 /// Compares bits, because 0.0 == -0.0 would let a replay differ from the flight.
@@ -28,7 +28,8 @@ bool identical(const simulation::AircraftControls& a, const simulation::Aircraft
             std::bit_cast<std::uint64_t>(c.yaw),        std::bit_cast<std::uint64_t>(c.throttle),
             std::bit_cast<std::uint64_t>(c.brake_left), std::bit_cast<std::uint64_t>(c.brake_right)};
     };
-    return bits(a) == bits(b) && a.flap_setting == b.flap_setting && a.gear_down == b.gear_down;
+    return bits(a) == bits(b) && a.flap_setting == b.flap_setting && a.gear_down == b.gear_down &&
+           a.speed_brake == b.speed_brake && a.hook_down == b.hook_down;
 }
 
 bool at_end(std::istringstream& line) {
@@ -59,12 +60,14 @@ const simulation::AircraftControls& ControlRecording::at(std::uint64_t step) con
 std::string ControlRecording::to_text() const {
     std::string text = std::format(
         "{} {}\ncontract {}\naircraft {} {}\nstart {}\n"
-        "# step pitch roll yaw throttle brake_left brake_right flap_setting gear_down\n",
+        "# step pitch roll yaw throttle brake_left brake_right flap_setting gear_down speed_brake "
+        "hook_down\n",
         kMagic, kFormatVersion, simulation::kContractVersion, aircraft_id_, aircraft_sha256_, start_);
     for (const auto& [step, c] : changes_) {
         // {} writes the shortest text that reads back as the same double.
-        text += std::format("{} {} {} {} {} {} {} {} {}\n", step, c.pitch, c.roll, c.yaw, c.throttle,
-                            c.brake_left, c.brake_right, c.flap_setting, c.gear_down ? 1 : 0);
+        text += std::format("{} {} {} {} {} {} {} {} {} {} {}\n", step, c.pitch, c.roll, c.yaw, c.throttle,
+                            c.brake_left, c.brake_right, c.flap_setting, c.gear_down ? 1 : 0,
+                            c.speed_brake ? 1 : 0, c.hook_down ? 1 : 0);
     }
     text += std::format("end {}\n", steps_);
     return text;
@@ -137,12 +140,17 @@ core::Result<ControlRecording> ControlRecording::from_text(std::string_view text
         Change change;
         simulation::AircraftControls& c = change.controls;
         int gear = 0;
+        int speed_brake = 0;
+        int hook = 0;
         if (!(line >> change.step >> c.pitch >> c.roll >> c.yaw >> c.throttle >> c.brake_left >>
-              c.brake_right >> c.flap_setting >> gear) ||
-            !at_end(line) || (gear != 0 && gear != 1)) {
-            return error("expected a step and eight control positions");
+              c.brake_right >> c.flap_setting >> gear >> speed_brake >> hook) ||
+            !at_end(line) || (gear != 0 && gear != 1) || (speed_brake != 0 && speed_brake != 1) ||
+            (hook != 0 && hook != 1)) {
+            return error("expected a step and ten control positions");
         }
         c.gear_down = gear == 1;
+        c.speed_brake = speed_brake == 1;
+        c.hook_down = hook == 1;
         if (!identical(c, simulation::sanitized(c))) {
             return error("a control position is out of range");
         }

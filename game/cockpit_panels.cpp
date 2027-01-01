@@ -585,6 +585,22 @@ core::MeshData cockpit_switches(const CockpitDesign& design, const SwitchPositio
     return solid.take();
 }
 
+std::optional<std::size_t> hook_switch(const CockpitDesign& design) {
+    const auto items = design.items;
+    const auto label = std::ranges::find_if(
+        items, [](const CockpitItem& item) { return item.kind == Kind::kText && item.text == "HOOK"; });
+    std::optional<std::size_t> best;
+    double nearest_mm = 40.0;
+    for (std::size_t i = 0; label != items.end() && i < items.size(); ++i) {
+        const double away_mm = std::hypot(items[i].x_mm - label->x_mm, items[i].y_mm - label->y_mm);
+        if (items[i].kind == Kind::kToggle && items[i].surface == label->surface && away_mm < nearest_mm) {
+            nearest_mm = away_mm;
+            best = i;
+        }
+    }
+    return best;
+}
+
 int toggle_position(const CockpitItem& toggle, int clicks) {
     const auto first = static_cast<int>(std::lround(toggle.height_mm));
     if (clicks == 0) {

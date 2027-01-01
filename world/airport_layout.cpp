@@ -120,6 +120,17 @@ AirportLayout airport_layout(const Airfield& airfield) {
     return layout;
 }
 
+std::vector<double> arresting_cables(const Airfield& airfield) {
+    // 1,500 ft behind the threshold: docs/reference/SPEED_BRAKE_AND_HOOK.md.
+    constexpr double kFromThresholdM = 1500 * 0.3048;
+    constexpr double kShortestRunwayM = 2400.0;
+    if (airfield.length_m < kShortestRunwayM || airfield.name.find("Air ") == std::string::npos) {
+        return {};
+    }
+    const double place = airfield.length_m / 2.0 - kFromThresholdM;
+    return {-place, place};
+}
+
 int runway_number(const Airfield& airfield, bool opposite) {
     const double degrees = airfield.heading_rad * 180.0 / std::numbers::pi + (opposite ? 180.0 : 0.0);
     const auto tens = static_cast<int>(std::lround(degrees / 10.0)) % 36;

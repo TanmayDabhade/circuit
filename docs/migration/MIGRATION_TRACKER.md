@@ -13,7 +13,7 @@ Source: [`game/src`](https://github.com/TanmayDabhade/flightsim/tree/42b3ad228dd
 | Fixed 60 Hz step, interpolation | `sim.rs`, `main.rs` | Done | `FixedStepScheduler`, `interpolated` |
 | Control limits | `input.rs`, `sim.rs` | Done | `sanitized`; fixes N02 |
 | Input independent of frame rate | `input.rs` | Done | `game/step_input.*`; key changes are queued by step (N01) |
-| Surface and gear travel | `flight.rs` `step_systems` | Done | Flaps, hook and spool-up are not included |
+| Surface and gear travel | `flight.rs` `step_systems` | Done | Hook and speed brake too. Flaps and spool-up are not included |
 | Atmosphere | `flight.rs` | Planned v0.0.3 | Codex |
 | Lift, drag, stall, flaps | `flight.rs` | Planned v0.0.3 | Codex |
 | Jet and piston engines, fuel | `flight.rs` | Planned v0.0.3 | Codex; resolve P03 |
@@ -28,7 +28,8 @@ Source: [`game/src`](https://github.com/TanmayDabhade/flightsim/tree/42b3ad228dd
 | F-16C model, LOD0 | `F16C/`, `viper.rs` | Done | `assets/aircraft/f16c` |
 | F-16C stabilators, flaperons, rudder | `viper.rs` `joint` | Done | Hinges and angles in `aircraft.cfg`; directions tested |
 | F-16C flaps and landing gear | `viper.rs` | Done | Gear, bays and doors rebuilt by `tools/refine_f16c.py`; looked at |
-| F-16C canopy, speedbrakes | `viper.rs` | Planned v0.0.2 | Need fields in the simulation contract |
+| F-16C speedbrakes, hook | `viper.rs` | Done | All jets; `docs/reference/SPEED_BRAKE_AND_HOOK.md`. Looked at |
+| F-16C canopy | `viper.rs` | Planned v0.0.2 | Needs a field in the simulation contract |
 | F-16C LOD1, LOD2 | `F16C/` | Done | `game/detail_level`. Switched by size on the screen instead of distance |
 | F-16C performance data | `aircraft.rs` | Partial | Flight parameters, forces and rate response tested. Ground motion pending |
 | F/A-18C, C172S, DA40NG data | `aircraft.rs` | Done | Physics-only profiles under `assets/aircraft` |

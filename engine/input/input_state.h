@@ -47,6 +47,8 @@ enum class Key {
     kH,
     kM,
     kO,
+    kJ,
+    kK,
     kV,
     kF3,
     kF12,
