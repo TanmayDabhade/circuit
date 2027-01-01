@@ -1,6 +1,7 @@
 # Depends on the standard library and glm only. tests/ enforces the include rule.
 add_library(circuit_simulation STATIC
     aircraft_simulation.cpp
+    catapult.cpp
     aerodynamics.cpp
     geodesy.cpp
     ground_reaction.cpp

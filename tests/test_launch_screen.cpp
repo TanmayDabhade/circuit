@@ -371,3 +371,30 @@ TEST_CASE("Following the head is offered only where it can work", "[launch]") {
     }
     CHECK(player.screen.settings().head_tracking_gain == 0.0);
 }
+
+TEST_CASE("Only an aircraft with a launch bar starts on the carrier", "[launch][carrier]") {
+    game::CommandLine options;
+    options.aircraft = "f18c";
+    options.start = StartPlace::kAir;
+    Player player(options);
+    player.frame();
+    player.press(Key::kDown); // From Fly to the airfield,
+    player.press(Key::kDown); // and to the start.
+    player.press(Key::kRight);
+    CHECK(player.screen.plan().start == StartPlace::kCarrier);
+    CHECK(player.shows("ON THE CARRIER"));
+    CHECK(player.press(Key::kEnter) == std::nullopt); // Enter takes the next one.
+    CHECK(player.screen.plan().start == StartPlace::kRunway);
+    player.press(Key::kLeft);
+    REQUIRE(player.screen.plan().start == StartPlace::kCarrier);
+
+    // Another aircraft goes back to the runway, also when the command line asks for both.
+    player.press(Key::k2);
+    player.press(Key::kDown);
+    player.press(Key::kEnter);
+    REQUIRE(player.screen.plan().aircraft_id != "f18c");
+    CHECK(player.screen.plan().start == StartPlace::kRunway);
+    options.aircraft = "f16c";
+    options.start = StartPlace::kCarrier;
+    CHECK(Player(options).screen.plan().start == StartPlace::kRunway);
+}

@@ -36,6 +36,24 @@ The ship is where its course puts it at the time since the start of the flight. 
 Speed, slip and sink are measured against the deck. An aircraft slows down evenly, by v^2 / (2 x 344 ft). With the nose up the hook is lower than
 the wheels, so it may catch before they touch. This holds for the cables on runways too.
 
+## Catapults
+
+| Number | Value | Kind |
+| --- | --- | --- |
+| Catapults | 2 over the bow, 2 over the landing area | Number published [1], places estimated |
+| Power stroke | 310 ft | Published [10]: C-13-1, 309 ft 8 3/4 in |
+| The most it gives | 80,000 lb at 140 knots | Published [11] |
+| Speed through the air at the end | 1.2 times the stall speed at this weight | Estimated. 144 knots with missiles, 173 at 51,900 lb |
+| Pull | even along the stroke | Estimated; real ones pull harder at first |
+| Taking hold | nose wheel within 1 m along and 0.75 m beside the shuttle, within 10 degrees, slower than 2 m/s | Estimated |
+| Launch | after 2 s of full throttle with free brakes | Estimated, in place of the signals between pilot and crew |
+
+A real crew sets the catapult for the weight; here the simulation does. Only the F/A-18C has a launch bar (`launch_bar` in `aircraft.cfg`).
+The bar holds the nose down during the stroke. After it the pilot has to pull: the jet then sinks 1 to 2 m and climbs. A real Hornet raises
+its nose by itself; ours flies into the sea if nobody pulls.
+
+With `--start carrier`, or START on the launch screen, a flight begins on the starboard bow catapult.
+
 ## Landing light
 
 | Number | Value | Kind |
@@ -57,7 +75,7 @@ range has a source [9]; the angles are estimated.
 
 ## Not simulated
 
-Catapults, wind, waves that move the ship, the burble behind it, an officer who talks the pilot down, other ships and aircraft on deck, a bolter's
+Steam, blast deflectors that rise, the sound of the catapult, wind, waves that move the ship, the burble behind it, an officer who talks the pilot down, other ships and aircraft on deck, a bolter's
 touch on the throttle, and a tower on the ship. One can taxi off the edge. Landings still get points as on a runway.
 
 ## Sources
@@ -73,3 +91,5 @@ touch on the throttle, and a tower on the ship. One can taxi off the edge. Landi
 7. https://www.airspacemag.com/how-things-work/the-meatball-8421491/
 8. https://navyflightmanuals.tpub.com/P-1211/Improved-Fresnel-Lens-Optical-Landing-System-Iflols-P-12110021-21.htm
 9. https://navyaviation.tpub.com/14342A/Automatic-Landing-System-238.html
+10. https://navyaviation.tpub.com/14310/css/Chapter-4-Steam-Powered-Catapults-135.htm
+11. https://en.wikipedia.org/wiki/Aircraft_catapult, as quoted by a search.

@@ -183,6 +183,9 @@ void read_physics(FieldReader& read, simulation::AircraftConfiguration& configur
         hook.travel_time_s = read.number("hook.travel_time_s", 0, 60);
         configuration.hook = hook;
     }
+    if (read.contains("launch_bar")) {
+        configuration.launch_bar = read.boolean("launch_bar");
+    }
     const auto kind = read.text("engine.kind");
     if (kind == "jet") {
         simulation::JetParameters engine;

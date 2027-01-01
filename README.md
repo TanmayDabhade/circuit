@@ -8,7 +8,7 @@ it, **Aircraft** with the 3D model and what hangs on its stations, **Pilot** wit
 **Setup**. **Fly**, or Enter, loads the airport and the world. The aircraft starts on the runway in chase view. Hold `=` to
 reach full throttle, then hold **Down Arrow** to pull back. The nose rises as airspeed builds. Ease off after liftoff.
 Press `8` to return to chase view. `Circuit --airport BSTR --start air` skips the launch screen and begins in level
-flight, `--start stand` on the apron.
+flight, `--start stand` on the apron, and `--aircraft f18c --start carrier` on the catapult of the ship: hold `=` until it fires, then Down.
 `--loadout lgb` hangs laser-guided bombs under the F-16C and `--loadout dogfight` eight Sidewinders and two tanks;
 `--aircraft f22a` takes the F-22A, whose weapon bays open on `O`, `--aircraft f18c` the F/A-18C, `--aircraft f35a` the F-35A, which has weapon bays too, and `--aircraft f15e` the F-15E. `--help` lists the others. The air-to-air stores can be fired in a solo training encounter.
 

@@ -62,4 +62,23 @@ CarrierSurface::arresting_cable(const simulation::GeodeticPosition& position) co
         .runout_m = carrier::kRunoutM};
 }
 
+std::optional<simulation::Catapult>
+CarrierSurface::catapult(const simulation::GeodeticPosition& position) const {
+    const auto place = beside_ship(carrier_, position);
+    if (!place) {
+        return std::nullopt;
+    }
+    const carrier::DeckPositionM deck = deck_from_ship(*place);
+    const auto away_m = [&](const carrier::CatapultTrack& track) {
+        const glm::dvec2 way = track.to - track.from;
+        const double part = std::clamp(glm::dot(deck - track.from, way) / glm::dot(way, way), 0.0, 1.0);
+        return glm::distance(deck, track.from + part * way);
+    };
+    const auto nearest = std::ranges::min_element(carrier::catapults(), {}, away_m);
+    return simulation::Catapult{.from_ecef_m = carrier_.deck_to_ecef(nearest->from),
+                                .to_ecef_m = carrier_.deck_to_ecef(nearest->to),
+                                .velocity_ecef_m_s = carrier_.velocity_ecef_m_s,
+                                .energy_j = carrier::kCatapultEnergyJ};
+}
+
 } // namespace circuit::world

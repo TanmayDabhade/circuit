@@ -13,7 +13,9 @@ enum class SimulationEventKind {
     kLiftoff,        ///< Last wheel left contact this tick.
     kGearDownLocked,
     kGearUpLocked,
-    kCableCaught, ///< The hook caught an arresting cable. `value` is the speed in m/s.
+    kCableCaught,   ///< The hook caught an arresting cable. `value` is the speed in m/s.
+    kCatapultFired, ///< The stroke begins. `value` is the speed over the deck it will end with, in m/s.
+    kCatapultLetGo, ///< The stroke is over. `value` is the speed over the deck in m/s.
 };
 
 /// Something that happened during a step, in physical terms. Whether a contact is a landing or a crash is a

@@ -35,6 +35,7 @@ struct AircraftConfiguration {
     GearParameters gear;
     std::optional<SpeedBrakeParameters> speed_brake;
     std::optional<HookParameters> hook;
+    bool launch_bar = false;             ///< On the nose gear: a catapult can take it along.
     std::optional<GroundRig> ground_rig; ///< Absent for analytical test bodies.
     ResponseParameters response;
     std::variant<JetParameters, PistonParameters> engine;

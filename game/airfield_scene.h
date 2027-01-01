@@ -117,6 +117,8 @@ private:
     core::Result<void> load_carrier(const core::ResourceStore& resources);
     void place_carrier(double fraction);
     bool approaching_carrier() const;
+    /// In the air, with the ship nearer than the airport of the flight.
+    bool near_carrier() const;
     bool on_carrier() const;
     /// Brings the model that is shown to where the last present() placed the aircraft.
     void pose_model();
@@ -128,6 +130,7 @@ private:
     std::unique_ptr<const world::TerrainFunction> terrain_; ///< In one place: others point to it.
     world::CarrierTrack track_ = world::CarrierTrack::off_sterling();
     std::uint64_t ship_steps_ = 0; ///< Since the start: where on its course the ship is.
+    bool launched_ = false;        ///< By a catapult, and not back on land since.
     world::CarrierSurface ground_;
     world::CarrierPose shown_ship_; ///< Where the last present() drew it.
     std::vector<rendering::GroundMeshId> ship_meshes_;

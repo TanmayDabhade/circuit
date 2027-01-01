@@ -51,6 +51,17 @@ DeckPositionM from_landing_area(double along_m, double right_m = 0.0);
 /// The length of the landing area, to where its left edge leaves the deck.
 double landing_length_m();
 
+/// Two catapults over the bow, starboard first, and two over the landing area.
+struct CatapultTrack {
+    DeckPositionM from; ///< Where the shuttle waits for the nose wheel.
+    DeckPositionM to;
+};
+inline constexpr double kStrokeM = 310 * 0.3048;
+/// Of 80,000 lb at 140 knots.
+inline constexpr double kCatapultEnergyJ =
+    0.5 * 80'000 * 0.45359237 * (140 * 1852.0 / 3600.0) * (140 * 1852.0 / 3600.0);
+std::span<const CatapultTrack> catapults();
+
 /// The superstructure stands on starboard. Its boxes, from the deck up.
 struct IslandBlock {
     DeckPositionM from;
@@ -99,6 +110,7 @@ public:
 
     MapPositionKm position_km(double seconds) const;
     CarrierPose pose(double seconds) const;
+    double course_rad() const { return course_rad_; }
 
 private:
     glm::dvec3 on_water_ecef_m(double seconds) const;

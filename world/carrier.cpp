@@ -78,6 +78,20 @@ double landing_length_m() {
     return (left.x + 42.3) / std::sin(glm::radians(kDeckAngleDeg));
 }
 
+std::span<const CatapultTrack> catapults() {
+    // The places are estimated. Over the bow the shuttles stop 4 m before the edge.
+    static const auto tracks = [] {
+        const auto track = [](const DeckPositionM& from, const DeckPositionM& towards) {
+            return CatapultTrack{from, from + glm::normalize(towards - from) * kStrokeM};
+        };
+        const double start = kLengthM - 4.0 - kStrokeM;
+        return std::array{track({10.5, start}, {9.5, kLengthM}), track({-7.0, start}, {-9.0, kLengthM}),
+                          track(from_landing_area(132.0, 5.5), from_landing_area(230.0, 1.5)),
+                          track(from_landing_area(128.0, -9.0), from_landing_area(230.0, -9.5))};
+    }();
+    return tracks;
+}
+
 std::span<const IslandBlock> island() {
     return kIsland;
 }

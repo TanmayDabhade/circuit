@@ -28,6 +28,16 @@ struct ArrestingCable {
     double runout_m = 1200 * 0.3048;
 };
 
+/// A catapult in a ship's deck. Its shuttle takes the nose wheel along from one end to the other.
+struct Catapult {
+    glm::dvec3 from_ecef_m{0.0};
+    glm::dvec3 to_ecef_m{0.0};
+    /// Of the deck it lies in.
+    glm::dvec3 velocity_ecef_m_s{0.0};
+    /// The most it can give an aircraft.
+    double energy_j = 0.0;
+};
+
 /// How the simulation asks the world what is under a point. The world implements it; the simulation never
 /// sees tiles, meshes or files. This is a virtual interface because the two libraries must not depend on each
 /// other.
@@ -47,6 +57,12 @@ public:
     /// The arresting cable nearest to the end of a hook there, if one is within reach. Asked while a lowered
     /// hook is close to the ground.
     virtual std::optional<ArrestingCable> arresting_cable(const GeodeticPosition& /*position*/) const {
+        return std::nullopt;
+    }
+
+    /// The catapult nearest to a nose wheel there, if one is within reach. Asked for aircraft with a launch
+    /// bar that stand or roll on their wheels.
+    virtual std::optional<Catapult> catapult(const GeodeticPosition& /*position*/) const {
         return std::nullopt;
     }
 };

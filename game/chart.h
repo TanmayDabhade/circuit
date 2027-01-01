@@ -78,9 +78,17 @@ private:
     ChartView requested_;
 };
 
-/// Relief, latitudes and longitudes, airfields and a scale. `capital_px` is the height of its letters.
+struct ShipMark {
+    world::MapPositionKm position_km{0.0};
+    double course_rad = 0.0;
+    bool selected = false; ///< The flight starts there.
+};
+
+/// Relief, latitudes and longitudes, airfields, a ship and a scale. `capital_px` is the height of its
+/// letters.
 core::Image area_chart(const ReliefPicture& relief, const ChartView& view,
-                       const std::vector<world::Airfield>& airfields, std::size_t selected, float capital_px);
+                       const std::vector<world::Airfield>& airfields, std::size_t selected, float capital_px,
+                       const std::optional<ShipMark>& ship = std::nullopt);
 
 /// The nearest airfield to a point of an area chart, if one is within `reach_px`.
 std::optional<std::size_t> airfield_at(const ChartView& view, const std::vector<world::Airfield>& airfields,

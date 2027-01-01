@@ -7,6 +7,7 @@
 #include "game/logbook.h"
 #include "game/settings.h"
 #include "game/ui_panel.h"
+#include "world/carrier.h"
 
 #include <chrono>
 #include <cstddef>
@@ -125,6 +126,8 @@ private:
 
     std::optional<Action> press(Choice choice);
     std::optional<Action> change(Choice choice, int direction);
+    /// Back to the runway if the chosen aircraft does not fit the catapults.
+    void leave_carrier_if_needed();
     void select_airport(std::size_t index);
     std::size_t airport_index() const;
     void use_map(const input::InputState& input);
@@ -151,6 +154,7 @@ private:
     bool chart_changed_ = true;
     glm::vec2 chart_from_{0.0F}; ///< Pixels of the window.
     glm::uvec2 chart_size_{0};
+    world::CarrierTrack track_ = world::CarrierTrack::off_sterling();
     world::MapPositionKm chart_centre_km_{0.0};
     double chart_width_km_ = 420.0;
 

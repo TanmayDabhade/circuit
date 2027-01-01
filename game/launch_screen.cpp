@@ -138,6 +138,8 @@ std::string_view words_for(StartPlace start) {
         return "Parked";
     case StartPlace::kAir:
         return "In the air";
+    case StartPlace::kCarrier:
+        return "On the carrier";
     }
     return "";
 }
@@ -145,7 +147,16 @@ std::string_view words_for(StartPlace start) {
 LaunchScreen::LaunchScreen(const Settings& settings, FlightPlan plan, std::vector<AircraftChoice> aircraft,
                            const world::TerrainFunction& world, Logbook& logbook)
     : settings_(settings), plan_(std::move(plan)), aircraft_(std::move(aircraft)), world_(&world),
-      logbook_(&logbook), relief_(world), photo_(world), chart_centre_km_(plan_.airport.centre_km) {}
+      logbook_(&logbook), relief_(world), photo_(world), chart_centre_km_(plan_.airport.centre_km) {
+    leave_carrier_if_needed();
+}
+
+void LaunchScreen::leave_carrier_if_needed() {
+    if (!aircraft().configuration.launch_bar && plan_.start == StartPlace::kCarrier) {
+        plan_.start = StartPlace::kRunway;
+        chart_changed_ = true;
+    }
+}
 
 const AircraftChoice& LaunchScreen::aircraft() const {
     return *std::ranges::find(aircraft_, plan_.aircraft_id, &AircraftChoice::id);
@@ -305,8 +316,9 @@ void LaunchScreen::describe_mission(const Layout& at) {
     }
     if (chart_changed_) {
         relief_.request(chart_view());
-        chart_ = std::make_shared<const core::Image>(
-            area_chart(relief_, chart_view(), world_->airfields(), airport_index(), 0.85F * c));
+        chart_ = std::make_shared<const core::Image>(area_chart(
+            relief_, chart_view(), world_->airfields(), airport_index(), 0.85F * c,
+            ShipMark{track_.position_km(0.0), track_.course_rad(), plan_.start == StartPlace::kCarrier}));
         chart_changed_ = false;
     }
     map.picture(glm::floor(inset), chart_);
@@ -647,6 +659,7 @@ std::optional<LaunchScreen::Action> LaunchScreen::press(Choice choice) {
             &carriage != &plan_.loadout.carriage()) {
             plan_.loadout = aircraft::loadout_presets(carriage).front().loadout;
         }
+        leave_carrier_if_needed();
         return std::nullopt;
     case Item::kPreset:
         plan_.loadout = aircraft::loadout_presets(plan_.loadout.carriage())[choice.index].loadout;
@@ -677,7 +690,10 @@ std::optional<LaunchScreen::Action> LaunchScreen::change(Choice choice, int dire
         select_airport(next(airport_index(), direction, world_->airfields().size()));
         break;
     case Item::kStart:
-        plan_.start = static_cast<StartPlace>(next(static_cast<std::size_t>(plan_.start), direction, 3));
+        // The ship is the last of them, and takes only aircraft that fit its catapults.
+        plan_.start = static_cast<StartPlace>(next(static_cast<std::size_t>(plan_.start), direction,
+                                                   aircraft().configuration.launch_bar ? 4 : 3));
+        chart_changed_ = true;
         break;
     case Item::kTime: {
         // From a time that is not in the list, to the next one that is.
@@ -743,6 +759,11 @@ void LaunchScreen::use_map(const input::InputState& input) {
         dragged_px_ = 0.0F;
         if (const auto found = airfield_at(chart_view(), world_->airfields(), inside, 1.8 * capital_)) {
             select_airport(*found);
+        } else if (aircraft().configuration.launch_bar &&
+                   glm::distance(chart_view().px_from_map(track_.position_km(0.0)), glm::dvec2(inside)) <=
+                       1.8 * capital_) {
+            plan_.start = StartPlace::kCarrier;
+            chart_changed_ = true;
         }
         return;
     }

@@ -232,14 +232,7 @@ void add_markings(core::MeshData& mesh) {
         line(mesh, from_landing_area(along, half + 1.6), from_landing_area(along + 2.6, half + 1.6), 0.3,
              kRed);
     }
-    // Catapults: two over the bow, two over the angled deck. Places estimated, 310 ft long.
-    constexpr double kCatapultM = 310 * 0.3048;
-    const std::array<std::array<DeckPositionM, 2>, 4> catapults{
-        {{{{10.5, kLengthM - 4.0 - kCatapultM}, {9.5, kLengthM - 4.0}}},
-         {{{-7.0, kLengthM - 4.0 - kCatapultM}, {-9.0, kLengthM - 4.0}}},
-         {{from_landing_area(140.0, 5.5), from_landing_area(140.0 + kCatapultM, 1.5)}},
-         {{from_landing_area(136.0, -9.0), from_landing_area(136.0 + kCatapultM - 6.0, -9.5)}}}};
-    for (const auto& [from, to] : catapults) {
+    for (const auto& [from, to] : catapults()) {
         line(mesh, from, to, 0.9, {0.11, 0.11, 0.11});
         line(mesh, from, to, 0.12, kSteel);
         // The blast deflector lies flat behind it.

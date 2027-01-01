@@ -1,4 +1,4 @@
-# Simulation contracts, version 5
+# Simulation contracts, version 6
 
 The headers in `simulation/` are the contract; this page explains how they fit together. `kContractVersion` in
 `contract_version.h` increases when a field, sign, unit, range or ordering changes meaning.
@@ -172,3 +172,12 @@ it. The world moves its deck between steps only; during a step the answer is for
 `ArrestingCable` gains `velocity_ecef_m_s` and `runout_m`. `arresting_cable` is asked with the position of the end of the lowered hook, no longer
 with that of the aircraft, and returns the nearest cable. A hook catches with the wheels on the ground or with its end at most 5.5 in above
 it. Numbers: [aircraft carrier](../reference/AIRCRAFT_CARRIER.md). Version 4 recordings require re-recording.
+
+## Version 6 catapult
+
+`SurfaceQuery::catapult` returns the catapult nearest to a nose wheel, or nothing, which is the default: both ends of the way of its
+shuttle, the velocity of the deck, and the most energy it can give. It is asked while an aircraft with `launch_bar` is on its wheels.
+
+`AircraftState` gains `catapult` (free, held or in the stroke), `catapult_ready_s` and `catapult_end_m_s`. `kCatapultFired` carries the speed over
+the deck that the stroke will end with, `kCatapultLetGo` the speed it did end with. There is no new control: full throttle with free
+brakes for two seconds fires it. Numbers: [aircraft carrier](../reference/AIRCRAFT_CARRIER.md). Version 5 recordings require re-recording.
