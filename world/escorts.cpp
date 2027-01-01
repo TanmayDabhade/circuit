@@ -168,11 +168,12 @@ const Shape& shape_of(EscortClass kind) {
 }
 
 double deck_height_m(const Shape& ship, double forward_m) {
-    const auto next = std::ranges::find_if(ship.deck.subspan(1, ship.deck.size() - 2),
-                                           [&](const HeightAt& at) { return at.forward_m >= forward_m; });
-    const std::size_t i = 1 + static_cast<std::size_t>(next - (ship.deck.begin() + 1));
-    const HeightAt& b = ship.deck[i];
-    const HeightAt& a = ship.deck[i - 1];
+    std::size_t next = 1;
+    while (next + 1 < ship.deck.size() && ship.deck[next].forward_m < forward_m) {
+        ++next;
+    }
+    const HeightAt& a = ship.deck[next - 1];
+    const HeightAt& b = ship.deck[next];
     const double share = std::clamp((forward_m - a.forward_m) / (b.forward_m - a.forward_m), 0.0, 1.0);
     return std::lerp(a.height_m, b.height_m, share);
 }
