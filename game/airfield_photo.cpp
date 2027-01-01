@@ -144,20 +144,21 @@ glm::vec3 AirfieldPhoto::ground_color(const world::FieldPositionM& position, glm
             const auto worn = static_cast<float>(0.94 + 0.12 * noise(position / 9.0));
             switch (paved->kind) {
             case world::Pavement::Kind::kRunway: {
+                const double lateral = std::abs(position.x - (paved->from_m.x + paved->to_m.x) * .5);
                 color = glm::vec3(0.25F, 0.26F, 0.28F) * worn;
                 // Rubber where the wheels touch.
                 if (to_end > 150.0 && to_end < 750.0) {
-                    color *= 1.0F - 0.35F * coverage(across, 6.0, 6.0);
+                    color *= 1.0F - 0.35F * coverage(lateral, 6.0, 6.0);
                 }
-                float white = coverage(std::abs(across - (half_width - 1.5)), 0.45, pixel_m);
+                float white = coverage(std::abs(lateral - (half_width - 1.5)), 0.45, pixel_m);
                 if (to_end > 60.0 && std::fmod(position.y + 10'000.0, 50.0) < 30.0) {
-                    white = std::max(white, coverage(across, 0.45, pixel_m));
+                    white = std::max(white, coverage(lateral, 0.45, pixel_m));
                 }
-                if (to_end > 6.0 && to_end < 36.0 && across > 1.5 && across < half_width - 3.0) {
+                if (to_end > 6.0 && to_end < 36.0 && lateral > 1.5 && lateral < half_width - 3.0) {
                     white = std::max(white, 0.55F);
                 }
                 if (std::abs(to_end - 322.5) < 22.5) {
-                    white = std::max(white, coverage(std::abs(across - 9.0), 3.0, pixel_m));
+                    white = std::max(white, coverage(std::abs(lateral - 9.0), 3.0, pixel_m));
                 }
                 color = glm::mix(color, glm::vec3(0.93F), white);
                 break;

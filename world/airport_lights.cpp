@@ -208,8 +208,29 @@ glm::u8vec4 linear(Color color) {
 std::vector<AirportLight> airport_lights(const Airfield& airfield) {
     std::vector<AirportLight> lights;
     add_runway(lights, airfield);
+    if (const double offset = parallel_runway_m(airfield); offset != 0) {
+        const auto first = lights.size();
+        add_runway(lights, airfield);
+        for (auto i = first; i < lights.size(); ++i)
+            lights[i].position_m.x += offset;
+    }
+    // Recessed green lights along A, with white floodlight heads above each service bay.
+    const auto layout = airport_layout(airfield);
+    const auto& taxi = layout.pavements.at(1);
+    const double centre = (taxi.from_m.x + taxi.to_m.x) / 2;
+    const int count = steps(airfield.length_m - 60, 30);
+    for (int i = 0; i <= count; ++i) {
+        const double y = (airfield.length_m - 60) * (static_cast<double>(i) / count - .5);
+        lights.push_back({Color::kGreen, Beam::kAllRound, at(centre, y, .04), {0, 1, 0}, 12});
+    }
+    for (double end : {-1., 1.})
+        lights.push_back({Color::kWhite,
+                          Beam::kAllRound,
+                          at(324. * airfield.apron_side, end * (layout.pavements.at(2).to_m.y - 7), 10.),
+                          {0, 1, 0},
+                          120});
     add_approach(lights, airfield);
-    add_taxiway_edges(lights, airport_layout(airfield));
+    add_taxiway_edges(lights, layout);
     add_papi(lights, airfield);
     return lights;
 }

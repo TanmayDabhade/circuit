@@ -80,6 +80,21 @@ The ceiling keeps terrain under a 3° approach: 25 m/km against the glide path's
 Pavement was drawn 0.20, 0.25 and 0.30 m above the ground (apron, taxiway, runway) to avoid flicker.
 Circuit cuts the rectangles so that they do not overlap, and adds holding positions 90 m from the centreline (`world/airport_layout`).
 
+### Airbase expansion
+
+These are fictional design dimensions. The primary runway remains on the map reference line. At 12 fields
+with lengths of at least 2,400 m a second runway of equal length lies 380 m away opposite the apron.
+The runway numbers carry reciprocal L and R suffixes. Two 23 m links connect the ends, with holding
+bars and illuminated signs. Both surfaces support wheel contact and landing scoring. The tower route,
+approach lights, glide guidance and military arresting cables stay with the primary runway.
+
+Taxiway A has green inset lights at intervals of at most 30 m. Both runways have edge, end and threshold
+lighting, and centreline lights where applicable. The apron runs from 191.5 to 330 m across and extends
+72 m beyond the stand allocation at both ends. Each extension has a marked maintenance bay, a mast
+and a striped separation zone. Workshops, offices and sheds face the apron across concrete forecourts.
+A perimeter fence leaves openings for approach lighting and service access. The parked tugs, fuel trucks,
+rescue trucks and buildings are static scenery without collision or servicing behaviour.
+
 ## Tiles
 
 - Quadtree in latitude and longitude: level z has 2^(z+1) columns and 2^z rows, row 0 at the north edge, tiles 180/2^z degrees square.

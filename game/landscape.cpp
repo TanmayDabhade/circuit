@@ -89,6 +89,21 @@ core::Result<Landscape> Landscape::load(rendering::Renderer& renderer, const cor
         world::add_arresting_cables(painted_mesh, airfield);
         world::add_signs(painted_mesh, world::airport_signs(airfield, layout));
         world::add_buildings(painted_mesh, world::airport_buildings(airfield));
+        world::add_airbase_details(painted_mesh, airfield, layout);
+        if (const double offset = world::parallel_runway_m(airfield); offset != 0) {
+            // Keep runway-local UVs for the shoulders, seams and tyre rubber.
+            for (const auto& [flat, material] : {std::pair{&meshes.pavement, pavement.value()},
+                                                 std::pair{&meshes.markings, paint.value()}}) {
+                core::MeshData copy = *flat;
+                for (auto& vertex : copy.positions)
+                    vertex.x += static_cast<float>(offset);
+                const auto placed = world::place_on_field(copy, airfield, kPavementLayerM);
+                const auto piece = landscape.add(placed.mesh, placed.centre_ecef_m, material);
+                if (!piece)
+                    return piece.error();
+                landscape.airports_.push_back(piece.value());
+            }
+        }
         for (const auto& [mesh, material] :
              {std::pair{&std::as_const(grounds), grass.value()},
               std::pair{&meshes.pavement, pavement.value()}, std::pair{&taxiways, pavement.value()},

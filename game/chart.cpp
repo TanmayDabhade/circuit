@@ -461,6 +461,10 @@ core::Image airfield_diagram(const world::Airfield& airfield, const ChartView& v
             glm::distance(place(building.from_m), place({building.from_m.x, building.to_m.y}));
         if (tower) {
             label(canvas, middle + direction(airfield.heading_rad) * 2.4F * capital_px, small, "TWR", kInk);
+        } else if (building.kind != world::Building::Kind::kHangar) {
+            if (building.kind != world::Building::Kind::kShed && width > 3.F * capital_px)
+                label(canvas, middle, small, building.kind == world::Building::Kind::kWorkshop ? "MX" : "OPS",
+                      kInk);
         } else if (++hangar; width > 2.0F * capital_px) {
             label(canvas, middle, small, slashed(std::format("H{}", hangar)), kInk);
         }
@@ -474,8 +478,14 @@ core::Image airfield_diagram(const world::Airfield& airfield, const ChartView& v
     for (const bool opposite : {false, true}) {
         const double end = (opposite ? 0.5 : -0.5) * airfield.length_m;
         const glm::vec2 outward = direction(airfield.heading_rad) * (opposite ? 1.0F : -1.0F);
-        label(canvas, place({0.0, end}) + outward * 1.5F * capital_px, 1.1F * capital_px,
-              slashed(world::runway_designator(airfield, opposite)), kInk);
+        const double parallel = world::parallel_runway_m(airfield);
+        const auto number = world::runway_designator(airfield, opposite);
+
+        label(canvas, place({0.0, end}) + outward * 1.5F * capital_px, 1.1F * capital_px, slashed(number),
+              kInk);
+        if (parallel != 0)
+            label(canvas, place({parallel, end}) + outward * 1.5F * capital_px, 1.1F * capital_px,
+                  slashed(world::runway_designator(airfield, opposite, true)), kInk);
     }
     const glm::vec2 corner(view.size_px);
     scale_bar(canvas, {1.0F * capital_px, corner.y - 1.0F * capital_px}, capital_px,

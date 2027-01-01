@@ -61,7 +61,11 @@ std::optional<CrashCause> Flight::judge_step(const simulation::SurfaceQuery& gro
         if (airborne_s_ >= kFlownS) {
             const bool on_deck = deck != nullptr && below.kind == simulation::SurfaceKind::kDeck;
             const world::FieldFrame& strip = on_deck ? *deck : runway_;
-            landing_ = Landing{event.value, strip.position_to_local(now.position_ecef_m).x, 0, on_deck};
+            double offset = strip.position_to_local(now.position_ecef_m).x;
+            if (below.kind == simulation::SurfaceKind::kRunway &&
+                std::abs(offset - start_.parallel_m) < std::abs(offset))
+                offset -= start_.parallel_m;
+            landing_ = Landing{event.value, offset, 0, on_deck};
             landing_open_ = true;
         }
         if (landing_open_ && landing_) {
