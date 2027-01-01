@@ -115,6 +115,32 @@ TEST_CASE("The picture darkens after sunset but does not go black", "[rendering]
     CHECK(brightness(0.7F) == day); // The way back is the same.
 }
 
+TEST_CASE("Clouds stand in the sky, shade the ground and go away again", "[rendering]") {
+    auto renderer = make_renderer();
+    const core::ResourceStore store = resources();
+    REQUIRE(game::AirfieldScene::load(renderer, store, {halden()}));
+    renderer.set_sun({0.0F, 1.0F, 0.0F});
+    const auto picture = [&renderer](double pitch_rad) {
+        renderer.set_camera({glm::rotate(glm::translate(glm::dmat4(1.0), glm::dvec3(0.0, 300.0, 0.0)),
+                                         pitch_rad, glm::dvec3(1.0, 0.0, 0.0)),
+                             1.0});
+        return renderer.draw_and_capture().value();
+    };
+    const auto green = [](const core::Image& image) { return mean_color(image, {0, 0}, kSize).y; };
+    const core::Image clear_sky = picture(0.7);
+    const core::Image sunny = picture(-0.9);
+    // Everywhere, so that the place of a single cloud does not matter.
+    REQUIRE(renderer.set_clouds({1.0, 1500.0, 2500.0}, store.path("shaders")));
+    CHECK(differing_pixels(picture(0.7), clear_sky) > kSize.x * kSize.y / 2);
+    CHECK(green(picture(-0.9)) < 0.9F * green(sunny));
+    renderer.resize(kSize); // Makes the pictures for the clouds anew.
+    CHECK(green(picture(-0.9)) < 0.9F * green(sunny));
+    REQUIRE(renderer.set_clouds({}, store.path("shaders")));
+    CHECK(differing_pixels(picture(0.7), clear_sky) == 0);
+    CHECK(differing_pixels(picture(-0.9), sunny) == 0);
+    CHECK_FALSE(renderer.set_clouds({0.5}, store.path("no_such_folder")));
+}
+
 TEST_CASE("Distant ground does not glow against the dark side of the sky at dusk", "[rendering]") {
     auto renderer = make_renderer();
     const core::ResourceStore store = resources();

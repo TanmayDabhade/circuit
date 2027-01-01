@@ -8,12 +8,16 @@ material {
     flipUV : false,
     requires : [ uv0, tangents, color ],
     parameters : [
-        { type : sampler2d, name : colorMap }
+        { type : sampler2d, name : colorMap },
+        { type : sampler2d, name : cloudMap },
+        { type : float4, name : cloudLayer },
+        { type : float3, name : cloudSun }
     ]
 }
 
 fragment {
 #include "noise.glsl"
+#include "cloud_shadow.glsl"
 
     // Average linear luminance of ground_color.jpg.
     const float kTextureMean = 0.28;
@@ -40,6 +44,7 @@ fragment {
         // Rolled gravel, darker than the sand around it.
         grass = mix(grass, vec3(0.215, 0.180, 0.130), getColor().r);
         material.baseColor.rgb = grass * clamp(structure, 0.4, 2.0);
+        material.baseColor.rgb *= light_below_clouds();
         material.roughness = 1.0;
         material.reflectance = 0.3;
     }

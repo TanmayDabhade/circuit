@@ -297,6 +297,7 @@ TEST_CASE("Saved settings come back, and a failure keeps the old file", "[game]"
     settings.volume = 0.3;
     settings.head_tracking_gain = 2.0;
     settings.tinted_visor = true;
+    settings.clouds = game::CloudCover::kFew;
     REQUIRE(game::save_settings(settings, path));
     CHECK(game::load_settings(path).value() == settings);
 

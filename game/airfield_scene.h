@@ -124,6 +124,7 @@ private:
     world::Airfield airfield_;
     world::FieldFrame field_;
     RenderAnchor anchor_;
+    glm::dvec2 cloud_origin_m_{0.0}; ///< How far the anchor has come, east and south.
     Flight flight_;
     CircuitGuide guide_;
     Tower tower_;

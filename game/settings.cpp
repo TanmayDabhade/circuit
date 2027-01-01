@@ -5,7 +5,9 @@
 #include "engine/core/log.h"
 #include "game/command_line.h"
 
+#include <algorithm>
 #include <format>
+#include <iterator>
 #include <string>
 #include <string_view>
 
@@ -26,11 +28,14 @@ graphics.quality = {}
 sound.volume = {}
 # The visor on the helmet, which V moves: true is grey, false clear
 visor.tinted = {}
+# The sky of the next flight: clear, few, scattered or broken clouds
+sky.clouds = {}
 # The pilot's head follows the headphones: 0 is off, 1 to 4 how much farther it turns
 head.tracking_gain = {}
 )",
                        settings.window_size.x, settings.window_size.y, settings.fullscreen, quality,
-                       settings.volume, settings.tinted_visor, settings.head_tracking_gain);
+                       settings.volume, settings.tinted_visor, name_of(settings.clouds),
+                       settings.head_tracking_gain);
 }
 
 } // namespace
@@ -91,6 +96,18 @@ core::Result<Settings> load_settings(const std::filesystem::path& path) {
             return tinted.error();
         }
         settings.tinted_visor = tinted.value();
+    }
+    if (file.value().contains("sky.clouds")) {
+        const auto name = file.value().text("sky.clouds");
+        if (!name) {
+            return name.error();
+        }
+        const auto found = std::ranges::find(kCloudCoverNames, name.value());
+        if (found == kCloudCoverNames.end()) {
+            return core::Error{
+                std::format("{}: sky.clouds must be clear, few, scattered or broken", core::to_utf8(path))};
+        }
+        settings.clouds = static_cast<CloudCover>(std::distance(kCloudCoverNames.begin(), found));
     }
     if (file.value().contains("head.tracking_gain")) { // Newer than the first files too.
         const auto gain = file.value().number("head.tracking_gain");

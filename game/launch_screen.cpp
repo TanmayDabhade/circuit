@@ -560,6 +560,7 @@ void LaunchScreen::describe_setup(const Layout& at) {
           0.2F * c;
     top = choice_line(setup, top, {Item::kVisor, 0}, "VISOR", settings_.tinted_visor ? "TINTED" : "CLEAR") +
           0.2F * c;
+    top = choice_line(setup, top, {Item::kClouds, 0}, "CLOUDS", upper(name_of(settings_.clouds))) + 0.2F * c;
     if (!head_status_.empty()) {
         const double gain = settings_.head_tracking_gain;
         top = choice_line(setup, top, {Item::kHeadTracking, 0}, "HEADPHONES TURN HEAD",
@@ -569,7 +570,8 @@ void LaunchScreen::describe_setup(const Layout& at) {
         top += 1.8F * c;
     }
     top += 0.6F * c;
-    setup.text({c, top}, 0.75F * c, "GRAPHICS APPLY TO THE NEXT FLIGHT. LOW IS THE FASTEST.", kFaint);
+    setup.text({c, top}, 0.75F * c,
+               "GRAPHICS AND CLOUDS APPLY TO THE NEXT FLIGHT. LOW AND CLEAR ARE THE FASTEST.", kFaint);
     top += 2.4F * c;
     const glm::vec2 from(0.5F * c, top);
     const glm::vec2 to(static_cast<float>(setup.size_px.x) - 0.5F * c, top + 2.4F * c);
@@ -662,6 +664,7 @@ std::optional<LaunchScreen::Action> LaunchScreen::press(Choice choice) {
     case Item::kVolume:
     case Item::kFullscreen:
     case Item::kVisor:
+    case Item::kClouds:
     case Item::kHeadTracking:
         return change(choice, 1);
     }
@@ -711,6 +714,10 @@ std::optional<LaunchScreen::Action> LaunchScreen::change(Choice choice, int dire
         return Action::kFullscreen;
     case Item::kVisor:
         settings_.tinted_visor = !settings_.tinted_visor;
+        break;
+    case Item::kClouds:
+        settings_.clouds = static_cast<CloudCover>(
+            next(static_cast<std::size_t>(settings_.clouds), direction, kCloudCoverNames.size()));
         break;
     case Item::kHeadTracking: {
         const auto gain = static_cast<std::size_t>(std::lround(settings_.head_tracking_gain));

@@ -1,0 +1,218 @@
+// A layer of clouds, seen along each ray from the camera and lit through by the sun. Drawn into a small picture that
+// cloud_layer.mat puts into the scene: marching through clouds is too slow for every pixel of the window.
+// Writes light that is already exposed, and in alpha how much of what is behind is hidden.
+material {
+    name : clouds,
+    apiLevel : 2,
+    shadingModel : unlit,
+    vertexDomain : device,
+    blending : custom,
+    blendFunction : { srcRGB : one, srcA : one, dstRGB : zero, dstA : zero },
+    culling : none,
+    depthWrite : false,
+    depthCulling : false,
+    variables : [ screen ],
+    parameters : [
+        { type : sampler2d, name : depthMap, precision : high },
+        { type : sampler2d, name : cloudMap },
+        { type : sampler3d, name : billows },
+        { type : samplerCubemap, name : haze },
+        { type : float3, name : right },    // To the edge of the picture at 1 m.
+        { type : float3, name : up },
+        { type : float3, name : ahead },
+        { type : float3, name : origin },   // Of the camera, in the frame of the pattern; y above sea level.
+        { type : float, name : near },
+        { type : float3, name : layer },    // Cover, base and top.
+        { type : float3, name : toSun },
+        { type : float3, name : sunlight }, // Lux.
+        { type : float3, name : skylight }, // cd/m2, the average of the sky.
+        { type : float, name : hazeLuminance },
+        { type : float2, name : fog },      // Density at sea level and falloff with height, per metre.
+        { type : int, name : steps }
+    ]
+}
+
+vertex {
+    void materialVertex(inout MaterialVertexInputs material) {
+        material.screen = vec4(getPosition().xy, 0.0, 0.0);
+    }
+}
+
+fragment {
+    const float kPeriod = 65536.0;
+    const float kEarthDiameter = 1.2742e7;
+    const float kExtinction = 0.035; // Per metre in the thick of a cloud: sight of about 100 m. Estimated.
+    const float kFarthest = 90000.0;
+
+    // Where a ray crosses a height: engine/rendering/clouds.cpp. Ends before it starts if it never does.
+    highp vec2 crossings(highp float height, highp float up, highp float crossed) {
+        highp float a = max((1.0 - up * up) / kEarthDiameter, 1e-12);
+        highp float c = height - crossed;
+        highp float inside = up * up - 4.0 * a * c;
+        if (inside < 0.0) {
+            return vec2(1e9, -1e9);
+        }
+        highp float q = -0.5 * (up + (up < 0.0 ? -1.0 : 1.0) * sqrt(inside));
+        highp float first = q / a;
+        highp float second = abs(q) < 1e-9 ? 0.0 : c / q;
+        return vec2(min(first, second), max(first, second));
+    }
+
+    highp vec2 through_layer(highp float height, highp float up) {
+        highp vec2 top = crossings(height, up, materialParams.layer.z);
+        highp vec2 base = crossings(height, up, materialParams.layer.y);
+        highp float enters = max(top.x, 0.0);
+        if (base.y < base.x) {
+            return vec2(enters, top.y);
+        }
+        return enters < base.x ? vec2(enters, min(base.x, top.y)) : vec2(max(enters, base.y), top.y);
+    }
+
+    // How thick the cloud is at a place, 0 to 1. `fine` adds the small billows.
+    float density(highp vec3 p, float fine) {
+        vec2 map = textureLod(materialParams_cloudMap, p.xz / kPeriod, 0.0).rg;
+        float cover = materialParams.layer.x;
+        float heart = (map.r - 1.0 + cover) / max(cover, 0.05); // 0 at the rim, 1 in the middle.
+        if (heart <= 0.0) {
+            return 0.0;
+        }
+        float h = (p.y - materialParams.layer.y) / (materialParams.layer.z - materialParams.layer.y);
+        // Flat below, round on top, and the taller the farther from the rim.
+        float tall = (0.30 + 0.70 * map.g) * sqrt(smoothstep(0.0, 0.8, heart));
+        float shape = smoothstep(0.0, 0.05, h) * clamp((tall - h) / (0.55 * tall + 0.02), 0.0, 1.0) *
+                      smoothstep(0.0, 0.30, heart);
+        if (shape <= 0.0) {
+            return 0.0;
+        }
+        float billow = textureLod(materialParams_billows, p / 2048.0, 0.0).r;
+        // The thin parts are eaten away first, so that the rest stands in heaps.
+        float d = shape - (1.0 - billow) * (0.95 - 0.35 * shape);
+        if (fine > 0.0 && d > 0.0) {
+            float small = textureLod(materialParams_billows, p / 512.0, 0.0).g;
+            // Wisps below, cauliflower above.
+            d -= fine * 0.22 * mix(small, 1.0 - small, clamp(h * 6.0, 0.0, 1.0)) * (1.0 - d);
+        }
+        return clamp(d * 3.5, 0.0, 1.0);
+    }
+
+    // Henyey and Greenstein's share of the light that goes on at this angle, per steradian.
+    float phase(float cosine, float g) {
+        float d = 1.0 + g * g - 2.0 * g * cosine;
+        return (1.0 - g * g) / (12.566 * d * sqrt(d));
+    }
+
+    // A place on the ray. The height grows over the round Earth.
+    highp vec3 along(highp vec3 eye, highp vec3 ray, highp float distance) {
+        highp vec3 p = eye + ray * distance;
+        p.y += distance * distance * (1.0 - ray.y * ray.y) / kEarthDiameter;
+        return p;
+    }
+
+    void material(inout MaterialInputs material) {
+        prepareMaterial(material);
+        vec2 screen = variable_screen.xy;
+        highp vec3 ray = materialParams.ahead + screen.x * materialParams.right + screen.y * materialParams.up;
+        highp float per_ahead = length(ray);
+        ray /= per_ahead;
+        highp vec3 eye = materialParams.origin;
+
+        // Depth is near / distance. 0 is the sky.
+        highp float depth = textureLod(materialParams_depthMap, uvToRenderTargetUV(screen * 0.5 + 0.5), 0.0).r;
+        highp float ground = depth > 0.0 ? materialParams.near / depth * per_ahead : 1e9;
+        highp vec2 span = through_layer(eye.y, ray.y);
+        span.y = min(min(span.y, ground), kFarthest);
+
+        vec3 light = vec3(0.0);
+        float clear = 1.0;
+        if (span.y > span.x && materialParams.layer.x > 0.0) {
+            float cosine = dot(ray, materialParams.toSun);
+            // Light scattered again and again loses its direction and is stopped less: Wrenninge's octaves.
+            vec3 phases = vec3(0.7 * phase(cosine, 0.75) + 0.3 * phase(cosine, -0.2), 0.55 * phase(cosine, 0.35),
+                               0.35 * phase(cosine, 0.1));
+            // Neighbouring pixels start elsewhere, or the steps would show as layers (Jimenez).
+            float start = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+            // Long steps through clear air. Where one ends in a cloud, its rim is looked for in between, and the
+            // steps begin again from there, short at first: most of the light comes from just behind the rim.
+            highp float length_m = span.y - span.x;
+            highp float t = span.x;
+            highp float clear_to = span.x; // No cloud was met up to here.
+            float seen_at = 0.0;
+            float seen = 0.0;
+            float stride = 0.0; // In a cloud. 0 outside.
+            int empty = 0;
+            for (int i = 0; i < materialParams.steps; ++i) {
+                // They grow with the distance, so that 7/10 of them reach 90 km.
+                float wide = min(length_m / 24.0, 90.0 + 7.0 / float(materialParams.steps) * t);
+                bool inside = stride > 0.0;
+                highp float at = t + (inside ? 0.5 * stride : start * wide);
+                if (at > span.y || clear < 0.02) {
+                    break;
+                }
+                float fine = 1.0 - smoothstep(8000.0, 20000.0, at);
+                highp vec3 p = along(eye, ray, at);
+                float d = density(p, fine);
+                if (d > 0.0 && !inside) {
+                    highp float before = clear_to;
+                    for (int k = 0; k < 5; ++k) {
+                        highp float middle = 0.5 * (before + at);
+                        if (density(along(eye, ray, middle), fine) > 0.0) {
+                            at = middle;
+                        } else {
+                            before = middle;
+                        }
+                    }
+                    t = before;
+                    stride = 0.06 * wide;
+                    empty = 0;
+                    continue;
+                }
+                if (d > 0.0) {
+                    empty = 0;
+                    float shade = 0.0; // Optical depth towards the sun.
+                    float reach = 30.0;
+                    for (int k = 0; k < 5; ++k) {
+                        shade += density(p + materialParams.toSun * reach, 0.0) * reach * 0.9;
+                        reach *= 1.9;
+                    }
+                    shade *= kExtinction;
+                    // Deep inside, light has no direction left and falls like 1 / (1 + 3/4 (1 - g) depth), with g = 0.85
+                    // for drops of water: the two-stream solution for a layer that absorbs nothing.
+                    float deep = 0.035 * (1.0 - exp(-0.3 * shade)) / (1.0 + 0.11 * shade);
+                    float sun = phases.x * exp(-shade) + phases.y * exp(-0.30 * shade) + phases.z * exp(-0.08 * shade) + deep;
+                    float h = clamp((p.y - materialParams.layer.y) / (materialParams.layer.z - materialParams.layer.y), 0.0, 1.0);
+                    vec3 arriving = materialParams.sunlight * sun * 2.2 +
+                                    materialParams.skylight * mix(0.35, 0.95, h) * (1.0 - 0.45 * d);
+                    float through = exp(-d * kExtinction * stride);
+                    float part = clear * (1.0 - through);
+                    light += arriving * part;
+                    seen += part;
+                    seen_at += at * part;
+                    clear *= through;
+                }
+                if (inside) {
+                    t += stride;
+                    stride = min(stride * 1.35, 0.35 * wide);
+                    if (d <= 0.0 && ++empty > 3) {
+                        stride = 0.0;
+                        clear_to = at;
+                    }
+                } else {
+                    t += wide;
+                    clear_to = at;
+                }
+            }
+            light *= getExposure();
+            // Haze in front, as Filament has it for the ground.
+            if (seen > 0.0) {
+                highp float rise = ray.y * seen_at / seen * materialParams.fog.y;
+                float amount = materialParams.fog.x * seen_at / seen * exp(-eye.y * materialParams.fog.y) *
+                               (abs(rise) > 1e-3 ? (1.0 - exp(-rise)) / rise : 1.0);
+                float lost = 1.0 - exp(-amount);
+                vec3 veil = textureLod(materialParams_haze, ray, 0.0).rgb * materialParams.hazeLuminance * getExposure();
+                light = mix(light, veil * (1.0 - clear), lost);
+            }
+        }
+        clear = clear < 0.02 ? 0.0 : clear;
+        material.baseColor = vec4(light, 1.0 - clear);
+    }
+}

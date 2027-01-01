@@ -21,6 +21,12 @@ With the cap: 57.6 fps on the 60 Hz display including warm-up, about 54% of one 
 
 Not measured: Windows, Apple Silicon, the integrated GPU, long sessions, per-pass GPU time.
 
+## Clouds
+
+On a cloud machine with four cores and a software Vulkan driver, 1280x800, balanced: 1,080 to 1,260 ms per frame with scattered
+clouds, 910 to 1,130 ms without. Only the ratio means anything, and a real graphics processor may weigh it differently. Not
+measured on one yet.
+
 ## Frame pacing
 
 Windowed Metal presentation did not wait for the display here (90 to 110 fps on 60 Hz). The cause was not found. The main

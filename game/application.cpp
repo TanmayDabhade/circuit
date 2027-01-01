@@ -378,7 +378,8 @@ core::Result<Next> WindowedGame::fly() {
     platform::Window& window = *window_;
     Menu& menu = menu_;
     input::InputState& input = input_;
-    const FlightPlan plan = launch_->plan();
+    FlightPlan plan = launch_->plan();
+    plan.clouds = menu.settings().clouds;
 
     const Clock::time_point load_began = Clock::now();
     auto created_renderer = create_renderer(menu.settings().quality);
@@ -868,10 +869,11 @@ core::Result<void> run_application(const CommandLine& options, const Settings& s
     if (!world) {
         return world.error();
     }
-    const auto plan = flight_plan(options, world.value().airfields());
+    auto plan = flight_plan(options, world.value().airfields());
     if (!plan) {
         return plan.error();
     }
+    plan.value().clouds = settings.clouds;
     return options.headless
                ? run_headless(options, plan.value(), options.quality.value_or(settings.quality), resources)
                : run_windowed(options, settings, plan.value(), world.value(), resources, user_directory,
