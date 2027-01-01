@@ -59,7 +59,8 @@ public:
     /// The most urgent warning, or else what to do next to fly a circuit.
     Advice advice() const;
     /// Calls the tower and returns its answer.
-    std::string call_tower();
+    TowerReply call_tower();
+    bool pull_up() const;
 
     /// Places the aircraft for drawing, `fraction` of the way between the last two simulation steps. If that
     /// moves the render frame, returns what takes old render coordinates to new ones.

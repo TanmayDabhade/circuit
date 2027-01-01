@@ -6,6 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions fol
 
 ### Added
 
+- Spoken tower clearances, pull-up warnings, acquisition tone and a simulated incoming radar lock alert.
+
 - Speed brakes and arresting hooks on all five jets: in flight, on the model and in the cockpit. `K` opens the brake, `J` or the HOOK
   switch lowers the hook. Military runways have a cable near both ends, marked by yellow discs, that stops an aircraft within 1,200 ft.
 - The F-15E Strike Eagle can be flown. Its model is made in code (`tools/make_f15e.py`), with conformal tanks and room for two. Its front

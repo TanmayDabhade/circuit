@@ -12,3 +12,10 @@
 
 The runway, its markings, the sky and the pavement and paint materials come from Circuit's own code. So do the
 letters on the screen, which were drawn for Circuit as lines: no font is included, and none needs a licence.
+
+## Flight and tower voices
+
+Original short game phrases synthesized offline using Carnegie Mellon University's
+[Flite](https://github.com/festvox/flite) via FFmpeg, with the CMU US SLT and RMS voices.
+See `tools/make_callouts.py` for text and processing. Only rendered speech ships with the game.
+The files in `assets/audio` contain mono 16 kHz signed little-endian 16-bit PCM.
