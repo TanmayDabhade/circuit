@@ -46,6 +46,8 @@ friction on a dry paved surface. Rolling resistance remains the profile's paved 
 The common axle cornering slope uses the small-angle derivative of the
 [JSBSim tire curve](https://github.com/JSBSim-Team/jsbsim/blob/498e1d0ce37b892dd0ee0d1836b1e15c6b8e963b/src/models/FGLGear.cpp),
 0.06 × 2.8 × main grip × 180/π per radian. The combined tire force is capped at each wheel's own grip.
+Full brake uses 90% of that grip. With all of it a touch of the pedals turned every jet around: the locked main wheels slid sideways
+while the nose wheel still held. The share is estimated.
 
 For physics-only profiles, place the origin at the horizontal mass centre. Use Circuit's loaded
 origin height as the reference. At configured empty + payload + full fuel weight W, the nose carries

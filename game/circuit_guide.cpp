@@ -40,25 +40,42 @@ int rounded(double value, int step) {
 
 } // namespace
 
+double approach_speed_m_s(const simulation::AircraftConfiguration& aircraft, double mass_kg) {
+    const double at_quarter_fuel_kg =
+        aircraft.empty_mass_kg + aircraft.payload_mass_kg + 0.25 * aircraft.fuel_capacity_kg;
+    const bool jet = std::holds_alternative<simulation::JetParameters>(aircraft.engine);
+    // Lift grows with the square of the speed.
+    return aircraft.response.approach_m_s * (jet ? std::sqrt(mass_kg / at_quarter_fuel_kg) : 1.0);
+}
+
 CircuitGuide::CircuitGuide(const simulation::AircraftConfiguration& aircraft, double runway_length_m,
                            double runway_heading_rad, double elevation_m)
-    : half_runway_m_(runway_length_m / 2.0), runway_heading_rad_(runway_heading_rad),
-      elevation_m_(elevation_m), approach_m_s_(aircraft.response.approach_m_s),
-      // About the speed at which the simulation lets the nose rise.
-      rotation_m_s_(0.9 * aircraft.response.approach_m_s),
-      jet_(std::holds_alternative<simulation::JetParameters>(aircraft.engine)),
+    : aircraft_(aircraft), half_runway_m_(runway_length_m / 2.0), runway_heading_rad_(runway_heading_rad),
+      elevation_m_(elevation_m), jet_(std::holds_alternative<simulation::JetParameters>(aircraft.engine)),
       retractable_gear_(aircraft.retractable_gear),
       flap_lever_(!aircraft.flaps.automatic && aircraft.flaps.settings.size() > 1),
-      cruise_m_s_(1.3 * approach_m_s_), turn_radius_m_(turn_radius_at(cruise_m_s_)),
-      width_m_(2.0 * turn_radius_m_ + kStraightM),
       // The usual heights: 1,000 ft above the field, 1,500 ft for large and turbine aircraft (FAA AIM 4-3-3).
-      height_m_((jet_ ? 1500.0 : 1000.0) * kFoot),
-      // The glide path is met at 60% of that height, from below, after some level flight to line up in.
-      final_m_(0.6 * height_m_ / std::tan(glm::radians(world::ApproachGuidance::kGlidePathDeg)) -
-               world::ApproachGuidance::kAimPointM + kLevelFinalS * approach_m_s_) {}
+      height_m_((jet_ ? 1500.0 : 1000.0) * kFoot) {
+    set_approach_speed(aircraft.response.approach_m_s);
+}
+
+void CircuitGuide::set_approach_speed(double approach_m_s) {
+    approach_m_s_ = approach_m_s;
+    // About the speed at which the simulation lets the nose rise.
+    rotation_m_s_ = 0.9 * approach_m_s;
+    cruise_m_s_ = 1.3 * approach_m_s;
+    turn_radius_m_ = turn_radius_at(cruise_m_s_);
+    width_m_ = 2.0 * turn_radius_m_ + kStraightM;
+    // The glide path is met at 60% of that height, from below, after some level flight to line up in.
+    final_m_ = 0.6 * height_m_ / std::tan(glm::radians(world::ApproachGuidance::kGlidePathDeg)) -
+               world::ApproachGuidance::kAimPointM + kLevelFinalS * approach_m_s;
+}
 
 void CircuitGuide::update(const CircuitPosition& now) {
     now_ = now;
+    if (now.mass_kg > 0.0) {
+        set_approach_speed(approach_speed_m_s(aircraft_, now.mass_kg));
+    }
     const bool airborne = !now.on_ground && now.height_m > kAirborneM;
     const bool before_landing = leg_ != Leg::kTakeoff && leg_ != Leg::kRollout && leg_ != Leg::kDone;
     if (before_landing && now.on_ground) {

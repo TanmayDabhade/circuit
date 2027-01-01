@@ -5,6 +5,7 @@
 #include "aircraft/model_pose.h"
 #include "engine/core/file.h"
 #include "engine/core/sha256.h"
+#include "simulation/propulsion.h"
 #include "world/sun_position.h"
 
 #include <algorithm>
@@ -156,7 +157,8 @@ void AirfieldScene::step(const simulation::AircraftControls& controls) {
     const simulation::AircraftState& state = flight_.simulation().state();
     const TowerTraffic pilot = pilot_as_traffic();
     guide_.update({pilot.position_m, pilot.height_m, glm::length(state.velocity_ecef_m_s),
-                   state.gear_extension, state.on_ground});
+                   state.gear_extension, state.on_ground,
+                   simulation::mass_kg(definition_.configuration, state)});
     tower_.observe(pilot);
 }
 

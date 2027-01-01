@@ -80,8 +80,9 @@ TEST_CASE("Coupled ground forces slow the aircraft in its own heading and releas
         s.velocity_ecef_m_s = 10.0 * nose - glm::dvec3(kStandardGravityM_s2 * kStepSeconds, 0, 0);
         const auto reaction = resolve_ground_reaction(rig, s, 1500, u, Plane{}, kStepSeconds);
         REQUIRE(reaction.supported);
-        // Brakes act on two equally loaded mains, each carrying a third of the weight.
-        const double expected = 10 - 0.7 * 2 * kStandardGravityM_s2 * kStepSeconds / 3;
+        // Brakes act on two equally loaded mains, each carrying a third of the weight, and take 90% of the
+        // grip.
+        const double expected = 10 - 0.9 * 0.7 * 2 * kStandardGravityM_s2 * kStepSeconds / 3;
         CHECK_THAT(glm::dot(s.velocity_ecef_m_s, nose), Catch::Matchers::WithinAbs(expected, 1e-6));
         s.position_ecef_m.x += 2;
         const auto velocity = s.velocity_ecef_m_s;
@@ -177,8 +178,15 @@ TEST_CASE("Loaded aircraft taxi under power and respond to independent brakes an
         sim.step(steer, {}, runway);
         if (!c.ground_rig->free_caster)
             CHECK(sim.state().angular_velocity_body_rad_s.y < 0);
-        else
-            CHECK(std::abs(sim.state().angular_velocity_body_rad_s.y) < 1e-6);
+        else {
+            // Its pedals move only the rudder: four times a second towards the yaw rate that goes with the
+            // speed, weighted with the dynamic pressure.
+            const double ratio = 10.0 / c.response.reference_m_s;
+            const double by_rudder =
+                -4.0 * kStepSeconds * sim.state().rudder * c.response.yaw_rad_s * ratio * ratio * ratio;
+            CHECK_THAT(sim.state().angular_velocity_body_rad_s.y,
+                       Catch::Matchers::WithinAbs(by_rudder, 1e-6));
+        }
     }
 }
 TEST_CASE("Touchdown preserves runway speed and emits a single contact event", "[taxi]") {

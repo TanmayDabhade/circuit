@@ -718,8 +718,14 @@ core::Result<Loadout> loadout_from_text(std::string_view text, const Carriage& c
 
 simulation::AircraftConfiguration with_loadout(simulation::AircraftConfiguration aircraft,
                                                const Loadout& loadout) {
+    // The approach speed is the one with a quarter of the fuel, and grows with the root of the weight.
+    const auto landing_kg = [&] {
+        return aircraft.empty_mass_kg + aircraft.payload_mass_kg + 0.25 * aircraft.fuel_capacity_kg;
+    };
+    const double clean_kg = landing_kg();
     aircraft.payload_mass_kg += loadout.mass_kg();
     aircraft.fuel_capacity_kg += loadout.fuel_kg();
+    aircraft.response.approach_m_s *= std::sqrt(landing_kg() / clean_kg);
     aircraft.aero.cd_zero += loadout.drag_area_m2() / aircraft.aero.area_m2;
     if (loadout.category_three()) {
         // Pilots' forums give 16 to 18 degrees and 40% less roll; the flight manual was not at hand.

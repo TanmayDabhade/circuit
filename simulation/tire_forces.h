@@ -32,8 +32,9 @@ struct TireParameters {
     bool free_caster = false;
 };
 
-/// Begin with runway-frame velocities after external forces. Each main brake acts independently.
-/// Positive mass, inertia and timestep. Grip coefficients are nonnegative.
+/// Begin with runway-frame velocities after external forces. Each main brake acts independently, and when
+/// full takes nine tenths of the grip, so that the wheel still holds sideways. Positive mass, inertia and
+/// timestep. Grip coefficients are nonnegative.
 TireResult resolve_tires(const std::array<StrutInput, 3>& gear, const std::array<WheelSupport, 3>& support,
                          const TireParameters& parameters, TaxiMotion free_motion, AircraftControls controls,
                          double dt_s);
