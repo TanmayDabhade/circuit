@@ -896,6 +896,10 @@ core::Result<void> Renderer::set_clouds(const CloudLayer& layer, const std::file
     return {};
 }
 
+GraphicsQuality Renderer::quality() const {
+    return impl_->quality;
+}
+
 void Renderer::set_cloud_origin(const glm::dvec2& east_south_m) {
     if (!impl_->clouds || impl_->clouds->origin_m == east_south_m) {
         return;
@@ -995,21 +999,22 @@ core::Result<GroundMeshId> Renderer::add_ground_mesh(const core::MeshData& mesh,
     Impl& r = *impl_;
     Engine& engine = *r.engine;
     const std::size_t count = mesh.positions.size();
-    if (count == 0 || mesh.normals.size() != count || mesh.uvs.size() != count || mesh.indices.empty() ||
-        mesh.indices.size() % 3 != 0 || (!mesh.colors.empty() && mesh.colors.size() != count)) {
+    if (count == 0 || mesh.normals.size() != count || (!mesh.uvs.empty() && mesh.uvs.size() != count) ||
+        mesh.indices.empty() || mesh.indices.size() % 3 != 0 ||
+        (!mesh.colors.empty() && mesh.colors.size() != count)) {
         return core::Error{"A mesh is empty or its arrays disagree in length."};
     }
 
     static_assert(sizeof(glm::vec3) == sizeof(fm::float3) && sizeof(glm::vec2) == sizeof(fm::float2));
-    const std::unique_ptr<filament::geometry::SurfaceOrientation> orientation(
-        filament::geometry::SurfaceOrientation::Builder()
-            .vertexCount(count)
-            .positions(reinterpret_cast<const fm::float3*>(mesh.positions.data()))
-            .normals(reinterpret_cast<const fm::float3*>(mesh.normals.data()))
+    filament::geometry::SurfaceOrientation::Builder surface;
+    surface.vertexCount(count).normals(reinterpret_cast<const fm::float3*>(mesh.normals.data()));
+    if (!mesh.uvs.empty()) { // Otherwise any direction along the surface will do, which is much quicker.
+        surface.positions(reinterpret_cast<const fm::float3*>(mesh.positions.data()))
             .uvs(reinterpret_cast<const fm::float2*>(mesh.uvs.data()))
             .triangleCount(mesh.indices.size() / 3)
-            .triangles(reinterpret_cast<const fm::uint3*>(mesh.indices.data()))
-            .build());
+            .triangles(reinterpret_cast<const fm::uint3*>(mesh.indices.data()));
+    }
+    const std::unique_ptr<filament::geometry::SurfaceOrientation> orientation(surface.build());
     if (!orientation) {
         return core::Error{"Could not compute the surface orientation of a mesh."};
     }
@@ -1020,15 +1025,19 @@ core::Result<GroundMeshId> Renderer::add_ground_mesh(const core::MeshData& mesh,
     using filament::VertexBuffer;
     static_assert(sizeof(glm::u8vec4) == 4);
     const bool colored = !mesh.colors.empty();
+    const std::uint8_t color_buffer = mesh.uvs.empty() ? 2 : 3;
     VertexBuffer::Builder vertices;
     vertices.vertexCount(static_cast<std::uint32_t>(count))
-        .bufferCount(colored ? 4 : 3)
+        .bufferCount(static_cast<std::uint8_t>(colored ? color_buffer + 1 : color_buffer))
         .attribute(filament::VertexAttribute::POSITION, 0, VertexBuffer::AttributeType::FLOAT3)
         .attribute(filament::VertexAttribute::TANGENTS, 1, VertexBuffer::AttributeType::SHORT4)
-        .normalized(filament::VertexAttribute::TANGENTS)
-        .attribute(filament::VertexAttribute::UV0, 2, VertexBuffer::AttributeType::FLOAT2);
+        .normalized(filament::VertexAttribute::TANGENTS);
+    if (!mesh.uvs.empty()) {
+        vertices.attribute(filament::VertexAttribute::UV0, 2, VertexBuffer::AttributeType::FLOAT2);
+    }
     if (colored) {
-        vertices.attribute(filament::VertexAttribute::COLOR, 3, VertexBuffer::AttributeType::UBYTE4)
+        vertices
+            .attribute(filament::VertexAttribute::COLOR, color_buffer, VertexBuffer::AttributeType::UBYTE4)
             .normalized(filament::VertexAttribute::COLOR);
     }
     GroundMesh result{own(engine, vertices.build(engine)),
@@ -1038,11 +1047,14 @@ core::Result<GroundMeshId> Renderer::add_ground_mesh(const core::MeshData& mesh,
                                       .build(engine)),
                       ScopedEntity(engine)};
     if (colored) {
-        result.vertices->setBufferAt(engine, 3, buffer_from<VertexBuffer::BufferDescriptor>(mesh.colors));
+        result.vertices->setBufferAt(engine, color_buffer,
+                                     buffer_from<VertexBuffer::BufferDescriptor>(mesh.colors));
     }
     result.vertices->setBufferAt(engine, 0, buffer_from<VertexBuffer::BufferDescriptor>(mesh.positions));
     result.vertices->setBufferAt(engine, 1, buffer_from<VertexBuffer::BufferDescriptor>(std::move(tangents)));
-    result.vertices->setBufferAt(engine, 2, buffer_from<VertexBuffer::BufferDescriptor>(mesh.uvs));
+    if (!mesh.uvs.empty()) {
+        result.vertices->setBufferAt(engine, 2, buffer_from<VertexBuffer::BufferDescriptor>(mesh.uvs));
+    }
     result.indices->setBuffer(engine, buffer_from<IndexBuffer::BufferDescriptor>(mesh.indices));
 
     glm::vec3 low = mesh.positions.front();

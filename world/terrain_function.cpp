@@ -391,7 +391,13 @@ TerrainSample TerrainFunction::at(const MapPositionKm& position) const {
         up_m = country.base_m + country.relief_m * glm::mix(roll, ridge, std::min(country.ridged, 1.0));
     }
     const double natural_m = std::min(land * 40.0, 2.5) + smoothstep(0.0, 0.7, land) * up_m;
-    sample.height_m = glm::mix(std::min(natural_m, ceiling_m), elevation_m, level);
+    const double reference_m = glm::mix(std::min(natural_m, ceiling_m), elevation_m, level);
+    // Our own: small hills about 2.5 km apart. The reference's shapes are 9 km wide, which looks flat from
+    // low down. They rise behind the shore, and only upwards, so that no land turns into sea.
+    const double swell = 0.5 + 0.5 * rolling(position / 2.6, 4, 131);
+    const double hills_m = kHillsM * swell * swell * smoothstep(0.2, 0.9, land) * (1.0 - 0.5 * sample.desert);
+    sample.height_m = glm::mix(std::min(natural_m + hills_m, ceiling_m), elevation_m, level);
+    sample.hills_m = sample.height_m - reference_m;
     return sample;
 }
 

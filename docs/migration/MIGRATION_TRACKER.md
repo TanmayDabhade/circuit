@@ -71,7 +71,7 @@ Source: [`game/src`](https://github.com/TanmayDabhade/flightsim/tree/42b3ad228dd
 | Flight bag, flight plan | `efb.rs`, `plan.rs` | Planned after v0.1.0 | |
 | Challenges and best times | `game.rs` | Planned after v0.1.0 | |
 | Multiplayer | `net/` | Planned after v0.1.0 | Contracts already use ticks and copies |
-| Generated world and its 22 airfields | `theater/`, `bases.rs` | Partial | `TerrainFunction` gives heights within 1 cm of the reference; `TileSelection` and `build_tile` give the meshes, `TerrainSurface` the same ground to the wheels; `TerrainStreamer` loads them in the background; `Landscape` draws them with all runways, taxiways and aprons. Rock, buildings and trees are missing |
+| Generated world and its 22 airfields | `theater/`, `bases.rs` | Partial | `TerrainFunction` gives heights within 1 cm of the reference, apart from our small hills; `TileSelection` and `build_tile` give the meshes, `TerrainSurface` the same ground to the wheels; `TerrainStreamer` loads them in the background; `Landscape` draws them with all runways, taxiways and aprons. `build_scenery` adds woods, hedges, farms and villages. Rock is missing, and nothing of the scenery can be hit |
 
 ## Deliberate differences
 
@@ -81,6 +81,7 @@ Source: [`game/src`](https://github.com/TanmayDabhade/flightsim/tree/42b3ad228dd
 | Throttle input | rate | position | Matches hardware; independent of sampling |
 | Rate signs | right positive | right-handed axes | One rule for all rotations |
 | Player data folder | `Circuit` | `Circuit Simulator` | The old game's saves stay untouched |
+| Small hills | Shapes 9 km wide, flat from low down | Up to 80 m more, about 2.5 km apart, none near airports or shores (`TerrainSample::hills_m`) | The land looked flat |
 | N06 | Degenerate lift could do work | Lift is zero when projected up has length at most 1e-8 | No unique lift direction |
 | P09 | F-16C limit 25° above clean stall | Production uses the lower of stall and configured limit | Reduce pitch demand before stall |
 | P03 | Incremental wet TSFC | Retained, 4.539 kg/s at full burner, sea level | Owner selected incremental thrust |

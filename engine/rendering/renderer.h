@@ -83,6 +83,8 @@ public:
     /// shadows, and casts them only if asked to. The mesh needs colours if the material reads them.
     core::Result<GroundMeshId> add_ground_mesh(const core::MeshData& mesh, MaterialId material,
                                                bool casts_shadow = false);
+    /// What create() was given.
+    GraphicsQuality quality() const;
     void set_ground_transform(GroundMeshId mesh, const glm::dmat4& render_from_mesh);
     void set_ground_visible(GroundMeshId mesh, bool visible);
     void remove_ground_mesh(GroundMeshId mesh);

@@ -61,6 +61,9 @@ exit code for automated runs. A damaged settings file is reported and defaults a
 - **Terrain** is drawn from the tiles `TerrainStreamer` delivers and the pavement of all airports, both owned by
   `game/landscape`. Vertex colours say what covers the ground; `shaders/terrain.mat` turns that into colour. Runways and
   wheels use the same heights: `world/field_frame` turns runway axes to the Earth, `TerrainSurface` answers the wheels.
+- **Scenery** (`world/scenery`) is one mesh for each tile of the three finest levels, made with the tile on its worker thread and drawn
+  with `shaders/scenery.mat`. Low shows the finest level (to about 2 km), balanced two (4 km), high three (7 km) and shadows. Nothing
+  in `simulation/` knows of it.
 - **The map tablet** (`game/map_tablet`, `game/chart`) is painted on the processor too. The relief is computed for 3 ms per
   frame until the fine picture is ready, with a coarse one of the whole world in the meantime. The case, the lines of text
   and each aircraft are pictures of their own, so in steady flight only the small ones are painted, five times a second.

@@ -27,6 +27,13 @@ On a cloud machine with four cores and a software Vulkan driver, 1280x800, balan
 clouds, 910 to 1,130 ms without. Only the ratio means anything, and a real graphics processor may weigh it differently. Not
 measured on one yet.
 
+## Scenery
+
+On the same machine, in five views from 60 to 600 m above the ground, trees and houses made a frame longer by 5 to 21% at balanced,
+2 to 28% at low and 15 to 40% at high, where they throw shadows. The largest share is in the view along a wood. Building a tile
+takes 6.1 ms instead of 2.4 ms on a worker thread. A tile of the finest level has 26,000 triangles on average around the first
+airport and 59,000 at most. Not measured on a real graphics processor yet.
+
 ## Frame pacing
 
 Windowed Metal presentation did not wait for the display here (90 to 110 fps on 60 Hz). The cause was not found. The main

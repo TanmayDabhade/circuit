@@ -15,8 +15,10 @@ namespace circuit::world {
 using MapPositionKm = glm::dvec2;
 
 inline constexpr MapPositionKm kMapSizeKm{1024.0, 896.0};
+/// The highest of the small hills.
+inline constexpr double kHillsM = 80.0;
 /// No ground is higher: mountains have a base of 600 m, a relief of 1,800 m and a shore of 2.5 m.
-inline constexpr double kHighestGroundM = 2402.5;
+inline constexpr double kHighestGroundM = 2402.5 + kHillsM;
 
 MapPositionKm map_from_geodetic(const simulation::GeodeticPosition& position);
 simulation::GeodeticPosition geodetic_from_map(const MapPositionKm& position, double height_m);
@@ -36,6 +38,7 @@ struct Airfield {
 
 struct TerrainSample {
     double height_m = 0.0; ///< Above mean sea level. 0 on water.
+    double hills_m = 0.0;  ///< The part of it that the reference simulator does not have.
     bool water = false;
     double forest = 0.0; ///< 0 to 1.
     double desert = 0.0; ///< 0 to 1.

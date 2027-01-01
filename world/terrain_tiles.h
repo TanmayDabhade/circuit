@@ -43,6 +43,7 @@ struct TerrainTile {
     /// continue across tiles. Colours say what covers the ground, each from none to all: forest (red), sand
     /// (green), snow (blue), water (alpha).
     core::MeshData mesh;
+    core::MeshData scenery; ///< What stands on it, from build_scenery(). Empty for coarse tiles.
 };
 
 /// Safe to call from several threads at once.
