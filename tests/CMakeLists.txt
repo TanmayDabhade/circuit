@@ -12,6 +12,7 @@ target_sources(circuit_tests PRIVATE test_flight_cameras.cpp)
 target_sources(circuit_tests PRIVATE test_flight_rules.cpp test_flight_sound.cpp test_callouts.cpp test_guidance.cpp test_tower.cpp)
 target_sources(circuit_tests PRIVATE test_flight_start.cpp)
 target_sources(circuit_tests PRIVATE test_input_replay.cpp)
+target_sources(circuit_tests PRIVATE report_assertions.cpp)
 target_sources(circuit_tests PRIVATE test_clouds.cpp test_sky.cpp)
 target_sources(circuit_tests PRIVATE test_simulation_atmosphere.cpp)
 target_sources(circuit_tests PRIVATE test_simulation_aero.cpp)
@@ -24,7 +25,8 @@ target_sources(circuit_tests PRIVATE test_simulation_ground_reaction.cpp)
 
 # Each Catch2 test case becomes a CTest test, found by asking the built binary.
 include(Catch)
-catch_discover_tests(circuit_tests)
+# The slowest takes about a minute with the sanitizers. Without a limit, one that hangs blocks a build server for hours.
+catch_discover_tests(circuit_tests PROPERTIES TIMEOUT 600)
 
 add_test(NAME "Simulation includes only the standard library and glm"
     COMMAND "${CMAKE_COMMAND}" "-DSOURCE_DIR=${PROJECT_SOURCE_DIR}" -P "${CMAKE_CURRENT_SOURCE_DIR}/CheckSimulationIncludes.cmake")
