@@ -6,12 +6,19 @@
 
 #include <glm/mat4x4.hpp>
 #include <glm/vec2.hpp>
+#include <glm/vec3.hpp>
 #include <span>
 
 namespace circuit::game {
 
 /// Half the distance between the middles of the rudder pedals.
 inline constexpr double kPedalApartM = 0.23;
+// What cockpit_part_pose() turns the stick and the pedals about, and where the end of the gear handle is from
+// its hinge. A cockpit with shapes of its own builds them around these. Estimated.
+inline constexpr glm::dvec3 kStickPivotM{0.2965, 0.545, -3.205};
+inline constexpr double kPedalPivotHeightM = 0.33;
+inline constexpr double kPedalForwardM = -3.83;
+inline constexpr double kGearHandleReachM = 0.085;
 
 /// One thing on a panel that does not move. Movable ones are in cockpit_switches().
 void add_static_item(SolidBuilder& solid, const glm::dmat4& surface, const CockpitItem& item);

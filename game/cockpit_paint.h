@@ -24,6 +24,8 @@ inline constexpr Paint kStrap{0.085, 0.092, 0.070, 0.0, Finish::kCloth};
 inline constexpr Paint kHose{0.06, 0.07, 0.045, 0.0, Finish::kCloth};
 inline constexpr Paint kYellow{0.75, 0.45, 0.02, 0.0};
 inline constexpr Paint kRed{0.55, 0.02, 0.015, 0.0};
+/// Covers over switches: paler than a lamp, as they are moulded.
+inline constexpr Paint kCoverRed{0.62, 0.030, 0.022, 0.0, Finish::kPolymer};
 inline constexpr Paint kWhite{0.80, 0.80, 0.78, 0.0};
 inline constexpr Paint kLettering{0.78, 0.80, 0.78, kLetteringGlow, Finish::kFlat};
 

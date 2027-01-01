@@ -30,13 +30,14 @@ enum class Kind : std::uint8_t {
     kColumnText,   ///< Letters below each other.
     kToggle,       ///< `width_mm` is the nut's diameter, `height_mm` the position: 1 up, 0 centre, -1 down.
     kKnob,         ///< `width_mm` is the diameter, `height_mm` where it points, in degrees clockwise from up.
+                   ///< With a colour it is a bar to grip, of that colour.
     kButton,       ///< Round, `width_mm` is the diameter.
     kLegendButton, ///< Round with a legend.
-    kLegendKey,    ///< Rectangular with a legend.
+    kLegendKey,    ///< Rectangular with a legend. With a colour that is its face.
     kLamp,         ///< Rectangular light with a legend that shows when it is lit.
     kRoundLamp,
     kWindow,     ///< Dark glass over a display.
-    kCounter,    ///< Dark window with a frame.
+    kCounter,    ///< Dark window with a frame, and its text in its colour.
     kThumbwheel, ///< Turns about the short side.
     kHazard,     ///< Black and yellow stripes.
     kWireGuard,
@@ -44,6 +45,8 @@ enum class Kind : std::uint8_t {
     kCard,        ///< Pale card to write on.
     kLever,       ///< Flat coloured lever.
     kTouchKey,    ///< A field of a touch display with its word.
+    kGuarded,     ///< A switch under a red cover, which a click lifts.
+    kRocker,      ///< Pressed at its upper or lower end: brighter and darker.
 };
 
 /// One thing on a panel. Lengths are millimetres in the surface: x to the right and y up as the pilot sees

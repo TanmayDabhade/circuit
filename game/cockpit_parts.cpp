@@ -18,12 +18,8 @@ namespace {
 
 // Estimates, as no source gives them: docs/reference/F16C_COCKPIT.md.
 constexpr double kMetersPerMillimeter = 0.001;
-constexpr glm::dvec3 kStickPivotM{0.2965, 0.545, -3.205};
 constexpr double kThrottleTravelM = 0.16;
 constexpr double kPedalTravelM = 0.025; ///< Each way.
-constexpr double kPedalForwardM = -3.83;
-constexpr double kPedalPivotHeightM = 0.33;
-constexpr double kGearHandleReachM = 0.085;
 const double kGearHandleSwingRad = glm::radians(23.0);
 
 glm::dmat4 at_point(const glm::dvec3& point) {
@@ -475,10 +471,10 @@ std::optional<CockpitTarget> cockpit_target(const CockpitDesign& design, const g
             continue;
         }
         const double miss = glm::distance(eye_m + direction * distance, center);
-        const double wide =
-            item.kind == Kind::kLegendKey || item.kind == Kind::kThumbwheel || item.kind == Kind::kTouchKey
-                ? std::min(item.width_mm, item.height_mm)
-                : item.width_mm;
+        const double wide = item.kind == Kind::kLegendKey || item.kind == Kind::kThumbwheel ||
+                                    item.kind == Kind::kTouchKey || item.kind == Kind::kRocker
+                                ? std::min(item.width_mm, item.height_mm)
+                                : item.width_mm;
         const double reach = std::max(wide / 2.0, 7.0) * kMetersPerMillimeter;
         if (miss > reach) {
             continue;

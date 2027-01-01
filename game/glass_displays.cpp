@@ -1,6 +1,7 @@
 #include "game/glass_displays.h"
 
 #include "game/cockpit_displays.h"
+#include "game/glass_pen.h"
 #include "game/text_canvas.h"
 
 #include <algorithm>
@@ -15,119 +16,6 @@
 
 namespace circuit::game {
 namespace {
-
-constexpr TextColor kBackground{0.010F, 0.014F, 0.020F, 1.0F};
-constexpr TextColor kGreen{0.30F, 0.95F, 0.42F, 1.0F};
-constexpr TextColor kDim{0.32F, 0.52F, 0.58F, 1.0F};
-constexpr TextColor kCyan{0.35F, 0.85F, 0.98F, 1.0F};
-constexpr TextColor kInk{0.88F, 0.91F, 0.92F, 1.0F};
-constexpr TextColor kAmber{1.0F, 0.72F, 0.15F, 1.0F};
-constexpr TextColor kAlarm{1.0F, 0.28F, 0.20F, 1.0F};
-constexpr TextColor kSky{0.10F, 0.33F, 0.62F, 1.0F};
-constexpr TextColor kEarth{0.34F, 0.22F, 0.12F, 1.0F};
-constexpr TextColor kBox{0.02F, 0.03F, 0.04F, 1.0F};
-constexpr double kMetersPerMile = 1852.0;
-
-/// Draws in units of a hundredth of the display's height, from its middle: x right, y down.
-class Pen {
-public:
-    Pen(TextCanvas& canvas, const GlassDisplay& display)
-        : canvas_(&canvas), from_(display.sheet_from), size_(display.sheet_size), unit_(size_.y / 100.0F) {}
-
-    float half_width() const { return size_.x / size_.y * 50.0F; }
-    void line(glm::vec2 from, glm::vec2 to, const TextColor& color, float width = 0.55F) {
-        // Nothing may reach the neighbour on the sheet.
-        const glm::vec2 edge(half_width() - 1.0F, 49.0F);
-        if (clip(from, to, edge)) {
-            canvas_->line(at(from), at(to), std::max(width * unit_, 1.2F), color);
-        }
-    }
-    void fill(glm::vec2 from, glm::vec2 to, const TextColor& color) {
-        const glm::vec2 edge(half_width(), 50.0F);
-        from = glm::clamp(from, -edge, edge);
-        to = glm::clamp(to, -edge, edge);
-        if (to.x > from.x && to.y > from.y) {
-            canvas_->fill(at(from), at(to), color);
-        }
-    }
-    void text(glm::vec2 middle, float capital, std::string_view text, const TextColor& color) {
-        const float width = text_width_px(text, capital * unit_);
-        canvas_->write(at(middle) - glm::vec2(width, capital * unit_) / 2.0F, capital * unit_, text, color);
-    }
-    void left(glm::vec2 left_middle, float capital, std::string_view text, const TextColor& color) {
-        canvas_->write(at(left_middle) - glm::vec2(0.0F, capital * unit_ / 2.0F), capital * unit_, text,
-                       color);
-    }
-    void right(glm::vec2 right_middle, float capital, std::string_view text, const TextColor& color) {
-        left(right_middle - glm::vec2(text_width_px(text, capital * unit_) / unit_, 0.0F), capital, text,
-             color);
-    }
-    void boxed(glm::vec2 middle, glm::vec2 half, float capital, std::string_view words,
-               const TextColor& color) {
-        fill(middle - half, middle + half, kBox);
-        const glm::vec2 other(half.x, -half.y);
-        line(middle - half, middle + other, color);
-        line(middle + other, middle + half, color);
-        line(middle + half, middle - other, color);
-        line(middle - other, middle - half, color);
-        text(middle, capital, words, color);
-    }
-    void circle(glm::vec2 middle, float radius, const TextColor& color) {
-        canvas_->circle(at(middle), radius * unit_, 1.2F, color);
-    }
-    /// One row of pixels after another: `split` gives the place across where the colour changes.
-    template <typename Paint> void rows(float top, float bottom, Paint&& paint) {
-        const float step = 1.0F / unit_;
-        const int count = static_cast<int>(std::ceil((bottom - top) / step));
-        for (int row = 0; row < count; ++row) {
-            const float y = top + static_cast<float>(row) * step;
-            paint(y, y + step);
-        }
-    }
-
-private:
-    glm::vec2 at(glm::vec2 point) const { return from_ + size_ / 2.0F + point * unit_; }
-    static bool clip(glm::vec2& from, glm::vec2& to, glm::vec2 edge) {
-        const glm::vec2 way = to - from;
-        float first = 0.0F;
-        float last = 1.0F;
-        for (int axis = 0; axis < 2; ++axis) {
-            for (const float side : {-1.0F, 1.0F}) {
-                const float room = edge[axis] - side * from[axis];
-                const float speed = side * way[axis];
-                if (std::abs(speed) < 1e-6F) {
-                    if (room < 0.0F) {
-                        return false;
-                    }
-                } else if (speed > 0.0F) {
-                    last = std::min(last, room / speed);
-                } else {
-                    first = std::max(first, room / speed);
-                }
-            }
-        }
-        if (first > last) {
-            return false;
-        }
-        to = from + way * last;
-        from += way * first;
-        return true;
-    }
-
-    TextCanvas* canvas_;
-    glm::vec2 from_;
-    glm::vec2 size_;
-    float unit_;
-};
-
-std::string heading_text(double heading_rad) {
-    const long degrees = (std::lround(glm::degrees(heading_rad)) % 360 + 360) % 360;
-    return std::format("{:03}", degrees == 0 ? 360 : degrees);
-}
-
-glm::vec2 on_rose(float radius, double angle_rad) {
-    return radius * glm::vec2(std::sin(angle_rad), -std::cos(angle_rad));
-}
 
 void draw_attitude(Pen& pen, const CockpitReadings& r) {
     constexpr float kUnitsPerDegree = 2.0F;
@@ -283,8 +171,49 @@ void draw_stores(Pen& pen, const CockpitReadings& r) {
              std::format("GROSS {:.0f} LB", std::round(r.gross_weight_lb / 100.0) * 100.0), kCyan);
 }
 
+/// Three round dials above and two below, for an aircraft with one engine.
+void draw_engine_dials(Pen& pen, const CockpitReadings& r) {
+    struct Dial {
+        std::string_view name;
+        glm::vec2 middle;
+        double value;
+        double full;
+        bool high;
+    };
+    const float apart = pen.half_width() * 0.63F;
+    const std::array<Dial, 5> dials{{
+        {"RPM %", {-apart, -18.0F}, r.engine_rpm_percent, 110.0, false},
+        {"TEMP C", {0.0F, -18.0F}, r.turbine_temperature_c, 1100.0, r.turbine_temperature_c > 1050.0},
+        {"NOZZLE %", {apart, -18.0F}, r.nozzle_percent, 100.0, false},
+        {"FLOW PPH", {-apart, 22.0F}, std::round(r.fuel_flow_pph / 100.0) * 100.0, 60'000.0, false},
+        {"OIL PSI", {0.0F, 22.0F}, r.oil_pressure_psi, 100.0, false},
+    }};
+    constexpr float kRadius = 11.0F;
+    constexpr double kFrom = -2.35; // The scale is open at the lower left, where the number stands.
+    constexpr double kTo = 1.57;
+    for (const Dial& dial : dials) {
+        const TextColor& color = dial.high ? kAmber : kGreen;
+        const double end = std::lerp(kFrom, kTo, std::clamp(dial.value / dial.full, 0.0, 1.0));
+        constexpr int kPieces = 24;
+        for (int i = 0; i < kPieces; ++i) {
+            const double a = std::lerp(kFrom, kTo, static_cast<double>(i) / kPieces);
+            const double b = std::lerp(kFrom, kTo, static_cast<double>(i + 1) / kPieces);
+            pen.line(dial.middle + on_rose(kRadius, a), dial.middle + on_rose(kRadius, b), color, 0.5F);
+        }
+        pen.line(dial.middle, dial.middle + on_rose(kRadius - 1.5F, end), color, 1.0F);
+        pen.text(dial.middle + glm::vec2(0.0F, -15.5F), 4.2F, std::format("{:.0f}", dial.value), color);
+        pen.text(dial.middle + glm::vec2(0.0F, 15.5F), 3.4F, dial.name, kCyan);
+    }
+    const bool runs = r.engine_rpm_percent > 0.0;
+    pen.boxed({apart, 22.0F}, {13.5F, 5.0F}, 3.2F, runs ? "NO FAULTS" : "FLAMEOUT", runs ? kGreen : kAlarm);
+}
+
 void draw_engines(Pen& pen, const CockpitReadings& r, int engines) {
     pen.text({0.0F, -45.0F}, 4.6F, engines > 1 ? "ENGINES" : "ENGINE", kGreen);
+    if (engines == 1) {
+        draw_engine_dials(pen, r);
+        return;
+    }
     struct Row {
         std::string_view name;
         std::string value;
@@ -300,28 +229,20 @@ void draw_engines(Pen& pen, const CockpitReadings& r, int engines) {
         {"NOZZLE %", std::format("{:.0f}", r.nozzle_percent), r.nozzle_percent / 100.0, false},
         {"OIL PSI", std::format("{:.0f}", r.oil_pressure_psi), r.oil_pressure_psi / 100.0, false},
     }};
-    const float half_bar = pen.half_width() * (engines > 1 ? 0.30F : 0.45F);
+    const float half_bar = pen.half_width() * 0.30F;
     for (std::size_t i = 0; i < rows.size(); ++i) {
         const Row& row = rows.at(i);
         const float y = -33.0F + 15.5F * static_cast<float>(i);
-        if (engines == 1) { // The name and its value are side by side over the bar.
-            pen.left({-half_bar, y + 3.6F}, 3.4F, row.name, kInk);
-            pen.right({half_bar, y + 3.2F}, 4.6F, row.value, row.high ? kAmber : kGreen);
-        } else {
-            pen.text({0.0F, y}, 3.4F, row.name, kInk);
-        }
+        pen.text({0.0F, y}, 3.4F, row.name, kInk);
         for (int engine = 0; engine < engines; ++engine) {
-            const float middle = engines == 1 ? 0.0F : (engine == 0 ? -0.55F : 0.55F) * pen.half_width();
+            const float middle = (engine == 0 ? -0.55F : 0.55F) * pen.half_width();
             const TextColor& color = row.high ? kAmber : kGreen;
-            const float value_y = engines == 1 ? y + 4.8F : y;
-            if (engines > 1) {
-                pen.text({middle, value_y}, 4.6F, row.value, color);
-            }
-            pen.fill({middle - half_bar, value_y + 4.0F}, {middle + half_bar, value_y + 6.4F}, kBox);
+            pen.text({middle, y}, 4.6F, row.value, color);
+            pen.fill({middle - half_bar, y + 4.0F}, {middle + half_bar, y + 6.4F}, kBox);
             pen.fill(
-                {middle - half_bar, value_y + 4.0F},
+                {middle - half_bar, y + 4.0F},
                 {middle - half_bar + 2.0F * half_bar * static_cast<float>(std::clamp(row.part, 0.0, 1.0)),
-                 value_y + 6.4F},
+                 y + 6.4F},
                 color);
         }
     }
@@ -558,6 +479,18 @@ core::Image glass_pictures(std::span<const GlassDisplay> displays, glm::uvec2 sh
         case GlassPage::kStandby:
             draw_standby(pen, readings);
             break;
+        case GlassPage::kStatusStrip:
+        case GlassPage::kFlightControls:
+        case GlassPage::kNavigation:
+        case GlassPage::kSmallAttitude:
+        case GlassPage::kSmallEngine:
+        case GlassPage::kSmallStores:
+        case GlassPage::kSmallFuel:
+            draw_small_page(pen, static_cast<GlassPage>(pages[i]), readings, local_time_h);
+            break;
+        }
+        if (displays[i].framed) {
+            pen.frame(kPortalLine);
         }
     }
     return canvas.image();

@@ -231,6 +231,9 @@ TEST_CASE("The grips have the size of a hand", "[cockpit]") {
     CHECK_THAT(size_of([](SolidBuilder& s) { game::add_stick_grip(s); }).y, WithinRel(0.19, 0.1));
     CHECK_THAT(size_of([](SolidBuilder& s) { game::add_single_throttle(s); }, 0.06).x, WithinRel(0.175, 0.1));
     CHECK_THAT(size_of([](SolidBuilder& s) { game::add_twin_throttles(s, 0.046); }).y, WithinRel(0.125, 0.1));
+    // Those of the F-35, against the switches around them: docs/reference/F35A.md.
+    CHECK_THAT(size_of([](SolidBuilder& s) { game::add_square_stick_grip(s); }).y, WithinRel(0.19, 0.1));
+    CHECK_THAT(size_of([](SolidBuilder& s) { game::add_sliding_throttle(s); }, 0.02).z, WithinRel(0.13, 0.1));
 }
 
 TEST_CASE("The throttle touches nothing on its way, with room for the hand beside it", "[cockpit]") {
@@ -470,6 +473,26 @@ TEST_CASE("A switch moves when it is clicked", "[cockpit]") {
         after.held = index;
         CHECK(game::cockpit_switches(game::f16c_cockpit(), after).positions != old_mesh.positions);
     }
+}
+
+TEST_CASE("A red cover stays open and a rocker springs back", "[cockpit]") {
+    const game::CockpitDesign& design = game::cockpit_design("f35a");
+    const game::SwitchPositions before = game::untouched(design);
+    const auto old_mesh = game::cockpit_switches(design, before).positions;
+    const auto clicked = [&](Kind kind, bool held) {
+        const auto item = std::ranges::find(design.items, kind, &game::CockpitItem::kind);
+        REQUIRE(item != design.items.end());
+        game::SwitchPositions after = before;
+        const auto index = static_cast<std::size_t>(item - design.items.begin());
+        ++after.clicks.at(index);
+        if (held) {
+            after.held = index;
+        }
+        return game::cockpit_switches(design, after).positions;
+    };
+    CHECK(clicked(Kind::kGuarded, false) != old_mesh);
+    CHECK(clicked(Kind::kRocker, true) != old_mesh);
+    CHECK(clicked(Kind::kRocker, false) == old_mesh);
 }
 
 TEST_CASE("The pilot can see and reach every control", "[cockpit]") {

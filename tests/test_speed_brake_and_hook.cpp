@@ -246,7 +246,9 @@ TEST_CASE("Every jet has one switch for its hook", "[cockpit][fleet]") {
         const auto& design = game::cockpit_design(id);
         const auto item = game::hook_switch(design);
         REQUIRE(item);
-        CHECK(design.items[*item].kind == game::Kind::kToggle);
+        // That of the F-35A is a button, as in the real one.
+        CHECK(design.items[*item].kind ==
+              (std::string_view(id) == "f35a" ? game::Kind::kLegendKey : game::Kind::kToggle));
     }
 }
 

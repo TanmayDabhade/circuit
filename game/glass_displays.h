@@ -30,6 +30,14 @@ enum class GlassPage : std::uint8_t {
     kRadios,
     kEngineFuel, ///< Both engines, fuel and the clock in digits.
     kStandby,    ///< Airspeed, attitude and altitude as round instruments. Three times as wide as high.
+    // Of a display that is divided into parts.
+    kStatusStrip, ///< The most important of everything, along the upper edge.
+    kFlightControls,
+    kNavigation,
+    kSmallAttitude,
+    kSmallEngine,
+    kSmallStores,
+    kSmallFuel,
 };
 /// Those that the keys under a display choose, with the word on the key.
 inline constexpr std::array<std::string_view, 5> kPageKeys{"ATT", "SIT", "SMS", "ENG", "FUEL"};
@@ -41,7 +49,8 @@ struct GlassDisplay {
     glm::uvec2 sheet_from; ///< Its place on the picture that all displays share.
     glm::uvec2 sheet_size;
     GlassPage first_page;
-    bool has_keys; ///< Twenty keys around it.
+    bool has_keys;       ///< Twenty keys around it.
+    bool framed = false; ///< A thin line around it: it is a part of a larger display.
 };
 
 /// The frame of a display with its keys, five on each side. Those below choose the page and are added to

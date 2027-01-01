@@ -8,6 +8,7 @@ add_library(circuit_game_logic STATIC
     cockpit_f18c.cpp
     cockpit_f22a.cpp
     cockpit_f35a.cpp
+    cockpit_f35a_shapes.cpp
     cockpit_layout.cpp
     cockpit_grips.cpp
     cockpit_light.cpp
@@ -29,6 +30,7 @@ add_library(circuit_game_logic STATIC
     flight_start.cpp
     flight_step.cpp
     glass_displays.cpp
+    glass_small_pages.cpp
     hud.cpp
     detail_level.cpp
     menu.cpp
