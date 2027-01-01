@@ -359,6 +359,50 @@ void add_twin_throttles(SolidBuilder& solid, double apart_m) {
     }
 }
 
+void add_slab_throttles(SolidBuilder& solid, double apart_m) {
+    const double half = apart_m / 2.0;
+    const double side_m = half - 0.0010;
+    for (const double side : {-1.0, 1.0}) {
+        within(solid, glm::translate(glm::dmat4(1.0), glm::dvec3(side * half, 0.0, 0.0)), [&] {
+            solid.loft({across(-0.004, 0.0, 0.0055, 0.0200, 5.0), across(0.024, 0.0, 0.0055, 0.0200, 5.0)},
+                       kSteel, 2, 24);
+            // Seen from the side: flat below, round over the knuckles, and steep in front.
+            solid.loft({across(0.0170, 0.001, side_m * 0.86, 0.0400, 9.0),
+                        across(0.0200, 0.001, side_m, 0.0450, 9.0),
+                        across(0.0450, -0.001, side_m, 0.0470, 8.0),
+                        across(0.0640, -0.003, side_m, 0.0440, 7.0),
+                        across(0.0780, -0.006, side_m * 0.98, 0.0370, 6.0),
+                        across(0.0860, -0.009, side_m * 0.90, 0.0270, 5.0),
+                        across(0.0885, -0.010, side_m * 0.70, 0.0150, 4.0)},
+                       kMattGrip, 4, 44);
+            // A groove that the finger finds, along the top.
+            solid.loft({{{0.0, 0.0868, 0.0160}, {side_m * 0.34, 0.0, 0.0}, {0.0, 0.0016, 0.0}, 4.0},
+                        {{0.0, 0.0898, 0.0000}, {side_m * 0.34, 0.0, 0.0}, {0.0, 0.0016, 0.0}, 4.0},
+                        {{0.0, 0.0880, -0.0260}, {side_m * 0.34, 0.0, 0.0}, {0.0, 0.0016, 0.0}, 4.0}},
+                       kDarkKnob, 4, 16);
+            within(solid, facing({0.0, 0.0480, 0.0462}, {0.0, 0.05, 1.0}), [&] { add_screw(solid, 0.0024); });
+        });
+    }
+    // Under the thumb at the inner side of the right one.
+    const double inner = 2.0 * half - 0.0010;
+    within(solid, facing({inner, 0.0620, -0.0260}, {1.0, 0.10, 0.0}), [&] { add_castle_hat(solid, 0.0072); });
+    within(solid, facing({inner, 0.0620, -0.0040}, {1.0, 0.10, 0.0}),
+           [&] { add_ringed_hat(solid, 0.0088, kDarkKnob); });
+    within(solid, facing({inner, 0.0600, 0.0180}, {1.0, 0.10, 0.0}),
+           [&] { add_ribbed_knob(solid, 0.0066, 0.0080, 10, kDarkKnob); });
+    within(solid, facing({inner, 0.0400, -0.0140}, {1.0, 0.0, 0.0}),
+           [&] { add_push_button(solid, 0.0044, 0.0050, kCollar); });
+    within(solid, facing({inner, 0.0400, 0.0080}, {1.0, 0.0, 0.0}),
+           [&] { add_push_button(solid, 0.0044, 0.0050, kCollar); });
+    // A wheel at the rear of the right one, and a knob in front of each for the fingers.
+    within(solid, facing({half, 0.0700, 0.0395}, {0.0, 0.45, 0.89}),
+           [&] { add_ribbed_knob(solid, 0.0110, 0.0085, 16, kDarkKnob); });
+    for (const double x : {-half, half}) {
+        within(solid, facing({x, 0.0560, -0.0470}, {0.0, 0.10, -1.0}),
+               [&] { add_ribbed_knob(solid, 0.0068, 0.0070, 9, kDarkKnob); });
+    }
+}
+
 void add_sliding_throttle(SolidBuilder& solid) {
     // The stem in the slot, and the hull: widest low down, with a ridge along its outer side, falling away to
     // the rear and drawn up in front.

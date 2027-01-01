@@ -113,6 +113,9 @@ Version 0.0.1 is not tagged or released. It waits for validation on Windows.
 
 ### Changed
 
+- The cockpit of the F-22A is built anew after pictures of the real layout: nearly black, a wide control panel under an arched glass frame,
+  two square throttles beside the seat with fuel and light switches outside them, a striped frame around the gear handle, radios and
+  oxygen beside the stick, and beams with large holes along the sides.
 - The cockpit of the F-35A is built anew after photographs of the real one: light grey panels, one wide display with a strip along its
   top, four pages and eight small ones, backup instrument and radios between the knees, sloping panels with gear handle, hook
   button and jettison selector, a sliding throttle, its own stick, open pedals and the US16E seat. Red covers lift when clicked.
