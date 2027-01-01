@@ -7,6 +7,7 @@ namespace circuit::game {
 
 /// Everything that hangs on an F-16C, with its launchers and racks, as one mesh in body axes for
 /// shaders/cockpit.mat. The pylons belong to the 3D model.
+core::MeshData missile_mesh(const aircraft::StoreType& type);
 core::MeshData store_mesh(const aircraft::Loadout& loadout);
 
 } // namespace circuit::game

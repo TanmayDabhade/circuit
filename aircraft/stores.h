@@ -114,6 +114,11 @@ public:
     /// The next choice that the station can carry, before the first comes the last.
     void cycle(Station station, int direction);
 
+    /// Fit describes the installed rack. Remaining counts exclude launched rounds.
+    int remaining(Station station) const {
+        return at(station).count - released_.at(static_cast<std::size_t>(station));
+    }
+    bool release_missile(Station station);
     int count(std::string_view type_name) const;
     double mass_kg() const; ///< With racks, without fuel.
     double fuel_kg() const; ///< In external tanks.
@@ -127,6 +132,7 @@ public:
     bool operator==(const Loadout&) const = default;
 
 private:
+    std::array<int, kStationCount> released_{};
     const Carriage* carriage_; ///< One of a fixed few, never null.
     std::array<std::size_t, kStationCount> fits_{};
 };

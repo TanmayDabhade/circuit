@@ -35,6 +35,10 @@ public:
 
     void set(const SoundState& state);
 
+    /// Trigger a short acquisition tone or a launch transient from the main thread.
+    void acquired() { acquisitions_.fetch_add(1, std::memory_order_relaxed); }
+    void launched() { launches_.fetch_add(1, std::memory_order_relaxed); }
+
     /// The radio opens for a message. For the main thread.
     void open_radio() { radio_calls_.fetch_add(1, std::memory_order_relaxed); }
 
@@ -52,7 +56,12 @@ private:
     std::array<std::atomic<float>, kInputs> wanted_{};
     std::atomic<std::uint32_t> radio_calls_{0};
 
+    std::atomic<std::uint32_t> acquisitions_{0}, launches_{0};
     // From here on only the audio thread.
+    std::uint32_t acquired_heard_ = 0, launched_heard_ = 0;
+    int chirp_left_ = 0, launch_left_ = 0;
+    float jet_low_ = 0, jet_noise_ = 0;
+    float chirp_phase_ = 0;
     std::array<float, kInputs> now_{}; ///< Follows wanted_ gradually.
     std::uint32_t random_ = 0x9E3779B9U;
     float shaft_ = 0.0F; ///< Phase in turns.

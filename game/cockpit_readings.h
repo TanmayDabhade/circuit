@@ -71,6 +71,7 @@ struct CockpitReadings {
     /// Of the aircraft over the ground, in body axes.
     glm::dvec3 velocity_body_m_s{0.0, 0.0, 0.0};
     HandPositions hands;
+    bool armed = false;
     aircraft::Loadout loadout;
     std::optional<RunwaySight> runway; ///< Shown in the air.
     double gross_weight_lb = 0.0;

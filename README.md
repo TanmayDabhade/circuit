@@ -10,7 +10,20 @@ reach full throttle, then hold **Down Arrow** to pull back. The nose rises as ai
 Press `8` to return to chase view. `Circuit --airport BSTR --start air` skips the launch screen and begins in level
 flight, `--start stand` on the apron.
 `--loadout lgb` hangs laser-guided bombs under the F-16C and `--loadout dogfight` eight Sidewinders and two tanks;
-`--aircraft f22a` takes the F-22A, whose weapon bays open on `O`, `--aircraft f18c` the F/A-18C, `--aircraft f35a` the F-35A, which has weapon bays too, and `--aircraft f15e` the F-15E. `--help` lists the others. Weapons weigh and drag, but cannot be released yet.
+`--aircraft f22a` takes the F-22A, whose weapon bays open on `O`, `--aircraft f18c` the F/A-18C, `--aircraft f35a` the F-35A, which has weapon bays too, and `--aircraft f15e` the F-15E. `--help` lists the others. The air-to-air stores can be fired in a solo training encounter.
+
+### Air combat
+
+Start in the air with `--aircraft f16c --loadout dca --start air` or take off with missiles fitted.
+Click **MASTER ARM** or press **U** to arm and start a training pass. The opposing jet weaves ahead. Find it on the map as
+BANDIT or follow the amber brackets. **I** cycles stations. Open internal bays with **O**.
+Keep the target ahead until the green circle and acquisition tone, then press **Space** once.
+Keep tracking for radar shots. Infrared shots are autonomous after launch. A flash confirms a hit.
+The next opponent arrives after a short delay. **U** ends the encounter. Restart to reload.
+
+Gamepad D-pad left arms, D-pad right cycles and Back fires. On a joystick use buttons 5, 6 and 7.
+The game uses fictional lock windows, scripted targets and animated missile flight. One missile can
+be in flight at a time. Ground weapons remain captive. Recording and replay disable combat.
 
 | Platform | Status |
 | --- | --- |

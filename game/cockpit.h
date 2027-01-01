@@ -22,6 +22,7 @@ public:
 
     /// The aircraft is too small on the screen for anybody to see its cockpit, or it is large enough again.
     void set_visible(bool visible);
+    core::Result<void> show_arm(bool armed);
     /// Once per drawn frame. `body_from_eye` is the pilot's eye, looking to -z, or nothing if the view is
     /// from outside, where the head-up display cannot be read. `elapsed_s` moves the switches and paces the
     /// displays.

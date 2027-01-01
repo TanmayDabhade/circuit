@@ -71,18 +71,18 @@ void draw_formats(TextCanvas& canvas, glm::vec2 from, std::string_view selected)
 }
 
 /// The inventory of the stores management set: stations as they are seen from behind, tips at the bottom.
-/// Nothing can be released yet, so the master arm switch stays at SAFE.
 void draw_stores(TextCanvas& canvas, glm::vec2 from, const CockpitReadings& r) {
     using aircraft::Station;
     centered(canvas, from + glm::vec2(70.0F, 26.0F), 14.0F, "SMS", kGreen);
     centered(canvas, from + glm::vec2(131.0F, 26.0F), 14.0F, "INV", kGreen);
     centered(canvas, from + glm::vec2(314.0F, 26.0F), 14.0F, r.loadout.category_three() ? "CAT III" : "CAT I",
              kGreen);
-    centered(canvas, from + glm::vec2(192.0F, 26.0F), 14.0F, "SAFE", kGreen);
+    centered(canvas, from + glm::vec2(192.0F, 26.0F), 14.0F, r.armed ? "ARM" : "SAFE", kGreen);
     const auto entry = [&](Station station, glm::vec2 middle) {
         const aircraft::StoreFit& fit = r.loadout.at(station);
-        const bool empty = fit.type == nullptr;
-        centered(canvas, middle, 13.0F, empty ? "-----" : std::format("{} {}", fit.count, fit.type->name),
+        const bool empty = r.loadout.remaining(station) == 0;
+        centered(canvas, middle, 13.0F,
+                 empty ? "-----" : std::format("{} {}", r.loadout.remaining(station), fit.type->name),
                  empty ? kDimGreen : kGreen);
         if (!fit.rack.empty()) {
             centered(canvas, middle + glm::vec2(0.0F, 18.0F), 11.0F, std::format("1 {}", fit.rack),

@@ -601,6 +601,7 @@ void Loadout::set(Station station, const StoreFit& fit) {
     if ((fit.stations & on({station})) != 0) {
         const auto found = std::ranges::find(carriage_->fits, fit.code, &StoreFit::code);
         if (found != carriage_->fits.end()) {
+            released_.at(static_cast<std::size_t>(station)) = 0;
             fits_.at(static_cast<std::size_t>(station)) =
                 static_cast<std::size_t>(found - carriage_->fits.begin());
         }
@@ -609,35 +610,46 @@ void Loadout::set(Station station, const StoreFit& fit) {
 
 void Loadout::cycle(Station station, int direction) {
     const std::span<const StoreFit> fits = carriage_->fits;
+    released_.at(static_cast<std::size_t>(station)) = 0;
     std::size_t& fit = fits_.at(static_cast<std::size_t>(station));
     do {
         fit = (fit + (direction > 0 ? 1 : fits.size() - 1)) % fits.size();
     } while ((fits[fit].stations & on({station})) == 0);
 }
 
+bool Loadout::release_missile(Station station) {
+    const auto* type = at(station).type;
+    if (!type || type->role != StoreRole::kAirToAir || remaining(station) <= 0)
+        return false;
+    ++released_.at(static_cast<std::size_t>(station));
+    return true;
+}
+
 int Loadout::count(std::string_view type_name) const {
     int total = 0;
-    for (const std::size_t index : fits_) {
-        const StoreFit& fit = carriage_->fits[index];
-        total += fit.type != nullptr && fit.type->name == type_name ? fit.count : 0;
+    for (std::size_t i = 0; i < station_count(); ++i) {
+        const StoreFit& fit = carriage_->fits[fits_.at(i)];
+        total += fit.type != nullptr && fit.type->name == type_name ? remaining(static_cast<Station>(i)) : 0;
     }
     return total;
 }
 
 double Loadout::mass_kg() const {
     double total = 0.0;
-    for (const std::size_t index : fits_) {
-        const StoreFit& fit = carriage_->fits[index];
-        total += fit.type != nullptr ? fit.count * fit.type->mass_kg + fit.rack_mass_kg : 0.0;
+    for (std::size_t i = 0; i < station_count(); ++i) {
+        const StoreFit& fit = carriage_->fits[fits_.at(i)];
+        total += fit.type != nullptr
+                     ? remaining(static_cast<Station>(i)) * fit.type->mass_kg + fit.rack_mass_kg
+                     : 0.0;
     }
     return total;
 }
 
 double Loadout::fuel_kg() const {
     double total = 0.0;
-    for (const std::size_t index : fits_) {
-        const StoreFit& fit = carriage_->fits[index];
-        total += fit.type != nullptr ? fit.count * fit.type->fuel_kg : 0.0;
+    for (std::size_t i = 0; i < station_count(); ++i) {
+        const StoreFit& fit = carriage_->fits[fits_.at(i)];
+        total += fit.type != nullptr ? remaining(static_cast<Station>(i)) * fit.type->fuel_kg : 0.0;
     }
     return total;
 }
@@ -647,7 +659,8 @@ double Loadout::drag_area_m2() const {
     for (std::size_t i = 0; i < station_count(); ++i) {
         const StoreFit& fit = carriage_->fits[fits_.at(i)];
         const bool outside = fit.type != nullptr && carriage_->stations[i].mounting != Mounting::kBay;
-        total += outside ? fit.count * fit.type->drag_area_m2 + fit.rack_drag_area_m2 : 0.0;
+        total += outside ? remaining(static_cast<Station>(i)) * fit.type->drag_area_m2 + fit.rack_drag_area_m2
+                         : 0.0;
     }
     return total;
 }
@@ -657,7 +670,8 @@ double Loadout::left_heavy_n_m() const {
     for (std::size_t i = 0; i < station_count(); ++i) {
         const StoreFit& fit = carriage_->fits[fits_.at(i)];
         if (fit.type != nullptr) {
-            const double mass = fit.count * (fit.type->mass_kg + fit.type->fuel_kg) + fit.rack_mass_kg;
+            const double mass = remaining(static_cast<Station>(i)) * (fit.type->mass_kg + fit.type->fuel_kg) +
+                                fit.rack_mass_kg;
             moment += mass * simulation::kStandardGravityM_s2 * carriage_->stations[i].left_m;
         }
     }

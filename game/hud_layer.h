@@ -13,6 +13,7 @@
 #include <string_view>
 
 namespace circuit::game {
+class AirfieldScene;
 
 /// The text over the picture: a message at the top, the readout on its left and frame times on its right, and
 /// the menu in the middle.
@@ -22,6 +23,7 @@ public:
     /// `renderer` must outlive the layer.
     static core::Result<HudLayer> load(rendering::Renderer& renderer, const core::ResourceStore& resources);
 
+    void show_combat(const AirfieldScene& scene, const rendering::CameraView& camera, bool enabled);
     void show_readout(const Instruments& now);
     /// Empty hides it.
     void show_message(std::string_view message, bool urgent);
@@ -43,6 +45,8 @@ private:
     rendering::OverlayId readout_overlay_{};
     rendering::OverlayId message_overlay_{};
     rendering::OverlayId statistics_overlay_{};
+    rendering::OverlayId target_overlay_{};
+    rendering::OverlayId missile_overlay_{};
     rendering::OverlayId menu_overlay_{};
     bool menu_shown_ = false;
     bool readout_changed_ = false;

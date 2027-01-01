@@ -45,7 +45,7 @@ constexpr std::array kItems = std::to_array<CockpitItem>({
     {Surface::kMain, Kind::kText, -264.4, -176.0, 0.0, 3.3, 0.0, 0, "ALT REL"},
     {Surface::kMain, Kind::kButton, -264.4, -186.9, 10.9, 0.0, 0.0, 0xC82020, ""},
     {Surface::kMain, Kind::kText, -274.5, -205.8, 0.0, 3.3, 0.0, 0, "MASTER ARM"},
-    {Surface::kMain, Kind::kToggle, -274.5, -217.8, 13.0, 0.0, 0.0, 0, ""},
+    {Surface::kMain, Kind::kToggle, -274.5, -217.8, 13.0, 0.0, 0.0, 0, "", true},
     {Surface::kMain, Kind::kText, -262.2, -217.8, 0.0, 3.3, 0.0, 0, "OFF"},
     {Surface::kMain, Kind::kText, -274.5, -227.6, 0.0, 3.3, 0.0, 0, "SIMULATE"},
     {Surface::kMain, Kind::kLamp, -279.6, -241.5, 16.7, 7.3, 0.0, 0x35E060, "ACTIVE"},

@@ -148,6 +148,7 @@ void update_cockpit(Cockpit& cockpit, const AirfieldScene& scene, const HandPosi
     cockpit.set_visible(scene.in_full_detail());
     CockpitReadings readings =
         cockpit_readings(scene.configuration(), scene.displayed_state(), hands, scene.loadout());
+    readings.armed = scene.combat().armed();
     readings.runway = scene.runway_sight();
     readings.bay_opening = scene.bay_opening();
     cockpit.update(glm::translate(glm::dmat4(1.0), pose.position_m) * glm::mat4_cast(pose.render_from_body),
@@ -487,6 +488,7 @@ core::Result<Next> WindowedGame::fly() {
     const Clock::time_point started = Clock::now();
     std::chrono::nanoseconds previous_input_time = platform::input_time();
     Next next = Next::kQuit;
+    bool arm_clicked = false;
 
     while (true) {
         // Read before polling: every key change up to this moment is then in this frame or an earlier one.
@@ -549,6 +551,19 @@ core::Result<Next> WindowedGame::fly() {
             renderer.resize(window.pixel_size());
             core::log_debug("Drawing at {}x{}", window.pixel_size().x, window.pixel_size().y);
         }
+        if (flight_input.pressed(input::Key::kU)) {
+            if (options.record || options.replay || scene.displayed_state().on_ground || !jet ||
+                scene.combat().armed()) {
+                announcement = options.record || options.replay
+                                   ? "Combat unavailable during recording or replay"
+                               : !jet                              ? "Jets only"
+                               : scene.displayed_state().on_ground ? "Airborne only"
+                                                                   : "Master safe";
+                announced_until = now + std::chrono::seconds(2);
+            } else
+                announced_until = now;
+            next_message = now;
+        }
         if (flight_input.pressed(input::Key::kO)) {
             announcement = !scene.toggle_bays() ? "This aircraft has no weapon bays"
                            : scene.bays_open()  ? "Weapon bays open"
@@ -597,7 +612,9 @@ core::Result<Next> WindowedGame::fly() {
             } else if (target && target->item == hook_switch(design)) {
                 controls.value().toggle_hook();
             } else if (target) {
-                if (const auto pressed = cockpit.press(target->item); !pressed) {
+                if (design.items[target->item].master_arm) {
+                    arm_clicked = !arm_clicked;
+                } else if (const auto pressed = cockpit.press(target->item); !pressed) {
                     return pressed.error();
                 }
             }
@@ -608,12 +625,26 @@ core::Result<Next> WindowedGame::fly() {
             core::log_debug("Simulation skipped {} ms to catch up",
                             std::chrono::duration_cast<std::chrono::milliseconds>(frame.dropped).count());
         }
+        if (in_menu)
+            arm_clicked = false;
         step_input.queue(flight_input);
         for (int step = 0; step < frame.steps; ++step) {
             const input::InputState& keys =
                 step_input.advance_to(input_time - scheduler.step_age(frame, step));
             commands = controls.value().next(keys);
-            scene.step(commands);
+            CombatInput combat{};
+            if (jet && !options.record && !options.replay && !in_menu) {
+                combat = {arm_clicked || keys.pressed(input::Key::kU), keys.pressed(input::Key::kI),
+                          keys.pressed(input::Key::kSpace)};
+            }
+            arm_clicked = false;
+            const bool locked = scene.combat().locked();
+            const bool away = scene.combat().flying();
+            scene.step(commands, combat);
+            if (!locked && scene.combat().locked())
+                sound.acquired();
+            if (!away && scene.combat().flying())
+                sound.launched();
             if (!options.replay) { // Somebody else's flight, or an old one.
                 const Flight& flight = scene.flight();
                 keeper.step({flight.simulation().state().on_ground, flight.has_flown(),
@@ -644,6 +675,10 @@ core::Result<Next> WindowedGame::fly() {
         SoundState heard = sound_state(scene.configuration(), scene.flight().simulation().state(), volume);
         heard.helmet = camera.pilot() != nullptr ? 1.0 : 0.0;
         sound.set(heard);
+
+        if (const auto shown = cockpit.show_arm(scene.combat().armed()); !shown) {
+            return shown.error();
+        }
 
         // Twice a second is quick enough to read.
         if (!in_menu && now >= next_message) {
@@ -687,7 +722,16 @@ core::Result<Next> WindowedGame::fly() {
         const bool map_due = now >= next_map;
         if (map_due) {
             next_map = now + std::chrono::milliseconds(200);
-            map.show(ownship(scene.displayed_state()), {}); // Nobody else flies yet.
+            std::vector<MapContact> contacts;
+            if (scene.combat().target_visible()) {
+                simulation::AircraftState opponent;
+                opponent.position_ecef_m = scene.combat().target;
+                opponent.ecef_from_body = scene.combat().attitude;
+                const auto point = ownship(opponent);
+                contacts.push_back(
+                    {"BANDIT", point.position_km, point.heading_rad, point.altitude_ft, Side::kRed});
+            }
+            map.show(ownship(scene.displayed_state()), std::move(contacts));
         }
         map_layer.value().update(window.pixel_size(), map, map_due);
         hud.update(window.pixel_size(), menu);
@@ -715,6 +759,7 @@ core::Result<Next> WindowedGame::fly() {
         scene.set_canopy_glass(!visor.hides_canopy());
         renderer.set_light_transmission(visor.transmission());
         renderer.set_camera(camera.view());
+        hud.show_combat(scene, camera.view(), !in_menu && !map.is_open());
         scene.choose_detail();
         const double elapsed_s = in_menu ? 0.0 : std::chrono::duration<double>(elapsed).count();
         hands.follow(commands, elapsed_s);

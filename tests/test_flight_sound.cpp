@@ -268,3 +268,25 @@ TEST_CASE("The radio opens with a short hiss, also in silence", "[game][sound]")
     sound.open_radio();
     CHECK(loudness(play(sound, 0.15)) < 1e-4);
 }
+
+TEST_CASE("Combat audio cues reach the mixer without overriding mute", "[sound][combat]") {
+    for (bool launch : {false, true}) {
+        FlightSound base(FlightSound::Engine::kJet), cue(FlightSound::Engine::kJet);
+        SoundState state;
+        state.volume = 1;
+        base.set(state);
+        cue.set(state);
+        if (launch)
+            cue.launched();
+        else
+            cue.acquired();
+        const auto heard = play(cue, 1);
+        CHECK(heard != play(base, 1));
+        for (float sample : heard)
+            REQUIRE(std::abs(sample) <= 1);
+        FlightSound silent(FlightSound::Engine::kJet);
+        silent.acquired();
+        silent.launched();
+        CHECK(std::ranges::all_of(play(silent, 1), [](float sample) { return sample == 0; }));
+    }
+}

@@ -36,6 +36,12 @@ std::optional<Axis> axis_of(SDL_GamepadAxis axis) {
 
 std::optional<Key> key_of(SDL_GamepadButton button) {
     switch (button) {
+    case SDL_GAMEPAD_BUTTON_DPAD_LEFT:
+        return Key::kU;
+    case SDL_GAMEPAD_BUTTON_DPAD_RIGHT:
+        return Key::kI;
+    case SDL_GAMEPAD_BUTTON_BACK:
+        return Key::kSpace;
     case SDL_GAMEPAD_BUTTON_LEFT_STICK:
         return Key::kH;
     case SDL_GAMEPAD_BUTTON_WEST:
@@ -69,6 +75,12 @@ std::optional<Key> key_of_joystick_button(Uint8 button) {
         return Key::kG;
     case 2:
         return Key::kLeftBracket;
+    case 4:
+        return Key::kU;
+    case 5:
+        return Key::kI;
+    case 6:
+        return Key::kSpace;
     case 3:
         return Key::kRightBracket;
     default:

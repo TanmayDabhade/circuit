@@ -135,6 +135,16 @@ void FlightSound::fill(std::span<float> samples) noexcept {
         radio_heard_ = calls;
         radio_left_ = kRadioSamples;
     }
+    constexpr int kChirp = kSampleRate / 5;
+    constexpr int kLaunch = kSampleRate * 3 / 4;
+    if (const auto count = acquisitions_.load(std::memory_order_relaxed); count != acquired_heard_) {
+        acquired_heard_ = count;
+        chirp_left_ = kChirp;
+    }
+    if (const auto count = launches_.load(std::memory_order_relaxed); count != launched_heard_) {
+        launched_heard_ = count;
+        launch_left_ = kLaunch;
+    }
     for (float& sample : samples) {
         for (std::size_t i = 0; i < kInputs; ++i) {
             now_[i] += kSpeed[i] * (wanted[i] - now_[i]);
@@ -145,7 +155,16 @@ void FlightSound::fill(std::span<float> samples) noexcept {
         const float roll = now_[kRolling] / 80.0F;
         const float wheels =
             2.5F * std::min(roll, 1.0F) * low_pass(noise(), 60.0F + 120.0F * roll, wheels_low_, wheels_);
-        const float sum = engine_sample() + wind + wheels;
+        float sum = engine_sample() + wind + wheels;
+        if (chirp_left_ > 0) {
+            advance(chirp_phase_, 960.F);
+            sum += 0.14F * tone(chirp_phase_) * tone(0.5F * static_cast<float>(--chirp_left_) / kChirp);
+        }
+        if (launch_left_ > 0) {
+            const float remaining = static_cast<float>(--launch_left_) / kLaunch;
+            sum += 2.4F * remaining * std::min(1.F, 40.F * (1.F - remaining)) *
+                   low_pass(noise(), 350.F + 1700.F * remaining, jet_low_, jet_noise_);
+        }
         const float outside = now_[kVolume] * sum;
         // Louder than the loudest only gets rounder.
         const float open = outside / (1.0F + std::abs(outside));

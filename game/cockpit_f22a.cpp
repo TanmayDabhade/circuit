@@ -147,7 +147,7 @@ const Items& all_items() {
             {Surface::kLeftAux, Kind::kButton, -100.0, 222.0, 17.0, 0.0, 0.0, 0xC82020, ""},
             {Surface::kLeftAux, Kind::kText, -94.0, 208.0, 0.0, 2.9, 0.0, 0, "EMER JETT"},
             {Surface::kLeftAux, Kind::kPlate, -62.0, 130.0, 112.0, 116.0, 0.0, 1, ""},
-            {Surface::kLeftAux, Kind::kToggle, -95.0, 150.0, 13.0, -1.0, 0.0, 0, ""},
+            {Surface::kLeftAux, Kind::kToggle, -95.0, 150.0, 13.0, -1.0, 0.0, 0, "", true},
             {Surface::kLeftAux, Kind::kText, -95.0, 166.0, 0.0, 3.0, 0.0, 0, "ARM"},
             {Surface::kLeftAux, Kind::kText, -95.0, 134.0, 0.0, 3.0, 0.0, 0, "SAFE"},
             {Surface::kLeftAux, Kind::kText, -95.0, 176.0, 0.0, 3.0, 0.0, 0, "MASTER"},

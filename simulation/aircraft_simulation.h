@@ -31,6 +31,12 @@ public:
 
     /// Replaces the state without interpolating from the old one, for repositioning.
     void reset(const AircraftState& state);
+    /// Adjust stores without resetting motion, fuel or the replay clock.
+    void update_stores(double payload_kg, double cd_zero, double approach_m_s) {
+        configuration_.payload_mass_kg = payload_kg;
+        configuration_.aero.cd_zero = cd_zero;
+        configuration_.response.approach_m_s = approach_m_s;
+    }
 
     const AircraftConfiguration& configuration() const { return configuration_; }
     const AircraftState& state() const { return snapshot_.current; }
