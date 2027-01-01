@@ -283,3 +283,28 @@ TEST_CASE("The diagram comes closer under the mouse and back", "[map]") {
     desk.frame();
     CHECK(place() == before);
 }
+
+TEST_CASE("A ship on the map has a name but no altitude", "[map][carrier]") {
+    Desk desk;
+    desk.tablet.toggle();
+    game::Ownship own;
+    own.position_km = halden().centre_km;
+    game::MapContact contact{.callsign = "CVN", .position_km = own.position_km + glm::dvec2(10.0, 10.0)};
+    contact.side = game::Side::kBlue;
+    const auto lower_lines = [&](bool ship) {
+        contact.ship = ship;
+        desk.tablet.show(own, {contact});
+        const auto parts = desk.tablet.symbols(kWindow);
+        REQUIRE(parts.size() == 2);
+        const core::Image& image = parts[1].image;
+        int drawn = 0; // Right of the symbol, in the line below the name.
+        for (std::size_t y = image.height * 6 / 10; y < image.height; ++y) {
+            for (std::size_t x = image.width * 7 / 10; x < image.width; ++x) {
+                drawn += image.rgba[4 * (y * image.width + x) + 3] > 100 ? 1 : 0;
+            }
+        }
+        return drawn;
+    };
+    CHECK(lower_lines(false) > 0);
+    CHECK(lower_lines(true) == 0);
+}

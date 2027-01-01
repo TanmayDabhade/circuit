@@ -15,6 +15,7 @@ struct Landing {
     double sink_m_s = 0.0;            ///< Of the hardest bounce.
     double centreline_offset_m = 0.0; ///< Where the wheels first touched.
     int score = 0;
+    bool on_deck = false; ///< Of the ship.
 };
 
 /// One attempt after another at flying one aircraft: the simulation, and what its events mean in the game.
@@ -26,7 +27,9 @@ public:
                                        const FlightStart& start, const world::FieldFrame& runway);
 
     /// Advances one simulation step in standard air. After a crash nothing moves until restart().
-    void step(const simulation::AircraftControls& controls, const simulation::SurfaceQuery& ground);
+    /// `deck` is where the landing area of the ship is, if there is one; landings on it are measured there.
+    void step(const simulation::AircraftControls& controls, const simulation::SurfaceQuery& ground,
+              const world::FieldFrame* deck = nullptr);
 
     /// Back to the start. The next flight does not depend on the last.
     void restart();
@@ -46,7 +49,8 @@ private:
            const world::FieldFrame& runway, const TouchdownLimits& limits)
         : start_(start), runway_(runway), limits_(limits), simulation_(aircraft, start.state) {}
 
-    std::optional<CrashCause> judge_step(const simulation::SurfaceQuery& ground);
+    std::optional<CrashCause> judge_step(const simulation::SurfaceQuery& ground,
+                                         const world::FieldFrame* deck);
 
     FlightStart start_;
     world::FieldFrame runway_;

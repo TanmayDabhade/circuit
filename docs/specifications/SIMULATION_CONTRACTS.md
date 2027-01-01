@@ -1,4 +1,4 @@
-# Simulation contracts, version 4
+# Simulation contracts, version 5
 
 The headers in `simulation/` are the contract; this page explains how they fit together. `kContractVersion` in
 `contract_version.h` increases when a field, sign, unit, range or ordering changes meaning.
@@ -162,3 +162,13 @@ ignores the commands. `speed_brake.*` and `hook.*` in the aircraft file belong t
 `SurfaceQuery::arresting_cable` returns the cable within reach of a position, or nothing, which is the default. It is asked only
 while a lowered hook rolls along. When the end of the hook crosses the cable, `kCableCaught` carries the ground speed in m/s.
 Numbers and limits: [speed brake and hook](../reference/SPEED_BRAKE_AND_HOOK.md). Version 3 recordings require re-recording.
+
+## Version 5 ground that moves
+
+`SurfaceSample::velocity_ecef_m_s` is the velocity of the ground itself, zero on land, and `SurfaceKind::kDeck` a ship's deck. Wheels roll,
+slip and close against that velocity, a parked aircraft starts with it, and `kSurfaceContact` and `kCableCaught` carry speeds relative to
+it. The world moves its deck between steps only; during a step the answer is for the start of the step.
+
+`ArrestingCable` gains `velocity_ecef_m_s` and `runout_m`. `arresting_cable` is asked with the position of the end of the lowered hook, no longer
+with that of the aircraft, and returns the nearest cable. A hook catches with the wheels on the ground or with its end at most 5.5 in above
+it. Numbers: [aircraft carrier](../reference/AIRCRAFT_CARRIER.md). Version 4 recordings require re-recording.

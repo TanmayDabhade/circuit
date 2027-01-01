@@ -17,7 +17,7 @@ vertex {
         highp vec2 carried = material.uv0;
         vec2 corner = sign(carried);
         float candela = abs(carried.x);
-        float beam = abs(carried.y); // 1 all round, 2 one way, 3 approach slope.
+        float beam = abs(carried.y); // 1 all round, 2 one way, 3 approach slope, 4 cell.
 
         highp vec3 to_eye = getWorldCameraPosition() - material.worldPosition.xyz;
         highp float distance = max(length(to_eye), 0.1);
@@ -25,7 +25,12 @@ vertex {
         vec3 axis = normalize(material.worldNormal);
         vec3 color = material.color.rgb;
         float towards = 1.0;
-        if (beam > 2.5) {
+        if (beam > 3.5) {
+            // Half of a cell of 1.7 / 12 degrees: carrier::kCellDeg in world/carrier.h. Neighbours overlap a little.
+            float off = abs(dot(to_eye, axis)) / 0.00124;
+            towards = 1.0 - smoothstep(1.05, 1.25, off);
+            towards *= step(0.0, dot(to_eye.xz, -axis.xz));
+        } else if (beam > 2.5) {
             // From red to white within 3 minutes of arc.
             float white = clamp(dot(to_eye, axis) / 0.00087 + 0.5, 0.0, 1.0);
             color = mix(vec3(1.0, 0.03, 0.01), color, white);

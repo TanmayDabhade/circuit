@@ -47,6 +47,8 @@ public:
 private:
     void move_actuators(AircraftState& state, const AircraftControls& controls);
     void resolve_ground_contact(AircraftState& state, const SurfaceQuery& surface);
+    /// Hooks the cable that the end of the lowered hook crossed in this step.
+    void catch_cable(AircraftState& state, const SurfaceQuery& surface);
 
     AircraftConfiguration configuration_;
     SimulationSnapshot snapshot_;

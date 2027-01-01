@@ -26,12 +26,13 @@ core::Result<Flight> Flight::create(const simulation::AircraftConfiguration& air
     return Flight(aircraft, start, runway, limits.value());
 }
 
-void Flight::step(const simulation::AircraftControls& controls, const simulation::SurfaceQuery& ground) {
+void Flight::step(const simulation::AircraftControls& controls, const simulation::SurfaceQuery& ground,
+                  const world::FieldFrame* deck) {
     if (crash_) {
         return;
     }
     step_in_standard_air(simulation_, controls, ground);
-    crash_ = judge_step(ground);
+    crash_ = judge_step(ground, deck);
     if (crash_) {
         // Everything stops at once, in both states of the snapshot, so nothing drifts on (defect P08).
         simulation::AircraftState wreck = simulation_.state();
@@ -43,7 +44,8 @@ void Flight::step(const simulation::AircraftControls& controls, const simulation
     }
 }
 
-std::optional<CrashCause> Flight::judge_step(const simulation::SurfaceQuery& ground) {
+std::optional<CrashCause> Flight::judge_step(const simulation::SurfaceQuery& ground,
+                                             const world::FieldFrame* deck) {
     const simulation::AircraftState& before = simulation_.snapshot().previous;
     const simulation::AircraftState& now = simulation_.state();
     const simulation::GeodeticPosition position = simulation::geodetic_from_ecef(now.position_ecef_m);
@@ -57,7 +59,9 @@ std::optional<CrashCause> Flight::judge_step(const simulation::SurfaceQuery& gro
             return cause;
         }
         if (airborne_s_ >= kFlownS) {
-            landing_ = Landing{event.value, runway_.position_to_local(now.position_ecef_m).x, 0};
+            const bool on_deck = deck != nullptr && below.kind == simulation::SurfaceKind::kDeck;
+            const world::FieldFrame& strip = on_deck ? *deck : runway_;
+            landing_ = Landing{event.value, strip.position_to_local(now.position_ecef_m).x, 0, on_deck};
             landing_open_ = true;
         }
         if (landing_open_ && landing_) {

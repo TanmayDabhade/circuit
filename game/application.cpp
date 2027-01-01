@@ -751,6 +751,13 @@ core::Result<Next> WindowedGame::fly() {
                 contacts.push_back(
                     {"BANDIT", point.position_km, point.heading_rad, point.altitude_ft, Side::kRed});
             }
+            const world::FieldFrame& ship = scene.carrier().ship;
+            contacts.push_back({.callsign = "CVN",
+                                .position_km = world::map_from_geodetic(
+                                    simulation::geodetic_from_ecef(ship.position_to_ecef(glm::dvec3(0.0)))),
+                                .heading_rad = ship.heading_rad(),
+                                .side = Side::kBlue,
+                                .ship = true});
             map.show(ownship(scene.displayed_state()), std::move(contacts));
         }
         map_layer.value().update(window.pixel_size(), map, map_due);

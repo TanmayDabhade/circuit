@@ -19,7 +19,8 @@ TerrainSurface::TerrainSurface(const TerrainFunction& terrain) : terrain_(&terra
                 return simulation::ecef_from_geodetic(
                     geodetic_from_map(map_from_field(airfield, {right, along}), airfield.elevation_m));
             };
-            cables_.push_back({map_from_field(airfield, {0.0, along}), {end(-half_width), end(half_width)}});
+            cables_.push_back({map_from_field(airfield, {0.0, along}),
+                               {.from_ecef_m = end(-half_width), .to_ecef_m = end(half_width)}});
         }
     }
 }

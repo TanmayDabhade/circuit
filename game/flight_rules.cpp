@@ -30,10 +30,11 @@ core::Result<TouchdownLimits> touchdown_limits(const simulation::AircraftConfigu
         std::string_view id;
         double sink_ft_min, bank_deg, nose_down_deg;
     };
-    // Transcribed from the old simulator.
+    // Transcribed from the old simulator, but for the sink of the F/A-18C: 24 ft/s, which its gear is built
+    // for because nobody flares over a deck. docs/reference/AIRCRAFT_CARRIER.md.
     constexpr Row kRows[] = {{"f16c", 800.0, 12.0, 4.0},  {"f22a", 800.0, 12.0, 4.0}, // As for the F-16C.
                              {"f35a", 800.0, 12.0, 4.0},                              // As well.
-                             {"f18c", 900.0, 12.0, 4.0},  {"f15e", 900.0, 12.0, 4.0},
+                             {"f18c", 1440.0, 12.0, 4.0}, {"f15e", 900.0, 12.0, 4.0},
                              {"c172s", 700.0, 10.0, 3.0}, {"da40ng", 700.0, 10.0, 3.0}};
     const auto* row = std::ranges::find(kRows, std::string_view(aircraft.id), &Row::id);
     if (row == std::end(kRows)) {
@@ -76,7 +77,8 @@ Touchdown touchdown_from(const simulation::AircraftState& before, double sink_m_
     const glm::dvec3 right = before.ecef_from_body * glm::dvec3(1.0, 0.0, 0.0);
     const glm::dvec3 roof = before.ecef_from_body * glm::dvec3(0.0, 1.0, 0.0);
     const glm::dvec3 heading = nose - up * glm::dot(nose, up);
-    const glm::dvec3 track = before.velocity_ecef_m_s - up * glm::dot(before.velocity_ecef_m_s, up);
+    const glm::dvec3 over_ground = before.velocity_ecef_m_s - ground.velocity_ecef_m_s;
+    const glm::dvec3 track = over_ground - up * glm::dot(over_ground, up);
 
     Touchdown touchdown;
     touchdown.sink_m_s = sink_m_s;
@@ -98,7 +100,7 @@ std::optional<CrashCause> judge(const Touchdown& touchdown, const TouchdownLimit
     }
     if (touchdown.surface == simulation::SurfaceKind::kWater ||
         (touchdown.surface != simulation::SurfaceKind::kRunway &&
-         touchdown.ground_speed_m_s > kTaxiSpeedM_s)) {
+         touchdown.surface != simulation::SurfaceKind::kDeck && touchdown.ground_speed_m_s > kTaxiSpeedM_s)) {
         return CrashCause::kNotARunway;
     }
     if (touchdown.sink_m_s > limits.sink_m_s) {

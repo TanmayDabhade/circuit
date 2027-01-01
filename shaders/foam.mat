@@ -1,0 +1,40 @@
+// Foam that a ship leaves on the sea: see carrier_wake() in world/carrier_mesh.h. Alpha at each vertex is how much
+// of the water is white there.
+material {
+    name : foam,
+    apiLevel : 2,
+    shadingModel : lit,
+    blending : fade,
+    depthWrite : false,
+    flipUV : false,
+    requires : [ tangents, color ],
+    parameters : [
+        { type : sampler2d, name : cloudMap },
+        { type : float4, name : cloudLayer },
+        { type : float3, name : cloudSun }
+    ]
+}
+
+fragment {
+#include "noise.glsl"
+#include "cloud_shadow.glsl"
+
+    void material(inout MaterialInputs material) {
+        prepareMaterial(material);
+        // The pattern lies still in the water while the ship sails on. Its finest part fades before it gets smaller
+        // than a pixel.
+        highp vec2 place = getUserWorldPosition().xz;
+        float pixel_m = length(fwidth(place));
+        float coarse = noise(place * 0.16);
+        float fine = mix(noise(place * 0.9), 0.5, clamp(pixel_m * 0.9, 0.0, 1.0));
+        float finest = mix(noise(place * 3.7), 0.5, clamp(pixel_m * 3.7, 0.0, 1.0));
+        float pattern = 0.5 * coarse + 0.3 * fine + 0.2 * finest;
+        float share = getColor().a;
+        float foam = smoothstep(1.0 - share, 1.9 - share, pattern + 0.35);
+        float alpha = 0.6 * foam * min(1.0, 2.5 * share);
+        // Filament takes colours multiplied by their alpha.
+        material.baseColor = vec4(vec3(0.55, 0.62, 0.64) * light_below_clouds() * alpha, alpha);
+        material.roughness = 0.9;
+        material.reflectance = 0.3;
+    }
+}

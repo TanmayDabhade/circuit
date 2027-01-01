@@ -7,18 +7,25 @@
 
 namespace circuit::simulation {
 
-enum class SurfaceKind { kTerrain, kWater, kTaxiway, kRunway };
+enum class SurfaceKind { kTerrain, kWater, kTaxiway, kRunway, kDeck };
 
 struct SurfaceSample {
     double height_m = 0.0;       ///< Above the ellipsoid.
     glm::dvec3 normal_ecef{0.0}; ///< Unit length, pointing out of the ground.
     SurfaceKind kind = SurfaceKind::kTerrain;
+    /// Of the ground itself over the Earth. Zero on land; a ship's deck carries along what stands on it.
+    glm::dvec3 velocity_ecef_m_s{0.0};
 };
 
-/// A cable across a runway that stops an aircraft by its hook. Both ends are on the ground.
+/// A cable across a runway or a deck that stops an aircraft by its hook. Both ends are on the ground.
 struct ArrestingCable {
     glm::dvec3 from_ecef_m{0.0};
     glm::dvec3 to_ecef_m{0.0};
+    /// Of the ground it lies on.
+    glm::dvec3 velocity_ecef_m_s{0.0};
+    /// How far over the ground an aircraft gets before it stands. The default is a BAK-12 with extended
+    /// runout, 1,200 ft: docs/reference/SPEED_BRAKE_AND_HOOK.md.
+    double runout_m = 1200 * 0.3048;
 };
 
 /// How the simulation asks the world what is under a point. The world implements it; the simulation never
@@ -37,8 +44,8 @@ public:
     /// The highest ground at this latitude and longitude. The height in `position` is ignored.
     virtual SurfaceSample sample(const GeodeticPosition& position) const = 0;
 
-    /// The arresting cable within reach of an aircraft there, if any. Asked while a hook drags over the
-    /// ground.
+    /// The arresting cable nearest to the end of a hook there, if one is within reach. Asked while a lowered
+    /// hook is close to the ground.
     virtual std::optional<ArrestingCable> arresting_cable(const GeodeticPosition& /*position*/) const {
         return std::nullopt;
     }
