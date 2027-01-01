@@ -2,11 +2,15 @@
 
 #include "game/cockpit_displays.h"
 
+#include <array>
+
 namespace circuit::game {
 namespace {
 
 /// Twelve times a second, like the real ones, is as often as anybody reads them.
 constexpr double kDisplayPeriodS = 1.0 / 12.0;
+/// Shadows in corners are softer than this.
+constexpr float kLightEdgeM = 0.05F;
 
 } // namespace
 
@@ -24,20 +28,31 @@ core::Result<Cockpit> Cockpit::load(rendering::Renderer& renderer, const core::R
         *material = loaded.value();
     }
     const auto add = [&](const core::MeshData& mesh, rendering::MaterialId material,
-                         rendering::GroundMeshId& id) -> core::Result<void> {
-        const auto added = renderer.add_ground_mesh(mesh, material);
+                         rendering::GroundMeshId& id, bool casts_shadow = false) -> core::Result<void> {
+        const auto added = renderer.add_ground_mesh(mesh, material, casts_shadow);
         if (!added) {
             return added.error();
         }
         id = added.value();
         return {};
     };
-    if (const auto added = add(design.structure(), cockpit.paint_, cockpit.structure_); !added) {
+    const core::MeshData structure = design.structure();
+    cockpit.light_.emplace(std::array<const core::MeshData*, 1>{&structure});
+    auto [solid, flat] = separated(structure);
+    for (core::MeshData* const mesh : {&solid, &flat}) {
+        *mesh = divided(*mesh, kLightEdgeM);
+        cockpit.light_->shade(*mesh);
+    }
+    if (const auto added = add(solid, cockpit.paint_, cockpit.structure_, true); !added) {
+        return added.error();
+    }
+    if (const auto added = add(flat, cockpit.paint_, cockpit.flat_); !added) {
         return added.error();
     }
     for (const CockpitPart part : design.parts) {
-        if (const auto added = add(design.part(part), cockpit.paint_, cockpit.parts_.emplace_back());
-            !added) {
+        core::MeshData mesh = design.part(part);
+        cockpit.light_->shade(mesh);
+        if (const auto added = add(mesh, cockpit.paint_, cockpit.parts_.emplace_back(), true); !added) {
             return added.error();
         }
     }
@@ -57,15 +72,26 @@ core::Result<Cockpit> Cockpit::load(rendering::Renderer& renderer, const core::R
 }
 
 core::Result<void> Cockpit::rebuild_switches() {
-    const auto added = renderer_->add_ground_mesh(cockpit_switches(*design_, positions_), paint_);
+    core::MeshData mesh = cockpit_switches(*design_, positions_);
+    light_->shade(mesh);
+    const auto [solid, flat] = separated(mesh);
+    const auto added = renderer_->add_ground_mesh(solid, paint_, true);
     if (!added) {
         return added.error();
     }
-    if (switches_) {
-        renderer_->remove_ground_mesh(*switches_);
+    const auto added_flat = renderer_->add_ground_mesh(flat, paint_);
+    if (!added_flat) {
+        renderer_->remove_ground_mesh(added.value());
+        return added_flat.error();
     }
-    switches_ = added.value();
-    renderer_->set_ground_visible(*switches_, visible_);
+    if (switches_) {
+        renderer_->remove_ground_mesh(switches_->at(0));
+        renderer_->remove_ground_mesh(switches_->at(1));
+    }
+    switches_ = {added.value(), added_flat.value()};
+    for (const rendering::GroundMeshId id : *switches_) {
+        renderer_->set_ground_visible(id, visible_);
+    }
     return {};
 }
 
@@ -111,7 +137,10 @@ core::Result<void> Cockpit::show_hook(bool down) {
 void Cockpit::set_visible(bool visible) {
     visible_ = visible;
     renderer_->set_ground_visible(structure_, visible);
-    renderer_->set_ground_visible(*switches_, visible);
+    renderer_->set_ground_visible(flat_, visible);
+    for (const rendering::GroundMeshId id : *switches_) {
+        renderer_->set_ground_visible(id, visible);
+    }
     renderer_->set_ground_visible(screen_faces_, visible);
 }
 
@@ -130,7 +159,8 @@ void Cockpit::update(const glm::dmat4& render_from_body, const CockpitReadings& 
     if (!visible_) {
         return;
     }
-    for (const rendering::GroundMeshId mesh : {structure_, *switches_, screen_faces_}) {
+    for (const rendering::GroundMeshId mesh :
+         {structure_, flat_, switches_->at(0), switches_->at(1), screen_faces_}) {
         renderer_->set_ground_transform(mesh, render_from_body);
     }
     if (!body_from_eye) {

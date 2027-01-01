@@ -46,12 +46,11 @@ struct DeckStation {
     double middle_height_m;
 };
 void add_deck(SolidBuilder& solid, std::span<const DeckStation> stations);
-/// Light from the sky hardly reaches the foot well. The renderer's shadows do not know that.
-void darken_depths(core::MeshData& mesh);
 
 // What the glass cockpits share: two throttles, and the gear handle at the left knee.
 glm::dmat4 glass_gear_hinge();
-void add_throttle_rail(SolidBuilder& solid);
+/// With a slot for each throttle: one or two.
+void add_throttle_rail(SolidBuilder& solid, int throttles);
 /// The slot of the gear handle and the sockets of its lights.
 void add_gear_guide(SolidBuilder& solid);
 core::MeshData glass_part(CockpitPart part);

@@ -4,9 +4,11 @@
 #include "engine/core/result.h"
 #include "engine/rendering/renderer.h"
 #include "game/cockpit_design.h"
+#include "game/cockpit_light.h"
 #include "game/cockpit_mesh.h"
 #include "game/cockpit_readings.h"
 
+#include <array>
 #include <glm/mat4x4.hpp>
 #include <optional>
 #include <vector>
@@ -48,10 +50,13 @@ private:
     rendering::MaterialId screens_{};
     rendering::MaterialId glass_{};
     rendering::GroundMeshId structure_{};
-    std::optional<rendering::GroundMeshId> switches_;
+    rendering::GroundMeshId flat_{}; ///< What casts no shadow, of the structure.
+    /// The switches, and their lettering, which casts no shadow.
+    std::optional<std::array<rendering::GroundMeshId, 2>> switches_;
     std::vector<rendering::GroundMeshId> parts_; ///< In the order of the design.
     rendering::GroundMeshId screen_faces_{};
     rendering::GroundMeshId hud_face_{};
+    std::optional<SkyLight> light_;
     SwitchPositions positions_;
     std::vector<int> pages_; ///< What each display shows.
     bool visible_ = true;
