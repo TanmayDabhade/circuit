@@ -1,4 +1,4 @@
-# Simulation contracts, version 6
+# Simulation contracts, version 7
 
 The headers in `simulation/` are the contract; this page explains how they fit together. `kContractVersion` in
 `contract_version.h` increases when a field, sign, unit, range or ordering changes meaning.
@@ -89,7 +89,7 @@ The state tracks seconds since liftoff up to three seconds for the pitch gain tr
 Crash classification remains pending.
 
 The jet response includes bank compensation and a wings-level normal acceleration correction for a curved Earth.
-The pitch limiter uses the smaller of the configured positive angle limit and the current stall angle.
+The pitch limiter uses the smaller of the configured positive angle limit and the current stall angle, and more with thrust vectoring: version 7.
 The piston response uses a flap-dependent trim speed. These are rate models without inertia tensors.
 The clean level trim helper balances vertical and axial forces at the requested speed and local radius.
 The caller sets the initial attitude, velocity, gear and throttle. No altitude target is stored.
@@ -181,3 +181,13 @@ shuttle, the velocity of the deck, and the most energy it can give. It is asked 
 `AircraftState` gains `catapult` (free, held or in the stroke), `catapult_ready_s` and `catapult_end_m_s`. `kCatapultFired` carries the speed over
 the deck that the stroke will end with, `kCatapultLetGo` the speed it did end with. There is no new control: full throttle with free
 brakes for two seconds fires it. Numbers: [aircraft carrier](../reference/AIRCRAFT_CARRIER.md). Version 5 recordings require re-recording.
+
+## Version 7 thrust vectoring
+
+`AircraftConfiguration` gains the optional `vectoring`: the angle of the nozzles at full stick, the arm from the centre of mass to their
+hinge, and the angle of attack they can hold. In files these are `vectoring.angle_deg`, `vectoring.arm_m` and `vectoring.alpha_limit_deg`,
+all three or none, for a jet only. There is no new control: the nozzles follow `AircraftState::elevator`.
+
+`vectoring_authority` compares the moment of the nozzles with the one of the air that lowers the nose, 0 to 1. `controlled_alpha_rad` is the
+angle of attack that full back stick holds. Aircraft without `vectoring` fly exactly as before. Numbers: [F-22A](../reference/F22A.md).
+Version 6 recordings require re-recording.

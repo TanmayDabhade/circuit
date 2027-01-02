@@ -59,6 +59,43 @@ std::optional<LevelTrim> level_trim(const AircraftConfiguration& c, const Enviro
 }
 
 namespace {
+/// Moment of the nozzles at full stick, N m.
+double vectored_moment_n_m(const AircraftConfiguration& c, const AircraftState& s, double density_kg_m3,
+                           double speed_m_s) {
+    if (!c.vectoring || s.fuel_kg <= 0)
+        return 0;
+    return engine_output(c, s.throttle, density_kg_m3, speed_m_s).thrust_n *
+           std::sin(c.vectoring->angle_rad) * c.vectoring->arm_m;
+}
+} // namespace
+
+double vectoring_authority(const AircraftConfiguration& c, const AircraftState& s, double density_kg_m3,
+                           double speed_m_s) {
+    if (!c.vectoring || s.gear_extension > 0 || s.on_ground)
+        return 0;
+    // Estimated: the coefficient of the moment that lowers the nose of a fighter far beyond the stall, after
+    // what its tail can hold, referred to the mean chord.
+    constexpr double kNoseDown = 0.25;
+    const double chord_m = std::sqrt(c.aero.area_m2 / c.aero.aspect_ratio);
+    const double air_n_m = 0.5 * density_kg_m3 * speed_m_s * speed_m_s * c.aero.area_m2 * chord_m * kNoseDown;
+    const double moment_n_m = vectored_moment_n_m(c, s, density_kg_m3, speed_m_s);
+    if (moment_n_m <= 0)
+        return 0;
+    // Below half of what it takes the flight control system stays below the stall, where the wing turns best.
+    const double x = std::clamp((moment_n_m / std::max(air_n_m, 1.0) - 0.5) / 0.5, 0.0, 1.0);
+    return x * x * (3 - 2 * x);
+}
+
+double controlled_alpha_rad(const AircraftConfiguration& c, const AircraftState& s, double density_kg_m3,
+                            double speed_m_s) {
+    const double wing = std::min(c.response.alpha_limit_rad, lift_curve(c, s).stall_rad);
+    if (!c.vectoring || wing <= 0)
+        return wing;
+    return std::lerp(wing, std::max(wing, c.vectoring->alpha_limit_rad),
+                     vectoring_authority(c, s, density_kg_m3, speed_m_s));
+}
+
+namespace {
 double piston_trim(const AircraftConfiguration& c, const AircraftState& s, const PistonParameters& piston,
                    double gravity_m_s2) {
     const double full = c.flaps.settings.empty() ? 0 : c.flaps.settings.back().angle_rad;
@@ -120,13 +157,19 @@ void advance_rates(const AircraftConfiguration& c, AircraftState& s, const Envir
         yaw -= 0.08 * s.aileron * eff;
     } else {
         roll += 0.07 * s.rudder * eff;
+        constexpr double kDamping_per_s = 7; // As the gain below: what the air takes from a pitch rate.
+        const double held =
+            vectoring_authority(c, s, air.air_density_kg_m3, speed) * std::max(s.elevator, 0.0);
+        if (c.vectoring && c.ground_rig && s.gear_extension <= 0)
+            pitch += s.elevator * vectored_moment_n_m(c, s, air.air_density_kg_m3, speed) /
+                     c.ground_rig->inertia_kg_m2.x / kDamping_per_s;
         pitch += jet_compensation(c, s, loads, acceleration, up,
                                   glm::dot(s.velocity_ecef_m_s - air.wind_ecef_m_s, up), gravity_m_s2,
                                   curvature_per_m);
         // P09: a configured limit above stall cannot protect the wing.
         double limit = r.alpha_limit_rad;
         if (curvature_per_m > 0 && limit > 0)
-            limit = std::min(limit, loads.stall_rad);
+            limit = controlled_alpha_rad(c, s, air.air_density_kg_m3, speed);
         if (pitch > 0 && limit > 0)
             pitch *= std::clamp((limit - alpha) / 0.08, 0.0, 1.0);
         if (pitch < 0)
@@ -134,9 +177,9 @@ void advance_rates(const AircraftConfiguration& c, AircraftState& s, const Envir
         if (pitch > 0)
             pitch *= std::clamp((r.max_g - s.load_factor) / 0.8, 0.0, 1.0);
         if (std::abs(alpha) > loads.stall_rad)
-            pitch -= std::copysign(3.5 * (std::abs(alpha) - loads.stall_rad), alpha);
+            pitch -= (1 - held) * std::copysign(3.5 * (std::abs(alpha) - loads.stall_rad), alpha);
         if (eff < 0.6)
-            pitch -= 2.5 * alpha * (0.6 - eff);
+            pitch -= (1 - held) * 2.5 * alpha * (0.6 - eff);
     }
     // flight.rs step_air eases the pitch gain for the first three seconds off the runway.
     double gain = 7;

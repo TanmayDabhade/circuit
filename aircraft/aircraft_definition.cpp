@@ -200,6 +200,13 @@ void read_physics(FieldReader& read, simulation::AircraftConfiguration& configur
             read.fail("jet.wet_thrust_n and jet.wet_tsfc_kg_per_n_h must both be zero for a dry jet");
         }
         configuration.engine = engine;
+        if (read.contains("vectoring.angle_deg")) {
+            simulation::VectoringParameters vectoring;
+            vectoring.angle_rad = glm::radians(read.number("vectoring.angle_deg", 0.1, 45));
+            vectoring.arm_m = read.number("vectoring.arm_m", 0.1, 50);
+            vectoring.alpha_limit_rad = glm::radians(read.number("vectoring.alpha_limit_deg", 1, 75));
+            configuration.vectoring = vectoring;
+        }
     } else if (kind == "piston") {
         simulation::PistonParameters engine;
         engine.power_w = read.number("piston.power_w", 1, 1e8);
