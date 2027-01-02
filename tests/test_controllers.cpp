@@ -1,8 +1,12 @@
 // SDL's virtual devices stand in for hardware. Needs SDL but no desktop: only its event queue is used.
 #include "engine/platform/controllers.h"
+#include "game/control_map.h"
 
 #include <SDL3/SDL.h>
 #include <catch_amalgamated.hpp>
+#include <string>
+#include <utility>
+#include <vector>
 
 using namespace circuit;
 using Catch::Matchers::WithinAbs;
@@ -34,19 +38,27 @@ SDL_JoystickID attach(SDL_JoystickType type, Uint16 axes, Uint16 buttons) {
     return id;
 }
 
-void poll(platform::Controllers& controllers, input::InputState& input) {
-    input.begin_frame();
+/// The devices with the keys of a flight that their buttons stand for.
+struct Cockpit {
+    platform::Controllers controllers;
+    input::InputState devices;
+    game::ControlMap map;
+};
+
+void poll(Cockpit& cockpit, input::InputState& input) {
+    cockpit.devices.begin_frame();
     SDL_Event event;
     while (SDL_PollEvent(&event)) {
-        controllers.handle(event, input);
+        cockpit.controllers.handle(event, cockpit.devices);
     }
+    input = cockpit.map.update(cockpit.devices, {});
 }
 
 } // namespace
 
 TEST_CASE("A gamepad moves axes and keys, and centres when unplugged", "[controllers]") {
     const Session session;
-    platform::Controllers controllers;
+    Cockpit controllers;
     input::InputState input;
     const SDL_JoystickID id =
         attach(SDL_JOYSTICK_TYPE_GAMEPAD, SDL_GAMEPAD_AXIS_COUNT, SDL_GAMEPAD_BUTTON_COUNT);
@@ -80,7 +92,7 @@ TEST_CASE("A gamepad moves axes and keys, and centres when unplugged", "[control
 
 TEST_CASE("A joystick has a lever that stays when it is unplugged", "[controllers]") {
     const Session session;
-    platform::Controllers controllers;
+    Cockpit controllers;
     input::InputState input;
     const SDL_JoystickID id = attach(SDL_JOYSTICK_TYPE_FLIGHT_STICK, 4, 4);
     poll(controllers, input);
@@ -101,4 +113,36 @@ TEST_CASE("A joystick has a lever that stays when it is unplugged", "[controller
     poll(controllers, input);
     CHECK(input.axis(Axis::kLeftX) == 0.0F);
     CHECK_FALSE(input.axis_moved(Axis::kLever));
+}
+
+TEST_CASE("The hat of a joystick is four buttons", "[controllers]") {
+    const Session session;
+    SDL_VirtualJoystickDesc description;
+    SDL_INIT_INTERFACE(&description);
+    description.type = SDL_JOYSTICK_TYPE_FLIGHT_STICK;
+    description.nhats = 1;
+    const SDL_JoystickID id = SDL_AttachVirtualJoystick(&description);
+    REQUIRE(id != 0);
+    Cockpit cockpit;
+    input::InputState input;
+    poll(cockpit, input);
+    SDL_Joystick* device = SDL_GetJoystickFromID(id);
+    REQUIRE(device != nullptr);
+    const auto changes = [&] {
+        std::vector<std::pair<std::string, bool>> result;
+        for (const input::ButtonChange& change : cockpit.devices.button_changes()) {
+            result.emplace_back(name_of(change.button), change.down);
+        }
+        return result;
+    };
+    using Changes = std::vector<std::pair<std::string, bool>>;
+    SDL_SetJoystickVirtualHat(device, 0, SDL_HAT_RIGHTUP);
+    poll(cockpit, input);
+    CHECK(changes() == Changes{{"Hat up", true}, {"Hat right", true}});
+    SDL_SetJoystickVirtualHat(device, 0, SDL_HAT_RIGHT);
+    poll(cockpit, input);
+    CHECK(changes() == Changes{{"Hat up", false}});
+    SDL_DetachVirtualJoystick(id);
+    poll(cockpit, input);
+    CHECK(changes() == Changes{{"Hat right", false}});
 }

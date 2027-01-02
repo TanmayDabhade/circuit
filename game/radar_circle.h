@@ -19,7 +19,9 @@ struct RadarCircle {
     std::span<const MapContact> contacts;
     std::span<const world::Airfield> airfields;
     const RouteFollower* route = nullptr;
-    double range_nm = 20.0; ///< At the rose.
+    double range_nm = 20.0;    ///< At the rose.
+    std::string map_key = "M"; ///< As the player chose them, for the hint without a route.
+    std::string range_key = "N";
 };
 
 /// Nautical miles that can be chosen, and the one that the next key press brings; 0 for no map.

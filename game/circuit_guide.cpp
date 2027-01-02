@@ -186,11 +186,11 @@ std::string CircuitGuide::prompt() const {
     const int speed_kt = rounded(aim.speed_m_s / kKnot, 5);
     switch (leg_) {
     case Leg::kTakeoff:
-        return now_.speed_m_s < rotation_m_s_ ? "Take off: hold = for full throttle, steer with Z and X"
-                                              : "Hold Down to raise the nose gently";
+        return now_.speed_m_s < rotation_m_s_ ? "Take off: hold <=> for full throttle, steer with <Z> and <X>"
+                                              : "Hold <Down> to raise the nose gently";
     case Leg::kClimb:
         if (retractable_gear_ && now_.gear_extension > 0.0 && now_.height_m < 0.6 * height_m_) {
-            return "Raise the gear with G and keep climbing";
+            return "Raise the gear with <G> and keep climbing";
         }
         return std::format("Climb straight ahead, heading {}, to {} ft", heading(), height_ft);
     case Leg::kCrosswind:
@@ -198,7 +198,7 @@ std::string CircuitGuide::prompt() const {
                            speed_kt);
     case Leg::kDownwind:
         if (now_.field_m.y < -half_runway_m_ && retractable_gear_ && now_.gear_extension < 1.0) {
-            return "Lower the gear with G";
+            return "Lower the gear with <G>";
         }
         return std::format("Fly heading {} at {} ft, {} kt, the runway on your {}", heading(), height_ft,
                            speed_kt, turn);
@@ -207,7 +207,7 @@ std::string CircuitGuide::prompt() const {
                            height_ft, speed_kt, flap_lever_ ? ", flaps down with ]" : "");
     case Leg::kFinal: {
         if (retractable_gear_ && now_.gear_extension < 1.0) {
-            return "Lower the gear with G";
+            return "Lower the gear with <G>";
         }
         // Half of what the approach lights show as one light more or less, but never finer than 5 m.
         const double tolerance_m = std::max(aim.height_m * 0.1, 5.0);
@@ -227,9 +227,9 @@ std::string CircuitGuide::prompt() const {
         return std::format("Land: heading {}, {} kt, {}, {}", heading(), speed_kt, side, height);
     }
     case Leg::kRollout:
-        return "Throttle back with -, brake with B";
+        return "Throttle back with <->, brake with <B>";
     case Leg::kDone:
-        return "Circuit complete. Backspace starts again";
+        return "Circuit complete. <Backspace> starts again";
     }
     return {};
 }

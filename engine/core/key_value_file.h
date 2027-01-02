@@ -29,9 +29,10 @@ public:
 
     const std::map<std::string, std::string, std::less<>>& values() const { return values_; }
 
-private:
+    /// An error that names the file and the key.
     Error problem(std::string_view key, std::string_view what) const;
 
+private:
     std::string name_;
     std::map<std::string, std::string, std::less<>> values_;
 };

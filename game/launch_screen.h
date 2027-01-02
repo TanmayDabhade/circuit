@@ -3,6 +3,7 @@
 #include "engine/input/input_state.h"
 #include "game/airfield_photo.h"
 #include "game/chart.h"
+#include "game/controls_page.h"
 #include "game/flight_plan.h"
 #include "game/logbook.h"
 #include "game/online_view.h"
@@ -43,7 +44,7 @@ public:
         kCopyInvitation,
         kSay, ///< message().
     };
-    enum class Page { kMission, kAircraft, kPilot, kSetup, kOnline };
+    enum class Page { kMission, kAircraft, kPilot, kSetup, kOnline, kControls };
 
     /// `world` and `logbook` must outlive it. `plan` is the first choice, with one of `aircraft`.
     LaunchScreen(const Settings& settings, FlightPlan plan, std::vector<AircraftChoice> aircraft,
@@ -149,6 +150,7 @@ private:
     void describe_pilot(const Layout& layout);
     void describe_setup(const Layout& layout);
     void describe_online(const Layout& layout);
+    void describe_controls(const Layout& layout);
     void describe_invitation(UiPanel& panel, float top);
     /// A line to write into. Returns where the next line begins.
     float text_line(UiPanel& panel, float top, Item item, std::string_view name, std::string_view text,
@@ -216,6 +218,7 @@ private:
 
     Orbit orbit_;
     std::vector<std::string> microphones_;
+    ControlsPage controls_page_{false};
     std::string head_status_; ///< Empty if this computer cannot follow a head.
     glm::vec2 pointer_px_{-1.0F};
     enum class Drag { kNone, kMap, kModel } drag_ = Drag::kNone;

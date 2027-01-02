@@ -219,6 +219,11 @@ WindowEvents Window::poll(input::InputState& input) {
                     input.add_text(pasted ? pasted.get() : "");
                 }
             }
+            // The player can choose Ctrl and Alt as buttons, so they do not spoil others here. Cmd does.
+            if (!event.key.down || (event.key.mod & SDL_KMOD_GUI) == 0) {
+                input.set_button({input::Button::Device::kKeyboard, static_cast<Uint16>(event.key.scancode)},
+                                 event.key.down, std::chrono::nanoseconds(event.key.timestamp));
+            }
             // Cmd/Ctrl/Alt combinations belong to the system. Releases always count, or a key could stick.
             if (const auto key = key_from_scancode(event.key.scancode);
                 key &&
@@ -233,6 +238,9 @@ WindowEvents Window::poll(input::InputState& input) {
                                   SDL_GetWindowPixelDensity(impl_->window.get()));
                 input.set_orbit_button(event.button.down);
                 SDL_CaptureMouse(event.button.down); // Keep receiving the drag outside the window.
+            } else {
+                input.set_button({input::Button::Device::kMouse, event.button.button}, event.button.down,
+                                 std::chrono::nanoseconds(event.button.timestamp));
             }
             break;
         case SDL_EVENT_MOUSE_MOTION:

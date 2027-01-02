@@ -10,7 +10,7 @@ namespace circuit::platform {
 namespace {
 
 using input::Axis;
-using input::Key;
+using input::Button;
 
 /// SDL's range is -32768 to 32767.
 float normalized(Sint16 value) {
@@ -34,58 +34,17 @@ std::optional<Axis> axis_of(SDL_GamepadAxis axis) {
     }
 }
 
-std::optional<Key> key_of(SDL_GamepadButton button) {
-    switch (button) {
-    case SDL_GAMEPAD_BUTTON_DPAD_LEFT:
-        return Key::kU;
-    case SDL_GAMEPAD_BUTTON_DPAD_RIGHT:
-        return Key::kI;
-    case SDL_GAMEPAD_BUTTON_BACK:
-        return Key::kSpace;
-    case SDL_GAMEPAD_BUTTON_LEFT_STICK:
-        return Key::kH;
-    case SDL_GAMEPAD_BUTTON_WEST:
-        return Key::k8;
-    case SDL_GAMEPAD_BUTTON_EAST:
-        return Key::k9;
-    case SDL_GAMEPAD_BUTTON_RIGHT_STICK:
-        return Key::k0;
-    case SDL_GAMEPAD_BUTTON_LEFT_SHOULDER:
-        return Key::kComma;
-    case SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER:
-        return Key::kPeriod;
-    case SDL_GAMEPAD_BUTTON_SOUTH:
-        return Key::kB;
-    case SDL_GAMEPAD_BUTTON_NORTH:
-        return Key::kG;
-    case SDL_GAMEPAD_BUTTON_DPAD_UP:
-        return Key::kLeftBracket;
-    case SDL_GAMEPAD_BUTTON_DPAD_DOWN:
-        return Key::kRightBracket;
-    default:
-        return std::nullopt;
-    }
-}
+// input::GamepadButton has the same order.
+static_assert(SDL_GAMEPAD_BUTTON_SOUTH == 0 && SDL_GAMEPAD_BUTTON_START == 6 &&
+              SDL_GAMEPAD_BUTTON_LEFT_SHOULDER == 9 && SDL_GAMEPAD_BUTTON_DPAD_RIGHT == 14 &&
+              SDL_GAMEPAD_BUTTON_TOUCHPAD == 20);
 
-std::optional<Key> key_of_joystick_button(Uint8 button) {
-    switch (button) {
-    case 0:
-        return Key::kB;
-    case 1:
-        return Key::kG;
-    case 2:
-        return Key::kLeftBracket;
-    case 4:
-        return Key::kU;
-    case 5:
-        return Key::kI;
-    case 6:
-        return Key::kSpace;
-    case 3:
-        return Key::kRightBracket;
-    default:
-        return std::nullopt;
-    }
+void set_hat(int hat, Uint8 position, input::InputState& input, std::chrono::nanoseconds time) {
+    using input::HatDirection;
+    input.set_button(hat_button(hat, HatDirection::kUp), (position & SDL_HAT_UP) != 0, time);
+    input.set_button(hat_button(hat, HatDirection::kRight), (position & SDL_HAT_RIGHT) != 0, time);
+    input.set_button(hat_button(hat, HatDirection::kDown), (position & SDL_HAT_DOWN) != 0, time);
+    input.set_button(hat_button(hat, HatDirection::kLeft), (position & SDL_HAT_LEFT) != 0, time);
 }
 
 } // namespace
@@ -126,6 +85,7 @@ bool Controllers::handle(const SDL_Event& event, input::InputState& input) {
     case SDL_EVENT_GAMEPAD_REMOVED:
         std::erase_if(gamepads_,
                       [&](const auto& g) { return SDL_GetGamepadID(g.get()) == event.gdevice.which; });
+        input.release_device(Button::Device::kGamepad, time);
         input.center_axes(time);
         return true;
     case SDL_EVENT_GAMEPAD_AXIS_MOTION:
@@ -135,9 +95,7 @@ bool Controllers::handle(const SDL_Event& event, input::InputState& input) {
         return true;
     case SDL_EVENT_GAMEPAD_BUTTON_DOWN:
     case SDL_EVENT_GAMEPAD_BUTTON_UP:
-        if (const auto key = key_of(static_cast<SDL_GamepadButton>(event.gbutton.button))) {
-            input.set_key(*key, event.gbutton.down, time);
-        }
+        input.set_button({Button::Device::kGamepad, event.gbutton.button}, event.gbutton.down, time);
         return true;
     case SDL_EVENT_JOYSTICK_ADDED:
         // A gamepad is announced as a joystick too.
@@ -149,6 +107,7 @@ bool Controllers::handle(const SDL_Event& event, input::InputState& input) {
         if (has_joystick(event.jdevice.which)) {
             std::erase_if(joysticks_,
                           [&](const auto& j) { return SDL_GetJoystickID(j.get()) == event.jdevice.which; });
+            input.release_device(Button::Device::kJoystick, time);
             input.center_axes(time);
         }
         return true;
@@ -170,9 +129,13 @@ bool Controllers::handle(const SDL_Event& event, input::InputState& input) {
         return true;
     case SDL_EVENT_JOYSTICK_BUTTON_DOWN:
     case SDL_EVENT_JOYSTICK_BUTTON_UP:
-        if (const auto key = key_of_joystick_button(event.jbutton.button);
-            key && has_joystick(event.jbutton.which)) {
-            input.set_key(*key, event.jbutton.down, time);
+        if (has_joystick(event.jbutton.which)) {
+            input.set_button({Button::Device::kJoystick, event.jbutton.button}, event.jbutton.down, time);
+        }
+        return true;
+    case SDL_EVENT_JOYSTICK_HAT_MOTION:
+        if (has_joystick(event.jhat.which)) {
+            set_hat(event.jhat.hat, event.jhat.value, input, time);
         }
         return true;
     default:

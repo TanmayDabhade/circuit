@@ -1,7 +1,6 @@
 #include "game/menu.h"
 
 #include "game/hud.h"
-#include "game/key_list.h"
 #include "game/symbols.h"
 #include "game/text_canvas.h"
 #include "game/theme.h"
@@ -27,7 +26,7 @@ constexpr float kLine = 2.3F;
 constexpr float kWidth = 42.0F;
 constexpr float kHeading = 4.2F; ///< The title and the space below it.
 constexpr float kGroupGap = 1.1F;
-constexpr float kDenseLine = 1.75F; ///< Of the keys and the airports.
+constexpr glm::vec2 kControlsPage{64.0F, 46.0F};
 constexpr float kNote = 2.2F;
 
 /// The next one of `count` choices, from the last to the first.
@@ -93,9 +92,7 @@ Menu::Layout Menu::layout() const {
         add({Item::kKeys, Item::kQuit});
         break;
     case Page::kKeys:
-        top += kDenseLine * static_cast<float>(key_list().size()) + kGroupGap;
-        add({Item::kBack});
-        break;
+        break; // It has a page of its own.
     case Page::kLoading:
         top += 3.0F * kLine;
         break;
@@ -111,7 +108,7 @@ std::string Menu::title() const {
     case Page::kPause:
         return "Paused";
     case Page::kKeys:
-        return "Keys";
+        return "Controls";
     }
     return {};
 }
@@ -129,7 +126,7 @@ std::string Menu::label(const Line& line) const {
     case Item::kLeaveFlight:
         return "Leave the flight";
     case Item::kKeys:
-        return "Keys";
+        return "Controls";
     case Item::kQuit:
         return "Quit";
     case Item::kBack:
@@ -171,6 +168,7 @@ std::optional<Menu::Action> Menu::activate(const Line& line) {
     case Item::kLeaveFlight:
         return Action::kLeaveFlight;
     case Item::kKeys:
+        controls_.reset();
         show(Page::kKeys, 0);
         return std::nullopt;
     case Item::kBack:
@@ -207,6 +205,13 @@ std::optional<Menu::Action> Menu::change(Item item, int direction) {
 }
 
 std::optional<Menu::Action> Menu::update(const input::InputState& input, glm::uvec2 window_px) {
+    if (page_ == Page::kKeys) {
+        if (controls_.update(input, settings_.controls) == ControlsPage::Result::kBack) {
+            return go_back();
+        }
+        changed_ = changed_ || !(controls_panel(window_px) == controls_shown_);
+        return std::nullopt;
+    }
     const Layout page = layout();
     const std::vector<Line>& lines = page.lines;
     if (lines.empty()) {
@@ -253,7 +258,27 @@ std::optional<Menu::Action> Menu::update(const input::InputState& input, glm::uv
     return std::nullopt;
 }
 
+glm::uvec2 Menu::controls_size_px(glm::uvec2 window_px) const {
+    const glm::vec2 window(window_px);
+    const float capital = std::min(
+        {hud_capital_px(window_px), 0.95F * window.x / kControlsPage.x, 0.95F * window.y / kControlsPage.y});
+    return glm::uvec2(glm::round(kControlsPage * capital));
+}
+
+UiPanel Menu::controls_panel(glm::uvec2 window_px) {
+    const glm::uvec2 size = controls_size_px(window_px);
+    const float capital = static_cast<float>(size.x) / kControlsPage.x;
+    UiPanel page = controls_.panel(left_top_px(window_px), size, capital, settings_.controls);
+    UiPanel glass;
+    glass.fill_round({0.0F, 0.0F}, size, 0.6F * capital, kGlass);
+    page.elements.insert(page.elements.begin(), glass.elements.begin(), glass.elements.end());
+    return page;
+}
+
 glm::uvec2 Menu::size_px(glm::uvec2 window_px, const Layout& layout) const {
+    if (page_ == Page::kKeys) {
+        return controls_size_px(window_px);
+    }
     const float capital = capital_px(window_px, layout.height);
     return glm::uvec2(glm::round(glm::vec2(kWidth, layout.height) * capital));
 }
@@ -280,6 +305,10 @@ std::optional<std::size_t> Menu::line_at(glm::vec2 window_position_px, glm::uvec
 
 core::Image Menu::image(glm::uvec2 window_px) {
     changed_ = false;
+    if (page_ == Page::kKeys) {
+        controls_shown_ = controls_panel(window_px);
+        return paint(controls_shown_);
+    }
     const Layout page = layout();
     const glm::uvec2 size = size_px(window_px, page);
     const float capital = static_cast<float>(size.x) / kWidth;
@@ -289,14 +318,6 @@ core::Image Menu::image(glm::uvec2 window_px) {
     canvas.fill_round({0.0F, 0.0F}, size, 0.6F * capital, kGlass);
     canvas.print({left, left}, 1.8F * capital, title(), kText, Weight::kStrong);
     const float below_title = (kMargin + kHeading) * capital;
-    if (page_ == Page::kKeys) {
-        float top = below_title;
-        for (const auto& [key, meaning] : key_list()) {
-            canvas.print({left, top}, 0.9F * capital, key, kText);
-            canvas.print({13.0F * capital, top}, 0.9F * capital, meaning, kText);
-            top += kDenseLine * capital;
-        }
-    }
     if (page_ == Page::kLoading) {
         float top = below_title;
         for (const std::string& line : loading_lines_) {

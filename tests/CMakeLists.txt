@@ -45,4 +45,4 @@ target_sources(circuit_tests PRIVATE test_multiplayer.cpp test_net.cpp test_port
 target_link_libraries(circuit_tests PRIVATE circuit_net)
 target_sources(circuit_tests PRIVATE test_air_effects.cpp)
 target_sources(circuit_tests PRIVATE test_thrust_vectoring.cpp)
-target_sources(circuit_tests PRIVATE test_navigation.cpp test_voice_radio.cpp)
+target_sources(circuit_tests PRIVATE test_navigation.cpp test_voice_radio.cpp test_controls.cpp)

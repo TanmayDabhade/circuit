@@ -7,6 +7,7 @@ add_library(circuit_core STATIC
     core/resource_store.cpp
     core/sha256.cpp
     core/stroke_font.cpp
+    input/button.cpp
     input/input_state.cpp
     rendering/clouds.cpp
     rendering/sky.cpp)

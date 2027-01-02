@@ -301,7 +301,8 @@ bool MapTablet::update(const input::InputState& input, glm::uvec2 window_px) {
     if (!open_) {
         return false;
     }
-    if (input.pressed(input::Key::kM) && input.down(input::Key::kShift)) {
+    if ((input.pressed(input::Key::kM) && input.down(input::Key::kShift)) ||
+        input.pressed(input::Key::kMapPage)) {
         press(page_ == Page::kArea      ? Button::kDiagram
               : page_ == Page::kDiagram ? Button::kData
                                         : Button::kArea);

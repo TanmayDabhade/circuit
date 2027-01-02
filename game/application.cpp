@@ -13,6 +13,7 @@
 #include "engine/rendering/renderer.h"
 #include "game/airfield_scene.h"
 #include "game/cockpit.h"
+#include "game/control_map.h"
 #include "game/control_source.h"
 #include "game/effects_layer.h"
 #include "game/flight_cameras.h"
@@ -337,7 +338,8 @@ private:
     Settings saved_settings_;
     Logbook saved_logbook_;
     Multiplayer multiplayer_;
-    input::InputState input_;
+    input::InputState input_; ///< The real keys and buttons.
+    ControlMap control_map_;
 };
 
 core::Result<void> WindowedGame::run() {
@@ -457,7 +459,7 @@ core::Result<Next> WindowedGame::launch_screen() {
         }
         update_multiplayer();
         launch.set_online(online_view(multiplayer_));
-        const auto action = launch.update(input_, window_->pixel_size());
+        const auto action = launch.update(with_menu_buttons(input_), window_->pixel_size());
         window_->accept_text(launch.wants_text());
         menu_.set_settings(launch.settings());
         if (action == LaunchScreen::Action::kHost) {
@@ -561,7 +563,7 @@ core::Result<Next> WindowedGame::fly() {
     const CommandLine& options = *options_;
     platform::Window& window = *window_;
     Menu& menu = menu_;
-    input::InputState& input = input_;
+    input::InputState input = input_; // With the keys as the player chose them.
     const FlightPlan plan = shared_plan();
 
     const Clock::time_point load_began = Clock::now();
@@ -586,7 +588,7 @@ core::Result<Next> WindowedGame::fly() {
     bool close_requested = false;
     const auto show_progress = [&](std::string_view what) {
         update_multiplayer(); // Or the others would think that this player is gone.
-        const platform::WindowEvents events = window.poll(input);
+        const platform::WindowEvents events = window.poll(input_);
         close_requested = close_requested || events.close_requested;
         if (events.pixel_size_changed) {
             renderer.resize(window.pixel_size());
@@ -708,9 +710,14 @@ core::Result<Next> WindowedGame::fly() {
         previous_input_time = input_time;
         const Clock::time_point now = Clock::now();
 
-        const platform::WindowEvents events = window.poll(input);
+        const platform::WindowEvents events = window.poll(input_);
         if (events.close_requested) {
             break;
+        }
+        const ControlBindings& bindings = menu.settings().controls;
+        input = control_map_.update(input_, bindings);
+        if (menu.listening()) {
+            input = input.without_keys(); // The menu wants to know the next one, which does nothing else.
         }
         update_multiplayer();
         // The frame that opens or closes the menu belongs to it, so no key counts twice. So for the line of
@@ -718,12 +725,12 @@ core::Result<Next> WindowedGame::fly() {
         const bool writing = overlay.typed.has_value();
         if (writing) {
             type_into(*overlay.typed, input.typed(), net::kMaxTextBytes);
-            const bool send = input.pressed(input::Key::kEnter);
+            const bool send = input_.pressed(input::Key::kEnter); // Not what the player chose for flying.
             if (send && !overlay.typed->empty()) {
                 multiplayer_.say(overlay.to_team ? net::Say::Kind::kToTeam : net::Say::Kind::kToAll,
                                  *overlay.typed);
             }
-            if (send || input.pressed(input::Key::kEscape) || !multiplayer_.joined()) {
+            if (send || input_.pressed(input::Key::kEscape) || !multiplayer_.joined()) {
                 overlay.typed.reset();
                 window.accept_text(false);
                 step_input.resume(input);
@@ -732,7 +739,7 @@ core::Result<Next> WindowedGame::fly() {
         }
         const bool in_menu = menu.is_open() || input.pressed(input::Key::kEscape);
         if (menu.is_open()) {
-            const auto action = menu.update(input, window.pixel_size());
+            const auto action = menu.update(with_menu_buttons(input_), window.pixel_size());
             if (action == Menu::Action::kQuit) {
                 break;
             }
@@ -1030,7 +1037,7 @@ core::Result<Next> WindowedGame::fly() {
             const auto message = announced
                                      ? AirfieldScene::Advice{announcement, scene.flight().crash().has_value()}
                                      : scene.advice();
-            hud.show_message(message.text, message.urgent);
+            hud.show_message(bindings.spelled(message.text), message.urgent);
         }
 
         // A run with a frame limit is a test and must finish even if another window covers this one.
@@ -1090,7 +1097,8 @@ core::Result<Next> WindowedGame::fly() {
             hud.show_radar(radar_range_nm > 0.0 && !map.is_open()
                                ? std::optional(radar_image({ownship(scene.displayed_state()), contacts,
                                                             world_->airfields(), scene.navigator().route(),
-                                                            radar_range_nm},
+                                                            radar_range_nm, bindings.spelled("<M>"),
+                                                            bindings.spelled("<N>")},
                                                            radar_background, radar_window_px))
                                : std::nullopt);
         }
@@ -1130,6 +1138,7 @@ core::Result<Next> WindowedGame::fly() {
                 map.is_open() ? glm::vec2(map.right_px(window.pixel_size()) + capital, 6.0F * capital)
                               : glm::vec2(capital, 1.5F * capital + radar_size_px(window.pixel_size()).y);
             overlay.radio = radio.view(multiplayer_, at);
+            overlay.radio->keys = bindings.spelled("<C>: talk  <L>: channel");
         }
         online_layer.value().update(online_panels(overlay, window.pixel_size()));
         scene.choose_detail();

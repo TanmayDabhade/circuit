@@ -198,7 +198,8 @@ core::Image radar_image(const RadarCircle& radar, const core::Image& glass, glm:
         row(below + 2.05F * capital, std::string(next.name),
             std::format("{:03}  {:.1f} NM", compass(glm::radians(way.bearing_deg)), way.range_nm), kCourse);
     } else {
-        row(below + 2.05F * capital, "M: map", "N: range", kQuiet);
+        row(below + 2.05F * capital, std::format("{}: map", radar.map_key),
+            std::format("{}: range", radar.range_key), kQuiet);
     }
     return canvas.image();
 }

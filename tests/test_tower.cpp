@@ -97,14 +97,14 @@ TEST_CASE("The next turn is announced with its distance", "[world][taxi]") {
 TEST_CASE("The tower takes a pilot from the stand around to the stand", "[game][tower]") {
     Tower tower(halden());
     const std::vector<TowerTraffic> nobody;
-    CHECK(tower.taxi_prompt(standing(280.0, 22.5, 270.0)) == "Call the tower with T");
+    CHECK(tower.taxi_prompt(standing(280.0, 22.5, 270.0)) == "Call the tower with <T>");
 
     const auto taxi = tower.call(standing(280.0, 22.5, 270.0), nobody);
     CHECK((taxi.clearance == Clearance::kTaxiToRunway));
     CHECK(taxi.text == "Taxi to the holding position of runway 09R");
     CHECK(tower.route().points.back() == glm::dvec2(90.0, -1470.0));
     CHECK(tower.taxi_prompt(standing(280.0, 22.5, 270.0)) == "Taxi 100 m, then turn left");
-    CHECK(tower.taxi_prompt(standing(95.0, -1470.0, 270.0)) == "Stop here and call the tower with T");
+    CHECK(tower.taxi_prompt(standing(95.0, -1470.0, 270.0)) == "Stop here and call the tower with <T>");
 
     // On the way there is nothing to hold for yet: the same clearance again.
     CHECK((tower.call(standing(180.0, -700.0, 180.0), nobody).clearance == Clearance::kTaxiToRunway));
@@ -236,6 +236,6 @@ TEST_CASE("The F-16 can taxi from the stand to the runway by the tower's directi
         REQUIRE_FALSE(flight.crash());
     }
     CAPTURE(seconds);
-    CHECK(prompt == "Stop here and call the tower with T");
+    CHECK(prompt == "Stop here and call the tower with <T>");
     CHECK((tower.call(pilot(), {}).clearance == Clearance::kTakeoff));
 }
