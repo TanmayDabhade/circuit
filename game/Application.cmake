@@ -5,7 +5,8 @@ add_executable(circuit main.cpp application.cpp airfield_scene.cpp landscape.cpp
     other_aircraft.cpp
     panel_layer.cpp
     hangar_scene.cpp
-    cockpit.cpp)
+    cockpit.cpp
+    effects_layer.cpp)
 set_target_properties(circuit PROPERTIES OUTPUT_NAME Circuit)
 target_compile_definitions(circuit PRIVATE CIRCUIT_VERSION="${PROJECT_VERSION}")
 target_link_libraries(circuit PRIVATE
@@ -36,6 +37,10 @@ circuit_add_material(material_files "${PROJECT_SOURCE_DIR}/shaders/cockpit.mat")
 circuit_add_material(material_files "${PROJECT_SOURCE_DIR}/shaders/display.mat")
 circuit_add_material(material_files "${PROJECT_SOURCE_DIR}/shaders/clouds.mat")
 circuit_add_material(material_files "${PROJECT_SOURCE_DIR}/shaders/cloud_layer.mat")
+set(mist "${PROJECT_SOURCE_DIR}/shaders/mist.glsl")
+foreach(effect trail flame wing_mist shock_cone)
+    circuit_add_material(material_files "${PROJECT_SOURCE_DIR}/shaders/${effect}.mat" "${mist}")
+endforeach()
 
 file(GLOB_RECURSE asset_files CONFIGURE_DEPENDS
     "${PROJECT_SOURCE_DIR}/assets/*.cfg" "${PROJECT_SOURCE_DIR}/assets/*.glb" "${PROJECT_SOURCE_DIR}/assets/*.jpg"

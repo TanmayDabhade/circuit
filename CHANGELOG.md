@@ -9,6 +9,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions fol
 - A download page for players, which offers the package for the computer it is opened on, and a workflow with which the owner publishes
   a version: Actions, Release, Run workflow. One Mac package now serves Apple silicon and Intel. Nothing is published yet.
 - The licence lets players download, install and play the versions that the owner publishes.
+- The air shows what a jet does: a flame with bright diamonds in full afterburner, vortices from wing tips and strakes, mist over the
+  wings in hard turns, a cone of mist near the speed of sound, contrails above about 32,000 ft, and a trail of smoke behind a training
+  missile. They depend on speed, load, height and how moist the air is, so choose more clouds to see more. Other players show them too.
 - Multiplayer. On the new ONLINE page, one player hosts a game and sends the invitation, a short code, to friends, who paste it and join.
   Games in the same network are listed without one. Everybody chooses the blue or the red team. In flight there are the others'
   aircraft with moving gear and flaps, their names, their places on the map, messages (Enter to all, Y to the team, F5 to F8 for quick
@@ -38,6 +41,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions fol
   cockpit has two 6 in displays with a colour one between them. Eleven stations carry up to twelve bombs, a targeting and a
   navigation pod. Choose it on the launch screen or with `--aircraft f15e`.
 - A tap of Space in flight starts a training pass and requests one shot through lock and bay opening.
+- Guided bomb training with marked targets, bay release, individual rack depletion and hit feedback.
 - Air combat training for all five jets with missile selection, lock and release cues, and live stores counts.
 - The F-35A Lightning II can be flown. Its model is made in code (`tools/make_f35a.py`). Its cockpit has one 20 x 8 in touch display with
   four pages, few switches and no head-up display: the symbols are in the visor of the helmet and turn with the head. Its bays open on

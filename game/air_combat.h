@@ -25,8 +25,9 @@ public:
               const simulation::SurfaceQuery& ground);
     bool armed() const { return armed_; }
     bool target_visible() const { return visible_; }
+    bool ground_target() const { return ground_target_; }
     /// A scripted training threat during the middle of each opposing pass.
-    bool tracked() const { return visible_ && age_ >= 240 && age_ < 480; }
+    bool tracked() const { return visible_ && !ground_target_ && age_ >= 240 && age_ < 480; }
     bool locked() const { return lock_ >= 45; }
     bool flying() const { return elapsed_ > 0; }
     bool waiting() const { return pending_ > 0; }
@@ -43,6 +44,8 @@ public:
 
 private:
     bool armed_ = false, visible_ = false, lost_ = false, radar_ = false;
+    bool ground_target_ = false;
+    bool laser_ = false;
     int pending_ = 0;
     int flash_ = 0, lock_ = 0, elapsed_ = 0, duration_ = 0, hits_ = 0, misses_ = 0, delay_ = 0, age_ = 0;
     std::size_t selected_ = 0;

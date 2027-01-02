@@ -10,7 +10,7 @@ reach full throttle, then hold **Down Arrow** to pull back. The nose rises as ai
 Press `8` to return to chase view. `Circuit --airport BSTR --start air` skips the launch screen and begins in level
 flight, `--start stand` on the apron, and `--aircraft f18c --start carrier` on the catapult of the ship: hold `=` until it fires, then Down.
 `--loadout lgb` hangs laser-guided bombs under the F-16C and `--loadout dogfight` eight Sidewinders and two tanks;
-`--aircraft f22a` takes the F-22A, whose weapon bays open on `O`, `--aircraft f18c` the F/A-18C, `--aircraft f35a` the F-35A, which has weapon bays too, and `--aircraft f15e` the F-15E. `--help` lists the others. The air-to-air stores can be fired in a solo training encounter.
+`--aircraft f22a` takes the F-22A, whose weapon bays open on `O`, `--aircraft f18c` the F/A-18C, `--aircraft f35a` the F-35A, which has weapon bays too, and `--aircraft f15e` the F-15E. `--help` lists the others. Missiles and guided bombs can be released in training.
 
 ### Airbases
 
@@ -40,6 +40,17 @@ Press **T** to hear tower clearance. The text includes runway and route details.
 A steady high tone means you have lock. A simulated opposing lock four seconds into a training
 pass sounds two lower pulses and a “Radar lock” call. It stops when the pass ends or the threat clears.
 
+### Guided bomb training
+
+Start airborne with a strike preset, for example `--aircraft f16c --loadout lgb --start air`.
+Tap **Space** once for a marked training drop, or arm with **U** and cycle loaded stations with **I**.
+A mixed load starts on a GBU. **A/G** shows the selected bomb and count. Look for the orange and
+white square, the HUD cross and **RANGE** on the map. Bay doors open automatically when needed.
+
+For GBU-12 and GBU-24 keep the marker ahead through **HOLD MARK**. Turning away loses the mark.
+GBU-31, -32, -38, -39 and -54 finish the animation independently. The game supplies a virtual
+designator. The marker and results are local training effects. They do not damage other players or scenery.
+
 ### Air combat
 
 Start in the air with `--aircraft f16c --loadout dca --start air` or take off with missiles fitted.
@@ -52,8 +63,8 @@ Keep tracking for radar shots. Infrared shots are autonomous after launch. A fla
 The next opponent arrives after a short delay. **U** ends the encounter. Restart to reload.
 
 Gamepad D-pad left arms, D-pad right cycles and Back fires. On a joystick use buttons 5, 6 and 7.
-The game uses fictional lock windows, scripted targets and animated missile flight. One missile can
-be in flight at a time. Ground weapons remain captive. Recording and replay disable combat.
+The game uses fictional lock windows, scripted targets and animated missile flight. One weapon can
+be in flight at a time. Unguided bombs and air-to-ground missiles remain captive. Recording and replay disable combat.
 
 | Platform | Status |
 | --- | --- |

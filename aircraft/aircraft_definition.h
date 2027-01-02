@@ -6,6 +6,7 @@
 #include <filesystem>
 #include <glm/gtc/quaternion.hpp>
 #include <glm/vec3.hpp>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -42,6 +43,22 @@ struct BayPart {
     glm::dquat open{1.0, 0.0, 0.0, 0.0}; ///< Turn from shut to open.
 };
 
+/// Where the exhaust comes out, in body axes. With x above 0 there are two, the other on the left.
+struct Nozzle {
+    glm::dvec3 exit_m{0.0};
+    double half_width_m = 0.0;
+    double half_height_m = 0.0;
+};
+
+/// The right wing seen from above, in body axes; the left one mirrors it. For the mist that forms over it.
+struct WingOutline {
+    glm::dvec3 root_front_m{0.0};
+    glm::dvec3 root_back_m{0.0};
+    glm::dvec3 tip_front_m{0.0};
+    glm::dvec3 tip_back_m{0.0};
+    std::optional<glm::dvec3> strake_m; ///< Where the vortex of the strake ahead of the wing begins.
+};
+
 struct ModelDefinition {
     std::string file; ///< Relative to the definition file.
     /// Compass direction of the nose in the model file, turned to -Z when placed: 0 for -Z, 90 for +X.
@@ -51,6 +68,8 @@ struct ModelDefinition {
     std::vector<ControlSurface> surfaces;
     std::vector<GearPart> gear;
     std::vector<BayPart> bays; ///< Of aircraft that carry weapons inside.
+    std::optional<Nozzle> nozzle;
+    std::optional<WingOutline> wing;
 };
 
 /// One aircraft type: what the simulation needs and what the renderer needs, from one data file.

@@ -96,6 +96,7 @@ public:
 
     /// With the stores of the plan.
     const simulation::AircraftConfiguration& configuration() const { return definition_.configuration; }
+    const aircraft::ModelDefinition& model() const { return definition_.model; }
     const aircraft::Loadout& loadout() const { return loadout_; }
     /// Throttle, flap and gear levers that go with the initial state.
     const simulation::AircraftControls& initial_levers() const { return levers_; }
@@ -171,6 +172,7 @@ private:
     std::filesystem::path opponent_file_;
     std::optional<rendering::ModelId> opponent_;
     std::optional<rendering::GroundMeshId> missile_;
+    std::optional<rendering::GroundMeshId> range_marker_;
     rendering::MaterialId paint_{};
     aircraft::Loadout loadout_;
     std::optional<rendering::GroundMeshId> stores_;

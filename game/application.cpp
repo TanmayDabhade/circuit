@@ -13,6 +13,7 @@
 #include "game/airfield_scene.h"
 #include "game/cockpit.h"
 #include "game/control_source.h"
+#include "game/effects_layer.h"
 #include "game/flight_cameras.h"
 #include "game/flight_plan.h"
 #include "game/frame_statistics.h"
@@ -276,6 +277,30 @@ private:
     FlightPlan shared_plan();
 
     /// Names over the other aircraft, the latest messages and the roster.
+    /// Flames, mist, trails and smoke.
+    void show_effects(EffectsLayer& effects, const AirfieldScene& scene, const OtherAircraft& other_aircraft,
+                      std::span<const OtherPilot> others, const rendering::CameraView& camera,
+                      double elapsed_s) {
+        simulation::AircraftState own = scene.displayed_state();
+        if (own.fuel_kg <= 0.0) {
+            own.throttle = 0.0; // The lever alone lights nothing.
+        }
+        std::vector<AirEffects::Jet> jets;
+        if (!scene.flight().crash()) {
+            jets.push_back({0, &own, &scene.configuration(), &scene.model()});
+        }
+        other_aircraft.add_jets(others, jets);
+        std::optional<glm::dvec3> missile_ecef_m;
+        if (scene.combat().flying()) {
+            missile_ecef_m = scene.combat().missile;
+        }
+        const simulation::LocalFrame& frame = scene.render_frame();
+        const double height_m =
+            simulation::geodetic_from_ecef(frame.position_to_ecef(glm::dvec3(camera.render_from_camera[3])))
+                .height_m;
+        effects.update(elapsed_s, jets, missile_ecef_m, frame, height_m);
+    }
+
     void show_others(OnlineOverlay& overlay, std::span<const OtherPilot> others, const AirfieldScene& scene,
                      const rendering::CameraView& camera, bool show_roster) const;
 
@@ -650,6 +675,10 @@ core::Result<Next> WindowedGame::fly() {
     Next next = Next::kQuit;
     bool arm_clicked = false;
     OtherAircraft other_aircraft(renderer, *resources_);
+    auto effects = EffectsLayer::load(renderer, *resources_, cloud_layer(plan.clouds));
+    if (!effects) {
+        return effects.error();
+    }
     OnlineOverlay overlay;
     std::string online_status = multiplayer_.status();
     int landings_told = logbook_->landings;
@@ -847,7 +876,7 @@ core::Result<Next> WindowedGame::fly() {
             scene.step(commands, combat);
             if (!locked && scene.combat().locked())
                 sound.acquired();
-            if (!away && scene.combat().flying())
+            if (!away && scene.combat().flying() && !scene.combat().ground_target())
                 sound.launched();
             if (away != scene.combat().flying() || combat.fire) {
                 next_message = now;
@@ -921,7 +950,8 @@ core::Result<Next> WindowedGame::fly() {
         sound.set(heard);
         if (!in_menu && now >= next_message)
             pull_up = scene.pull_up();
-        calls.update(volume, scene.combat().locked(), scene.combat().tracked(), pull_up);
+        calls.update(volume, scene.combat().locked() && !scene.combat().ground_target(),
+                     scene.combat().tracked(), pull_up);
 
         if (const auto shown = cockpit.show_arm(scene.combat().armed()); !shown) {
             return shown.error();
@@ -978,8 +1008,8 @@ core::Result<Next> WindowedGame::fly() {
                 opponent.position_ecef_m = scene.combat().target;
                 opponent.ecef_from_body = scene.combat().attitude;
                 const auto point = ownship(opponent);
-                contacts.push_back(
-                    {"BANDIT", point.position_km, point.heading_rad, point.altitude_ft, Side::kRed});
+                contacts.push_back({scene.combat().ground_target() ? "RANGE" : "BANDIT", point.position_km,
+                                    point.heading_rad, point.altitude_ft, Side::kRed});
             }
             for (const OtherPilot& other : others) {
                 const Ownship there = ownship(other.state);
@@ -1026,6 +1056,7 @@ core::Result<Next> WindowedGame::fly() {
         online_layer.value().update(online_panels(overlay, window.pixel_size()));
         scene.choose_detail();
         const double elapsed_s = paused ? 0.0 : std::chrono::duration<double>(elapsed).count();
+        show_effects(effects.value(), scene, other_aircraft, others, camera.view(), elapsed_s);
         hands.follow(commands, elapsed_s);
         local_time_h += elapsed_s / 3600.0;
         update_cockpit(cockpit, scene, hands, camera, local_time_h, elapsed_s);
