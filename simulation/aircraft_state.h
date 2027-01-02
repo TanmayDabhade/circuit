@@ -56,6 +56,7 @@ struct AircraftState {
     double sideslip_rad = 0.0;
     double load_factor = 0.0;
 
+    double nose_wheel_rad = 0.0;        ///< Turned to the right is positive. 0 for a freely swivelling one.
     std::array<WheelState, 3> wheels{}; ///< Nose, left main, right main.
     bool on_ground = false;             ///< At least one wheel is in contact.
     double since_liftoff_s = 3.0;       ///< Pitch response blends to airborne authority over three seconds.

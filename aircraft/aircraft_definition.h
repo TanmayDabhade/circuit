@@ -34,6 +34,8 @@ struct GearPart {
     glm::dquat stowed{1.0, 0.0, 0.0, 0.0}; ///< Turn from gear down to gear up, before the turn of its parent.
     double moves_from = 0.0;               ///< Gear extension at which it begins to leave the stowed place.
     double moves_to = 1.0;                 ///< Gear extension at which it is down.
+    std::optional<glm::dvec3>
+        steer_axis; ///< Up along the axis about which the nose wheel steers, if it does.
 };
 
 /// A door of a weapon bay. The model file shows it shut.

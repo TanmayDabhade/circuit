@@ -19,12 +19,13 @@ TEST_CASE("Braking and steering share each wheel's friction circle", "[simulatio
         AircraftControls u;
         u.brake_left = unit(rng);
         u.brake_right = unit(rng);
-        u.yaw = 2 * unit(rng) - 1;
         auto support = kSupport;
         for (auto& leg : support)
             leg.normal_n *= unit(rng);
         const TaxiMotion free{unit(rng) * 10 - 5, unit(rng) * 60 - 30, unit(rng) * 2 - 1};
-        const auto result = resolve_tires(kRig, support, kPavement, free, u, kStepSeconds);
+        auto pavement = kPavement;
+        pavement.nose_wheel_rad *= 2 * unit(rng) - 1;
+        const auto result = resolve_tires(kRig, support, pavement, free, u, kStepSeconds);
         for (std::size_t i = 0; i < support.size(); ++i) {
             const auto& f = result.wheels[i];
             // Allow only rounding in the square root at kilonewton scale.
@@ -39,8 +40,7 @@ TEST_CASE("Braking and steering share each wheel's friction circle", "[simulatio
 }
 
 TEST_CASE("A full pedal at 50 knots leaves lateral slip at the nose", "[simulation][tires]") {
-    AircraftControls u;
-    u.yaw = 1;
+    const AircraftControls u;
     const double speed = 50 * 1852.0 / 3600;
     const auto result = resolve_tires(kRig, kSupport, kPavement, {0, speed, 0}, u, kStepSeconds);
     CHECK(result.motion.yaw_body_rad_s < 0);
@@ -51,19 +51,21 @@ TEST_CASE("A full pedal at 50 knots leaves lateral slip at the nose", "[simulati
 }
 TEST_CASE("Differential brakes unload, turn in opposite directions and stop without reversing",
           "[simulation][tires]") {
+    auto straight = kPavement;
+    straight.nose_wheel_rad = 0;
     AircraftControls u;
     u.brake_left = 1;
-    const auto left = resolve_tires(kRig, kSupport, kPavement, {0, 10, 0}, u, kStepSeconds);
+    const auto left = resolve_tires(kRig, kSupport, straight, {0, 10, 0}, u, kStepSeconds);
     CHECK(left.motion.yaw_body_rad_s > 0);
     auto support = kSupport;
     support[1].normal_n = 0;
-    const auto unloaded = resolve_tires(kRig, support, kPavement, {0, 10, 0}, u, kStepSeconds);
+    const auto unloaded = resolve_tires(kRig, support, straight, {0, 10, 0}, u, kStepSeconds);
     CHECK(unloaded.motion.forward_m_s == 10);
     u.brake_left = 0;
     u.brake_right = 1;
-    CHECK(resolve_tires(kRig, kSupport, kPavement, {0, 10, 0}, u, kStepSeconds).motion.yaw_body_rad_s < 0);
+    CHECK(resolve_tires(kRig, kSupport, straight, {0, 10, 0}, u, kStepSeconds).motion.yaw_body_rad_s < 0);
     u.brake_left = 1;
-    const auto stopped = resolve_tires(kRig, kSupport, kPavement, {0, 0.001, 0}, u, kStepSeconds);
+    const auto stopped = resolve_tires(kRig, kSupport, straight, {0, 0.001, 0}, u, kStepSeconds);
     CHECK(std::abs(stopped.motion.forward_m_s) < 1e-8);
 }
 } // namespace

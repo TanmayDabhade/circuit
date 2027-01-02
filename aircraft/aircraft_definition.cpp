@@ -117,6 +117,9 @@ simulation::GroundRig read_ground_rig(FieldReader& read, const simulation::Aircr
     rig.rolling_coefficient = c.gear.mu_paved;
     rig.cornering_per_rad = read.number("wheels.cornering_per_rad", 0, 100);
     rig.steer_limit_rad = glm::radians(read.number("wheels.steer_deg", 0, 89));
+    if (read.contains("wheels.steer_until_m_s")) {
+        rig.steer_until_m_s = read.number("wheels.steer_until_m_s", 1, 200);
+    }
     rig.free_caster = read.boolean("wheels.free_caster");
     if (rig.free_caster && rig.steer_limit_rad > 0)
         read.fail("wheels.steer_deg must be zero with wheels.free_caster");
@@ -285,6 +288,13 @@ core::Result<AircraftDefinition> read_definition(const core::KeyValueFile& file,
             part.moves_to = read.number(prefix + "moves_to", 0.0, 1.0);
             if (part.moves_to <= part.moves_from) {
                 read.fail(std::format("gear part '{}' needs moves_from below moves_to", node));
+            }
+            if (read.contains(prefix + "steer_axis")) {
+                const glm::dvec3 axis = read.vector(prefix + "steer_axis");
+                if (axis.y <= 0.0) {
+                    read.fail(std::format("the steering axis of gear part '{}' must point up", node));
+                }
+                part.steer_axis = axis;
             }
             model.gear.push_back(std::move(part));
         }

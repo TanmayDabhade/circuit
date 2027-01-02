@@ -15,7 +15,7 @@
 /// What games say to each other. Every datagram is one message. docs/reference/MULTIPLAYER.md has the layout.
 namespace circuit::net {
 
-inline constexpr std::uint8_t kProtocolVersion = 2; ///< 1 was the old simulator's.
+inline constexpr std::uint8_t kProtocolVersion = 3; ///< 1 was the old simulator's.
 inline constexpr std::size_t kMaxDatagramBytes = 1200;
 inline constexpr std::size_t kMaxPlayers = 16;
 inline constexpr std::size_t kMaxNameBytes = 24;
@@ -74,6 +74,7 @@ struct State {
         kElevator,     ///< -1 to 1, as are aileron and rudder.
         kAileron,      //
         kRudder,       //
+        kNoseWheel,    ///< Radians, -1 to 1.
         kTrailingFlap, ///< Radians, 0 to 1.5, as is the leading edge.
         kLeadingFlap,  //
         kGear,         ///< 0 to 1, as is the rest.

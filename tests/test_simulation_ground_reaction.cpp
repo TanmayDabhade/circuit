@@ -236,3 +236,80 @@ TEST_CASE("Unloading the last wheel clears telemetry and emits liftoff once", "[
     CHECK(glm::length(sim.state().velocity_ecef_m_s) > 20);
 }
 } // namespace
+
+namespace {
+/// Full right pedal for two seconds while rolling at a steady speed.
+double held_nose_wheel_rad(const AircraftConfiguration& c, double speed_m_s) {
+    const Plane runway;
+    auto state = parked_state(c, {0, 0, 0}, 0, runway);
+    AircraftControls pedal;
+    pedal.yaw = 1;
+    for (int i = 0; i < 120; ++i) {
+        const double turned = state.nose_wheel_rad;
+        state = parked_state(c, {0, 0, 0}, 0, runway);
+        state.nose_wheel_rad = turned;
+        state.velocity_ecef_m_s = state.ecef_from_body * glm::dvec3(0, 0, -speed_m_s);
+        AircraftSimulation sim(c, state);
+        sim.step(pedal, {}, runway);
+        state = sim.state();
+    }
+    return state.nose_wheel_rad;
+}
+
+TEST_CASE("The nose wheel of a jet follows the pedals up to a speed of its own", "[taxi]") {
+    for (const char* id : {"f16c", "f18c", "f22a", "f35a", "f15e"}) {
+        CAPTURE(id);
+        const auto c =
+            circuit::aircraft::load_aircraft_configuration(std::filesystem::path(CIRCUIT_SOURCE_DIR) /
+                                                           "assets/aircraft" / id / "aircraft.cfg")
+                .value();
+        const auto& rig = *c.ground_rig;
+        // 70 knots at an F-16's approach speed of 150, and in proportion for the others.
+        CHECK_THAT(rig.steer_until_m_s, Catch::Matchers::WithinAbs(c.response.approach_m_s * 70 / 150, 0.1));
+        CHECK_THAT(held_nose_wheel_rad(c, 0), Catch::Matchers::WithinAbs(rig.steer_limit_rad, 1e-9));
+        const double taxi = held_nose_wheel_rad(c, 10);
+        // v^2 / r = 0.3 g with r = wheelbase / tan(angle).
+        const double wheelbase = rig.struts[1].arm_body_m.z - rig.struts[0].arm_body_m.z;
+        CHECK_THAT(100 * std::tan(taxi) / wheelbase,
+                   Catch::Matchers::WithinRel(0.3 * kStandardGravityM_s2, 1e-9));
+        CHECK(held_nose_wheel_rad(c, rig.steer_until_m_s - 1) > 0);
+        CHECK(held_nose_wheel_rad(c, rig.steer_until_m_s + 0.1) == 0);
+    }
+}
+
+TEST_CASE("A turned nose wheel straightens in the takeoff run and turns again after landing", "[taxi]") {
+    const auto c = circuit::aircraft::load_aircraft_configuration(std::filesystem::path(CIRCUIT_SOURCE_DIR) /
+                                                                  "assets/aircraft/f16c/aircraft.cfg")
+                       .value();
+    const Plane runway;
+    auto state = parked_state(c, {0, 0, 0}, 0, runway);
+    state.nose_wheel_rad = 0.5;
+    state.velocity_ecef_m_s = state.ecef_from_body * glm::dvec3(0, 0, -60);
+    AircraftSimulation sim(c, state);
+    AircraftControls controls;
+    controls.yaw = 0.2;
+    sim.step(controls, {}, runway);
+    // It is moved there at 1 rad/s, not at once.
+    CHECK_THAT(sim.state().nose_wheel_rad, Catch::Matchers::WithinAbs(0.5 - kStepSeconds, 1e-12));
+    for (int i = 0; i < 60; ++i)
+        sim.step(controls, {}, runway);
+    CHECK(sim.state().nose_wheel_rad == 0);
+    controls.brake_left = controls.brake_right = 0.5;
+    bool locked_above = true;
+    for (int i = 0; i < 60 * 60 && glm::length(sim.state().velocity_ecef_m_s) > 5; ++i) {
+        const double before = glm::length(sim.state().velocity_ecef_m_s);
+        sim.step(controls, {}, runway);
+        if (before > c.ground_rig->steer_until_m_s)
+            locked_above = locked_above && sim.state().nose_wheel_rad == 0;
+    }
+    CHECK(locked_above);
+    CHECK(sim.state().nose_wheel_rad > 0.01);
+    // In the air it is straight.
+    state.on_ground = false;
+    state.position_ecef_m.x += 500;
+    sim.reset(state);
+    for (int i = 0; i < 60; ++i)
+        sim.step(controls, {}, runway);
+    CHECK(sim.state().nose_wheel_rad == 0);
+}
+} // namespace

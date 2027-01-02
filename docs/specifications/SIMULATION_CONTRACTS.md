@@ -1,4 +1,4 @@
-# Simulation contracts, version 7
+# Simulation contracts, version 8
 
 The headers in `simulation/` are the contract; this page explains how they fit together. `kContractVersion` in
 `contract_version.h` increases when a field, sign, unit, range or ordering changes meaning.
@@ -191,3 +191,10 @@ all three or none, for a jet only. There is no new control: the nozzles follow `
 `vectoring_authority` compares the moment of the nozzles with the one of the air that lowers the nose, 0 to 1. `controlled_alpha_rad` is the
 angle of attack that full back stick holds. Aircraft without `vectoring` fly exactly as before. Numbers: [F-22A](../reference/F22A.md).
 Version 6 recordings require re-recording.
+
+## Version 8 nose wheel
+
+`AircraftState` gains `nose_wheel_rad`, positive to the right. With the optional `wheels.steer_until_m_s` the wheel follows the pedals at no
+more than 1 rad/s, only on the ground, up to that speed over the ground, and no further than `nose_wheel_limit_rad`. From that speed on, in the
+air and on a catapult it is held straight. Without the key the pedals move it directly, as before. A castering wheel keeps 0. Numbers:
+[ground parameters](../reference/GROUND_PARAMETERS.md). Version 7 recordings require re-recording.

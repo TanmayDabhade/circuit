@@ -39,6 +39,7 @@ std::vector<Message> one_of_each() {
     state.player = 7;
     state.ecef_from_body = glm::quat(0.5F, -0.5F, 0.5F, 0.5F);
     state.levers[State::kElevator] = -1.0F;
+    state.levers[State::kNoseWheel] = 1.0F;
     state.levers[State::kGear] = 1.0F;
     state.levers[State::kTrailingFlap] = 1.5F;
     state.on_ground = true;
@@ -132,7 +133,7 @@ TEST_CASE("Every message comes back as it was sent", "[net]") {
         CAPTURE(message.index());
         const Bytes bytes = encode(message);
         CHECK(bytes.size() <= kMaxDatagramBytes);
-        CHECK((!std::holds_alternative<State>(message) || bytes.size() == 73)); // As the document says.
+        CHECK((!std::holds_alternative<State>(message) || bytes.size() == 74)); // As the document says.
         const auto back = decode(bytes);
         REQUIRE(back);
         CHECK(*back == message);

@@ -30,7 +30,7 @@ struct Range {
     float to;
 };
 constexpr Range range_of(std::size_t lever) {
-    if (lever <= State::kRudder) {
+    if (lever <= State::kNoseWheel) {
         return {-1.0F, 1.0F};
     }
     return lever <= State::kLeadingFlap ? Range{0.0F, 1.5F} : Range{0.0F, 1.0F};

@@ -36,7 +36,7 @@ void rejects(const std::string& text, const std::string& key) {
 } // namespace
 
 TEST_CASE("Flight configuration converts source units at load time", "[simulation][configuration]") {
-    CHECK(simulation::kContractVersion == 7);
+    CHECK(simulation::kContractVersion == 8);
     const auto config = aircraft::parse_aircraft_definition(profile(), "test.cfg").value().configuration;
     CHECK(config.aero.area_m2 == 27.87);
     CHECK(config.gear.braking_m_s2 == 5.0);

@@ -187,6 +187,27 @@ TEST_CASE("Each nose leg folds forward into its bay", "[fleet]") {
     }
 }
 
+TEST_CASE("Each nose wheel turns where the pedals point", "[fleet]") {
+    for (const Known& known : kFleet) {
+        CAPTURE(known.id);
+        const auto model = definition(known.id).model;
+        const auto wheel = std::ranges::find(model.gear, "Wheel_Nose", &aircraft::GearPart::node);
+        REQUIRE(wheel != model.gear.end());
+        const glm::dmat4 body = aircraft::body_from_model(model);
+        const auto moved = [&](const glm::dvec3& ahead_body, double angle_rad) {
+            simulation::AircraftState state;
+            state.nose_wheel_rad = angle_rad;
+            const glm::dvec4 ahead = glm::inverse(body) * glm::dvec4(ahead_body, 0.0);
+            return glm::dvec3(body * aircraft::gear_rotation(*wheel, state) * ahead);
+        };
+        const glm::dvec3 nose(0.0, 0.0, -1.0);
+        CHECK(glm::distance(moved(nose, 0.0), nose) < 1e-9);
+        const glm::dvec3 right = moved(nose, 0.5);
+        CHECK_THAT(std::atan2(right.x, -right.z), WithinAbs(0.5, 0.05)); // The leg of the F-16C leans.
+        CHECK(moved(nose, -0.5).x < 0.0);
+    }
+}
+
 TEST_CASE("Each cockpit is built inside its fuselage", "[fleet]") {
     for (const Known& known : kFleet) {
         CAPTURE(known.id);
