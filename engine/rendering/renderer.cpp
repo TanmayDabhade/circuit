@@ -1027,6 +1027,11 @@ core::Result<MaterialId> Renderer::load_material(const std::filesystem::path& fi
     return MaterialId{r.materials.size() - 1};
 }
 
+void Renderer::set_lettering_light(MaterialId material, double brightness) {
+    impl_->materials.at(material.index)
+        .instance->setParameter("lettering", static_cast<float>(brightness) - 1.0F);
+}
+
 void Renderer::set_picture(MaterialId material, const core::Image& picture) {
     LoadedMaterial& target = impl_->materials.at(material.index);
     target.picture.show(*impl_->engine, *target.instance, picture, true);

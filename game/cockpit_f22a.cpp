@@ -438,6 +438,7 @@ const CockpitDesign& f22a_cockpit() {
                 },
             .first_pages = kFirstPages,
             .page_keys = all_items().page_keys,
+            .labels = {.engine = "START/OFF", .parking_brake = "PARK", .panel_lights = "CONSOLE"},
         };
     }();
     return design;

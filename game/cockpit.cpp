@@ -3,6 +3,7 @@
 #include "game/cockpit_displays.h"
 
 #include <array>
+#include <cstdint>
 
 namespace circuit::game {
 namespace {
@@ -114,6 +115,9 @@ core::Result<void> Cockpit::press(std::size_t item) {
             until_displays_s_ = 0.0;
         }
     }
+    if (item == working_.panel_lights) {
+        renderer_->set_lettering_light(paint_, panel_light(positions_.clicks.at(item)));
+    }
     return rebuild_switches();
 }
 
@@ -125,13 +129,18 @@ core::Result<void> Cockpit::release() {
     return rebuild_switches();
 }
 
-core::Result<void> Cockpit::show_hook(bool down) {
-    const auto item = hook_switch(*design_);
-    if (!item || (positions_.clicks.at(*item) % 2 == 1) == down) {
-        return {};
-    }
-    ++positions_.clicks.at(*item);
-    return rebuild_switches();
+core::Result<void> Cockpit::show(const Commands& commands) {
+    bool changed = false;
+    const auto put = [&](const std::optional<std::size_t>& item, bool moved) {
+        if (item && (positions_.clicks.at(*item) % 2 == 1) != moved) {
+            ++positions_.clicks.at(*item);
+            changed = true;
+        }
+    };
+    put(hook_, commands.hook_down);
+    put(working_.engine, !commands.engine_on);
+    put(working_.parking_brake, commands.parking_brake);
+    return changed ? rebuild_switches() : core::Result<void>{};
 }
 
 void Cockpit::set_visible(bool visible) {
@@ -154,7 +163,7 @@ void Cockpit::update(const glm::dmat4& render_from_body, const CockpitReadings& 
         }
     }
     renderer_->set_ground_visible(hud_face_,
-                                  visible_ && body_from_eye &&
+                                  visible_ && readings.powered && body_from_eye &&
                                       (!design_->has_helmet_display || helmet_shows(*body_from_eye)));
     if (!visible_) {
         return;
@@ -171,10 +180,17 @@ void Cockpit::update(const glm::dmat4& render_from_body, const CockpitReadings& 
     renderer_->set_ground_transform(hud_face_, render_from_body * moved_by);
     renderer_->set_picture(glass_, head_up_display(readings, glm::dvec3((*body_from_eye)[3]),
                                                    moved(design_->hud, moved_by), glm::dmat3(moved_by)));
-    until_displays_s_ -= elapsed_s;
+    until_displays_s_ = powered_ == readings.powered ? until_displays_s_ - elapsed_s : 0.0;
+    powered_ = readings.powered;
     if (until_displays_s_ <= 0.0) {
         until_displays_s_ = kDisplayPeriodS;
-        renderer_->set_picture(screens_, design_->displays(readings, local_time_h, pages_));
+        core::Image picture = design_->displays(readings, local_time_h, pages_);
+        if (!powered_) {
+            for (std::size_t i = 0; i < picture.rgba.size(); ++i) {
+                picture.rgba[i] = i % 4 == 3 ? std::uint8_t{255} : std::uint8_t{0};
+            }
+        }
+        renderer_->set_picture(screens_, picture);
     }
 }
 

@@ -21,6 +21,14 @@ struct PageKey {
     int page = 0;
 };
 
+/// The words on the panels beside the switches that do something besides moving. Empty for none.
+struct SwitchLabels {
+    std::string_view engine;
+    std::string_view parking_brake;
+    std::string_view panel_lights;
+    std::string_view flaps{};
+};
+
 /// The cockpit of one type of aircraft. Everything is in body axes.
 struct CockpitDesign {
     glm::dvec3 eye_body_m{0.0}; ///< Of the pilot, with the head at rest.
@@ -39,6 +47,7 @@ struct CockpitDesign {
                             std::span<const int> pages) = nullptr;
     std::span<const int> first_pages{};
     std::span<const PageKey> page_keys{};
+    SwitchLabels labels{};
 };
 
 /// Of the F-16C for an aircraft without a cockpit of its own; such an aircraft cannot be flown in the game.

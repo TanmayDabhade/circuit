@@ -8,6 +8,7 @@
 #include <cstdint>
 #include <glm/mat4x4.hpp>
 #include <optional>
+#include <string_view>
 #include <vector>
 
 namespace circuit::game {
@@ -32,6 +33,18 @@ core::MeshData cockpit_switches(const CockpitDesign& design, const SwitchPositio
 int toggle_position(const CockpitItem& toggle, int clicks);
 /// The switch of the arresting hook: the one beside its name.
 std::optional<std::size_t> hook_switch(const CockpitDesign& design);
+/// The switch, knob or handle nearest to a word on its panel.
+std::optional<std::size_t> switch_beside(const CockpitDesign& design, std::string_view label);
+/// Those of CockpitDesign::labels.
+struct WorkingSwitches {
+    std::optional<std::size_t> engine;
+    std::optional<std::size_t> parking_brake;
+    std::optional<std::size_t> panel_lights;
+    std::optional<std::size_t> flaps;
+};
+WorkingSwitches working_switches(const CockpitDesign& design);
+/// How bright a knob for the lighting of the panels makes their letters, after so many clicks; 1 at first.
+double panel_light(int clicks);
 
 /// What moves with the aircraft and the controls. Everything is modelled at rest: stick and pedals neutral,
 /// throttle in the middle, gear handle down, instruments at zero.

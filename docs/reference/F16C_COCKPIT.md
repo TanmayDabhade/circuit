@@ -51,8 +51,10 @@ In millimetres, width by height. `tests/test_cockpit.cpp` compares a selection w
 | Throttle | On a rail along the left console | 160 mm from idle to full, at least 10 mm clear of everything beside the grip, the sill of the model included. **Estimated**. The names of the panels beside the rail are 12 to 15 mm farther in than in the drawing, and so is the MAX POWER switch with its guards, to make room for it |
 | Gear handle | Wheel-shaped, red light inside while the gear moves | Swings 23 degrees up and down. **Estimated** |
 
-Toggles, knobs, keys and thumbwheels move when clicked. Only the gear handle does something in the simulation: behind the other
-switches there is no system yet.
+Toggles, knobs, keys and thumbwheels move when clicked. These do something: the gear handle, the hook, START 2 of the jet fuel
+starter, the parking brake beside ANTI-SKID, and the knob of the primary instrument lights. **Simplified**: START 2 alone starts the
+engine and stops it again, where the real one needs main power, the starter and then the throttle. Behind the other switches there is no
+system yet.
 
 The grips are in `game/cockpit_grips.cpp`. Shapes and the places of their switches are **estimated** from the pictures of the side stick
 and the throttle in the [DCS F-16C guide](https://www.digitalcombatsimulator.com/en/downloads/documentation/) (pages 83 and 86): we

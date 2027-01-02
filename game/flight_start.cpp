@@ -35,8 +35,8 @@ Row row_of(std::size_t slot) {
 } // namespace
 
 std::optional<StartPlace> start_from_name(std::string_view name) {
-    for (const StartPlace place :
-         {StartPlace::kRunway, StartPlace::kStand, StartPlace::kAir, StartPlace::kCarrier}) {
+    for (const StartPlace place : {StartPlace::kRunway, StartPlace::kStand, StartPlace::kCold,
+                                   StartPlace::kAir, StartPlace::kCarrier}) {
         if (name == name_of(place)) {
             return place;
         }
@@ -48,6 +48,8 @@ std::string_view name_of(StartPlace start) {
     switch (start) {
     case StartPlace::kStand:
         return "stand";
+    case StartPlace::kCold:
+        return "cold";
     case StartPlace::kAir:
         return "air";
     case StartPlace::kCarrier:
@@ -66,6 +68,18 @@ core::Result<FlightStart> flight_start(StartPlace place, const simulation::Aircr
                                        const world::Airfield& airport, const world::FieldFrame& field,
                                        const simulation::SurfaceQuery& ground,
                                        const world::CarrierPose* carrier, std::size_t slot) {
+    if (place == StartPlace::kCold) {
+        auto parked = flight_start(StartPlace::kStand, aircraft, airport, field, ground, carrier, slot);
+        if (parked) {
+            FlightStart cold = std::move(parked).value();
+            cold.state.engine_speed = 0.0;
+            cold.levers.engine_on = false;
+            cold.levers.brake_left = 1.0;
+            cold.levers.brake_right = 1.0;
+            return cold;
+        }
+        return parked;
+    }
     FlightStart start;
     if (place == StartPlace::kCarrier) {
         if (carrier == nullptr || !aircraft.launch_bar || !aircraft.ground_rig) {

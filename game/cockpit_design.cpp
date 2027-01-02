@@ -41,6 +41,7 @@ const CockpitDesign& f16c_cockpit() {
         .display_faces = cockpit_display_faces,
         .displays = [](const CockpitReadings& readings, double local_time_h,
                        std::span<const int>) { return cockpit_displays(readings, local_time_h); },
+        .labels = {.engine = "START 2", .parking_brake = "ANTI-SKID", .panel_lights = "PRIMARY"},
     };
     return design;
 }

@@ -28,7 +28,7 @@ using std::chrono::nanoseconds;
 namespace {
 
 /// Every bit of every command.
-std::array<std::uint64_t, 10> bits(const AircraftControls& c) {
+std::array<std::uint64_t, 11> bits(const AircraftControls& c) {
     return {std::bit_cast<std::uint64_t>(c.pitch),
             std::bit_cast<std::uint64_t>(c.roll),
             std::bit_cast<std::uint64_t>(c.yaw),
@@ -38,7 +38,8 @@ std::array<std::uint64_t, 10> bits(const AircraftControls& c) {
             static_cast<std::uint64_t>(c.flap_setting),
             c.gear_down ? 1U : 0U,
             c.speed_brake ? 1U : 0U,
-            c.hook_down ? 1U : 0U};
+            c.hook_down ? 1U : 0U,
+            c.engine_on ? 1U : 0U};
 }
 
 std::array<std::uint64_t, 24> bits(const simulation::AircraftState& s) {
@@ -258,6 +259,7 @@ TEST_CASE("Recording files keep every bit and reject damage", "[game][replay]") 
     controls.roll = 0.0; // Another bit pattern of zero.
     controls.gear_down = false;
     controls.hook_down = true;
+    controls.engine_on = false;
     recording.add(controls);
     const std::string text = recording.to_text();
     const auto read = game::ControlRecording::from_text(text, "test");
@@ -277,13 +279,13 @@ TEST_CASE("Recording files keep every bit and reject damage", "[game][replay]") 
         REQUIRE_FALSE(result);
         CHECK(result.error().message.starts_with("test, line "));
     };
-    rejects("circuit-controls 3", "circuit-controls 2");
+    rejects("circuit-controls 4", "circuit-controls 3");
     rejects("circuit-controls", "something-else");
     rejects("contract ", "contract 9");
     rejects("start air\n", "");
     rejects("end 3\n", "");
     rejects("end 3", "end 2");
-    rejects("end 3\n", "end 3\n3 0 0 0 0 0 0 0 1 0 0\n");
+    rejects("end 3\n", "end 3\n3 0 0 0 0 0 0 0 1 0 0 1\n");
     rejects("-0.1", "-1.1");
     rejects("-0.1", "nan");
     rejects("\n0 ", "\n1 ");

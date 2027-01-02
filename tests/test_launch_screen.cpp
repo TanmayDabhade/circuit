@@ -115,8 +115,11 @@ TEST_CASE("Arrow keys choose the airfield, the start and the time", "[launch]") 
     CHECK_FALSE(player.press(Key::kDown));
     CHECK_FALSE(player.press(Key::kRight));
     CHECK(player.screen.plan().start == StartPlace::kStand);
-    CHECK_FALSE(player.press(Key::kLeft));
-    CHECK_FALSE(player.press(Key::kLeft));
+    CHECK_FALSE(player.press(Key::kRight));
+    CHECK(player.screen.plan().start == StartPlace::kCold);
+    for (int i = 0; i < 3; ++i) {
+        CHECK_FALSE(player.press(Key::kLeft));
+    }
     CHECK(player.screen.plan().start == StartPlace::kAir);
     CHECK_FALSE(player.press(Key::kDown));
     std::set<std::chrono::minutes> times;

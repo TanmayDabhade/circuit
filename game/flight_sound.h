@@ -17,7 +17,8 @@ struct SoundState {
     double airspeed_m_s = 0.0;
     double rolling_m_s = 0.0; ///< Wheels on the ground; 0 in the air.
     double volume = 0.0;
-    double helmet = 0.0; ///< 1: heard by the pilot, under a helmet with earphones. 0: from outside.
+    double helmet = 0.0;  ///< 1: heard by the pilot, under a helmet with earphones. 0: from outside.
+    double running = 1.0; ///< How fast the engine turns, as AircraftState::engine_speed.
 };
 
 SoundState sound_state(const simulation::AircraftConfiguration& aircraft,
@@ -46,7 +47,7 @@ public:
     void fill(std::span<float> samples) noexcept;
 
 private:
-    enum Input { kPower, kBurner, kAirspeed, kRolling, kVolume, kHelmet, kInputs };
+    enum Input { kPower, kBurner, kAirspeed, kRolling, kVolume, kHelmet, kRunning, kInputs };
 
     float noise() noexcept;
     float engine_sample() noexcept;

@@ -24,6 +24,7 @@ AircraftState interpolated(const SimulationSnapshot& snapshot, double fraction) 
     state.aileron = std::lerp(a.aileron, b.aileron, t);
     state.rudder = std::lerp(a.rudder, b.rudder, t);
     state.throttle = std::lerp(a.throttle, b.throttle, t);
+    state.engine_speed = std::lerp(a.engine_speed, b.engine_speed, t);
     state.gear_extension = std::lerp(a.gear_extension, b.gear_extension, t);
     state.speed_brake = std::lerp(a.speed_brake, b.speed_brake, t);
     state.hook = std::lerp(a.hook, b.hook, t);

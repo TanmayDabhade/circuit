@@ -178,13 +178,15 @@ CockpitReadings cockpit_readings(const simulation::AircraftConfiguration& aircra
         const double dry = std::clamp(state.throttle / kMilitaryPower, 0.0, 1.0);
         const double reheat =
             std::clamp((state.throttle - kMilitaryPower) / (1.0 - kMilitaryPower), 0.0, 1.0);
-        r.engine_rpm_percent = 70.0 + 25.0 * dry;
-        r.turbine_temperature_c = 450.0 + 450.0 * dry;
-        r.oil_pressure_psi = 25.0 + 25.0 * dry;
+        r.engine_rpm_percent = 70.0 * state.engine_speed + 25.0 * dry;
+        r.turbine_temperature_c = 450.0 * state.engine_speed + 450.0 * dry;
+        r.oil_pressure_psi = 25.0 * state.engine_speed + 25.0 * dry;
         // Wide open at idle on the ground, closed at military power, open again in reheat.
         r.nozzle_percent =
             std::max(80.0 * (1.0 - dry) * (state.gear_extension > 0.5 ? 1.0 : 0.1), reheat * 90.0);
     }
+    constexpr double kGenerator = 0.85; // Of idle; that of the F-16 takes over at about 60% of full speed.
+    r.powered = state.engine_speed > kGenerator || !state.on_ground;
     r.cabin_altitude_ft = cabin_altitude(basic.altitude_ft);
     return r;
 }

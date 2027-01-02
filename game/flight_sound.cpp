@@ -64,6 +64,7 @@ SoundState sound_state(const simulation::AircraftConfiguration& aircraft,
         sound.engine = burner ? std::min(state.throttle / 0.9, 1.0) : state.throttle;
         sound.burner = burner ? std::max((state.throttle - 0.9) / 0.1, 0.0) : 0.0;
     }
+    sound.running = state.engine_speed;
     sound.airspeed_m_s = glm::length(state.velocity_ecef_m_s); // The air is still.
     sound.rolling_m_s = state.on_ground ? sound.airspeed_m_s : 0.0;
     return sound;
@@ -81,6 +82,7 @@ void FlightSound::set(const SoundState& state) {
     put(kRolling, state.rolling_m_s, 100.0);
     put(kVolume, state.volume, 1.0);
     put(kHelmet, state.helmet, 1.0);
+    put(kRunning, state.running, 1.0);
 }
 
 float FlightSound::noise() noexcept {
@@ -92,22 +94,23 @@ float FlightSound::noise() noexcept {
 
 float FlightSound::engine_sample() noexcept {
     const float power = now_[kPower];
+    const float running = now_[kRunning]; // Lower and fainter while it starts or runs down.
     if (engine_ == Engine::kPiston) {
         // Four cylinders and two blades both give two beats per turn; 700 to 2,700 turns per minute.
-        const float beats_hz = (700.0F + 2000.0F * power) / 60.0F * 2.0F;
+        const float beats_hz = (700.0F * running + 2000.0F * power) / 60.0F * 2.0F;
         advance(shaft_, beats_hz / 2.0F); // Half the beat, for the unevenness between cylinders.
         const float beat = 0.25F * tone(shaft_) + 0.5F * tone(2.0F * shaft_) + 0.35F * tone(4.0F * shaft_) +
                            0.2F * tone(6.0F * shaft_) + 0.12F * tone(8.0F * shaft_);
         const float exhaust = low_pass(noise(), 300.0F + 500.0F * power, rumble_low_, rumble_);
-        return (0.25F + 0.45F * power) * (beat + 0.8F * exhaust);
+        return running * (0.25F + 0.45F * power) * (beat + 0.8F * exhaust);
     }
     // The fan's whine over the roar of the exhaust.
-    advance(shaft_, 700.0F + 1500.0F * power);
-    advance(whine_, 1900.0F + 3100.0F * power);
+    advance(shaft_, 700.0F * running + 1500.0F * power);
+    advance(whine_, 1900.0F * running + 3100.0F * power);
     const float whine = 0.05F * tone(shaft_) + 0.025F * tone(whine_);
     const float burner = now_[kBurner];
     const float roar = low_pass(noise(), 150.0F + 700.0F * power - 350.0F * burner, rumble_low_, rumble_);
-    return (0.4F + 0.6F * power) * whine + (0.3F + 2.2F * power * power + 3.0F * burner) * roar;
+    return running * ((0.4F + 0.6F * power) * whine + (0.3F + 2.2F * power * power + 3.0F * burner) * roar);
 }
 
 float FlightSound::radio_sample() noexcept {
@@ -126,7 +129,8 @@ float FlightSound::radio_sample() noexcept {
 void FlightSound::fill(std::span<float> samples) noexcept {
     // An engine takes its time; the rest only has to be too slow to click.
     constexpr std::array<float, kInputs> kSpeed = {smoothing(0.8F),  smoothing(0.3F),  smoothing(0.1F),
-                                                   smoothing(0.05F), smoothing(0.05F), smoothing(0.05F)};
+                                                   smoothing(0.05F), smoothing(0.05F), smoothing(0.05F),
+                                                   smoothing(0.05F)};
     std::array<float, kInputs> wanted{};
     for (std::size_t i = 0; i < kInputs; ++i) {
         wanted[i] = wanted_[i].load(std::memory_order_relaxed);

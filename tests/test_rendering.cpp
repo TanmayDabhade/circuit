@@ -536,6 +536,32 @@ TEST_CASE("A picture on a mesh shows the right way up and can change", "[renderi
     CHECK(half(true).z > 150.0F);
 }
 
+TEST_CASE("The letters of a cockpit are lit at night as brightly as their knob says", "[rendering]") {
+    auto renderer = make_renderer();
+    const auto material = renderer.load_material(resources().path("shaders/cockpit.filamat"));
+    REQUIRE(material);
+    renderer.set_sun(glm::normalize(glm::vec3(0.0F, -0.5F, 1.0F)));
+    renderer.set_camera({glm::dmat4(1.0), 1.0});
+    core::MeshData letter;
+    letter.positions = {
+        {-9.0F, 9.0F, -5.0F}, {9.0F, 9.0F, -5.0F}, {9.0F, -9.0F, -5.0F}, {-9.0F, -9.0F, -5.0F}};
+    letter.normals.assign(4, {0.0F, 0.0F, 1.0F});
+    letter.uvs.assign(4, {0.0F, 1.0F});
+    letter.colors.assign(4, {200, 200, 200, 115}); // 0.45, as kLetteringGlow.
+    letter.indices = {0, 3, 2, 0, 2, 1};
+    REQUIRE(renderer.add_ground_mesh(letter, material.value()));
+    const auto seen = [&] { return mean_color(renderer.draw_and_capture().value(), {0, 0}, kSize).y; };
+    const float first = seen();
+    renderer.set_lettering_light(material.value(), 1.0);
+    CHECK(std::abs(seen() - first) < 2.0F); // 1 is how it begins.
+    renderer.set_lettering_light(material.value(), 0.0);
+    const float dark = seen();
+    renderer.set_lettering_light(material.value(), 0.5);
+    const float half = seen();
+    CHECK(half > dark + 10.0F);
+    CHECK(first > half + 10.0F);
+}
+
 TEST_CASE("Windows of houses shine at night, and leaves do not", "[rendering]") {
     auto renderer = make_renderer();
     const auto material = renderer.load_material(resources().path("shaders/scenery.filamat"));

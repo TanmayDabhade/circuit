@@ -25,6 +25,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions fol
   the side it lies on, or straight in when the jet already comes from there, high enough over the hills. Change it with **PATTERN** and
   **STRAIGHT IN**. The route is on the map, on the navigation displays and the head-up display of all five jets, and in the line at
   the top, which goes on to guide the landing there. The tower and the logbook follow to the new airfield.
+- Starting the engine. Choose **Parked, engine off** as the start, go into the cockpit (9) and click the switch that the line at the top
+  names. Half a minute later the engine idles; gauges, displays and sound come up with it. The same switch shuts it down, standing on
+  the ground.
+- More switches in the cockpits work: the parking brake, which lets go when the throttle goes forward (all but the F/A-18C), the knob for the lit letters on the
+  panels (F-16C, F-22A, F/A-18C, F-15E) and the flap switch of the F/A-18C.
 - A round map at the upper left, with the heading up: compass, airfields, other aircraft, the ship and the route, and below it speed,
   altitude and the way to the next point. N changes its range from 5 to 80 miles, or puts it away.
 - Three destroyers and a cruiser sail with the carrier. One follows behind as the plane guard. They are solid, so keep clear of them.

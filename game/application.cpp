@@ -665,6 +665,8 @@ core::Result<Next> WindowedGame::fly() {
     };
     const input::InputState no_input;
     simulation::AircraftControls commands = scene.initial_levers();
+    const WorkingSwitches working = working_switches(design);
+    bool parking_brake = controls.value().parking_brake();
     HandPositions hands = HandPositions::at(commands);
     simulation::AircraftControls shown_commands = commands;
     double local_time_h = hours(plan.local_time);
@@ -888,6 +890,23 @@ core::Result<Next> WindowedGame::fly() {
                 controls.value().toggle_gear();
             } else if (target && target->item == hook_switch(design)) {
                 controls.value().toggle_hook();
+            } else if (target && target->item == working.engine) {
+                const simulation::AircraftState& state = scene.flight().simulation().state();
+                if (commands.engine_on && !may_stop_engine(state)) {
+                    announcement = "The engine is shut down only on the ground, standing";
+                } else {
+                    controls.value().toggle_engine();
+                    announcement = commands.engine_on ? "Engine off" : "Engine start";
+                }
+                announced_until = now + std::chrono::seconds(2);
+                next_message = now;
+            } else if (target && target->item == working.parking_brake) {
+                controls.value().toggle_parking_brake();
+            } else if (target && target->item == working.flaps) {
+                controls.value().next_flaps();
+                if (const auto pressed = cockpit.press(target->item); !pressed) {
+                    return pressed.error();
+                }
             } else if (target) {
                 if (design.items[target->item].master_arm) {
                     arm_clicked = !arm_clicked;
@@ -989,7 +1008,14 @@ core::Result<Next> WindowedGame::fly() {
             next_message = now;
         }
         shown_commands = commands;
-        if (const auto shown = cockpit.show_hook(commands.hook_down); !shown) {
+        if (controls.value().parking_brake() != parking_brake) {
+            parking_brake = !parking_brake;
+            announcement = parking_brake ? "Parking brake set" : "Parking brake off";
+            announced_until = now + std::chrono::seconds(2);
+            next_message = now;
+        }
+        if (const auto shown = cockpit.show({commands.hook_down, commands.engine_on, parking_brake});
+            !shown) {
             return shown.error();
         }
         const double volume = paused || scene.flight().crash() ? 0.0 : menu.settings().volume;

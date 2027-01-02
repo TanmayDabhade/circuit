@@ -302,6 +302,7 @@ const CockpitDesign& f35a_cockpit() {
                 },
             .first_pages = kFirstPages,
             .page_keys = all_items().page_keys,
+            .labels = {.engine = "START", .parking_brake = "PARKING", .panel_lights = {}},
         };
     }();
     return design;

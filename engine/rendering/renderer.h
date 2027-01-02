@@ -84,6 +84,9 @@ public:
                                            std::span<const MaterialTexture> textures = {});
     /// Shows a picture on everything with this material, which needs a parameter 'picture'. Copies it.
     void set_picture(MaterialId material, const core::Image& picture);
+    /// How brightly the letters of a cockpit are lit from behind: 1 at first, 0 dark. For
+    /// shaders/cockpit.mat.
+    void set_lettering_light(MaterialId material, double brightness);
     /// Adds ground and shows it with the mesh's origin and axes those of the render frame. It receives
     /// shadows, and casts them only if asked to. The mesh needs colours if the material reads them.
     core::Result<GroundMeshId> add_ground_mesh(const core::MeshData& mesh, MaterialId material,

@@ -617,6 +617,7 @@ const CockpitDesign& f15e_cockpit() {
                 },
             .first_pages = kFirstPages,
             .page_keys = all_items().page_keys,
+            .labels = {.engine = "STARTER", .parking_brake = "BRAKE HOLD", .panel_lights = "CONSOLE"},
         };
     }();
     return design;

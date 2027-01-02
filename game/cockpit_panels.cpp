@@ -688,6 +688,39 @@ std::optional<std::size_t> hook_switch(const CockpitDesign& design) {
     return best;
 }
 
+std::optional<std::size_t> switch_beside(const CockpitDesign& design, std::string_view label) {
+    constexpr double kReachMm = 40.0;
+    const auto items = design.items;
+    std::optional<std::size_t> best;
+    double nearest_mm = kReachMm;
+    for (const CockpitItem& word : items) {
+        if (word.kind != Kind::kText || word.text != label || label.empty()) {
+            continue;
+        }
+        for (std::size_t i = 0; i < items.size(); ++i) {
+            const Kind kind = items[i].kind;
+            const double away_mm = std::hypot(items[i].x_mm - word.x_mm, items[i].y_mm - word.y_mm);
+            if ((kind == Kind::kToggle || kind == Kind::kKnob || kind == Kind::kGuarded ||
+                 kind == Kind::kPaddle) &&
+                items[i].surface == word.surface && away_mm < nearest_mm) {
+                nearest_mm = away_mm;
+                best = i;
+            }
+        }
+    }
+    return best;
+}
+
+WorkingSwitches working_switches(const CockpitDesign& design) {
+    return {switch_beside(design, design.labels.engine), switch_beside(design, design.labels.parking_brake),
+            switch_beside(design, design.labels.panel_lights), switch_beside(design, design.labels.flaps)};
+}
+
+double panel_light(int clicks) {
+    constexpr std::array kLevels{1.0, 1.6, 0.0, 0.5};
+    return kLevels.at(static_cast<std::size_t>(clicks) % kLevels.size());
+}
+
 int toggle_position(const CockpitItem& toggle, int clicks) {
     const auto first = static_cast<int>(std::lround(toggle.height_mm));
     if (clicks == 0) {

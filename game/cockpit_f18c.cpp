@@ -646,6 +646,10 @@ const CockpitDesign& f18c_cockpit() {
                 },
             .first_pages = kFirstPages,
             .page_keys = all_items().page_keys,
+            .labels = {.engine = "ENG CRANK",
+                       .parking_brake = {},
+                       .panel_lights = "INST PNL",
+                       .flaps = "HALF"},
         };
     }();
     return design;
