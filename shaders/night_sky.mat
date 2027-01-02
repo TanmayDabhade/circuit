@@ -1,0 +1,89 @@
+// The moon and the stars: squares very far away. What they carry is described at night_sky_mesh() in
+// game/night_sky.cpp: custom0 direction and distance, custom1 light and whether it is the moon, custom2 the corner,
+// custom3 where the sun stands as seen from the middle of the moon's face.
+material {
+    name : night_sky,
+    apiLevel : 2,
+    shadingModel : unlit,
+    blending : add,
+    culling : none,
+    depthWrite : false,
+    requires : [ custom0, custom1, custom2, custom3 ],
+    variables : [ light, corner, sun ]
+}
+
+vertex {
+    void materialVertex(inout MaterialVertexInputs material) {
+        highp vec3 towards = getCustom0().xyz;
+        highp vec4 light = getCustom1();
+        float size = 1.0;
+        if (light.w < 0.5) {
+            // A star is a point. It is drawn as large as the eye, or a camera, blurs it.
+            highp float pixel = 2.0 / (getClipFromViewMatrix()[1][1] * getResolution().y);
+            highp vec3 microlux_by_pixel = light.rgb * 1e-6 / (pixel * pixel) * getExposure();
+            // A screen shows far fewer steps of brightness than the sky has. This puts the faintest at the limit of
+            // what one sees on a night without a moon, and keeps their order.
+            highp float strongest = max(microlux_by_pixel.g, 1e-9);
+            float shown = min(0.26 * pow(strongest, 0.42), 2.5);
+            light.rgb = microlux_by_pixel / strongest * shown;
+            size = 1.1 + 0.4 * shown;
+            vec3 right = normalize(cross(towards, vec3(0.0, 1.0, 1e-3)));
+            vec3 up = cross(right, towards);
+            towards += (right * getCustom2().x + up * getCustom2().y) * pixel * size;
+        } else {
+            highp vec3 exposed = light.rgb * getExposure();
+            // By day the moon is pale; at night the eye gets used to it and sees its spots.
+            float brightest = max(exposed.r, max(exposed.g, exposed.b));
+            light.rgb = exposed / (1.0 + brightest);
+        }
+        material.light = light;
+        material.corner = getCustom2();
+        material.sun = getCustom3();
+        material.worldPosition.xyz = getWorldCameraPosition() + towards * getCustom0().w;
+    }
+}
+
+fragment {
+#include "noise.glsl"
+
+    // Where the seas of the moon are, from a map: degrees east and north, and the radius.
+    float sea(vec3 face, float east, float north, float radius) {
+        vec2 at = radians(vec2(east, north));
+        vec3 middle = vec3(cos(at.y) * sin(at.x), sin(at.y), cos(at.y) * cos(at.x));
+        float off = acos(clamp(dot(face, middle), -1.0, 1.0)) / radians(radius);
+        return 1.0 - smoothstep(0.75, 1.1, off);
+    }
+
+    void material(inout MaterialInputs material) {
+        prepareMaterial(material);
+        vec2 at = variable_corner.xy;
+        if (variable_light.w < 0.5) {
+            float inside = max(1.0 - dot(at, at), 0.0);
+            material.baseColor = vec4(variable_light.rgb * inside * inside, 1.0);
+            return;
+        }
+        float r = length(at);
+        float soft = max(fwidth(r), 1e-4);
+        float disc = 1.0 - smoothstep(1.0 - soft, 1.0 + soft, r);
+        vec3 face = vec3(at, sqrt(max(1.0 - r * r, 0.0)));
+        face = normalize(face);
+        // Their shores are ragged.
+        vec3 plain = face;
+        face = normalize(face + 0.16 * (vec3(noise(face.xy * 6.0), noise(face.yx * 6.0 + 7.0), 0.5) - 0.5));
+        float dark = sea(face, -16.0, 33.0, 19.0);
+        dark = max(dark, sea(face, 17.0, 28.0, 11.0));
+        dark = max(dark, sea(face, 31.0, 8.0, 14.0));
+        dark = max(dark, sea(face, 59.0, 17.0, 8.0));
+        dark = max(dark, sea(face, 51.0, -8.0, 12.0));
+        dark = max(dark, sea(face, 35.0, -15.0, 6.0));
+        dark = max(dark, sea(face, -17.0, -21.0, 12.0));
+        dark = max(dark, sea(face, -39.0, -24.0, 7.0));
+        dark = max(dark, sea(face, -50.0, 15.0, 20.0));
+        dark = max(dark, sea(face, -28.0, 0.0, 14.0));
+        float ground = mix(1.0, 0.5, dark) * (0.85 + 0.3 * noise(face.xy * 9.0));
+        // Dust throws the light back where it comes from: no darker edge, and a sharp line between day and night.
+        float day = smoothstep(0.0, 0.18, dot(plain, variable_sun.xyz));
+        float glare = 0.06 / (1.0 + 2.0 * r * r) * (1.0 - smoothstep(0.5, 1.0, r / 9.0));
+        material.baseColor = vec4(variable_light.rgb * (disc * day * ground + glare), 1.0);
+    }
+}

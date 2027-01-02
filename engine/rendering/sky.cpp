@@ -200,7 +200,8 @@ glm::vec3 SkyModel::ground_illuminance() const {
 glm::vec3 SkyModel::luminance(const glm::vec3& direction) const {
     // Ground that is only lit by the night sky is that much darker than it.
     const float night = direction.y >= 0.0F ? kNightSkyLuminance : kNightSkyLuminance * kGroundAlbedo;
-    return integrate(2.0F, direction, to_sun_) + glm::vec3(night);
+    // In the dark the eye sees no colours but a cast of blue.
+    return integrate(2.0F, direction, to_sun_) + night * glm::vec3(0.75F, 0.98F, 1.35F);
 }
 
 glm::vec3 SkyModel::integrate(float altitude_m, const glm::vec3& direction, const glm::vec3& to_sun) const {
@@ -245,6 +246,28 @@ glm::vec3 SkyModel::integrate(float altitude_m, const glm::vec3& direction, cons
         result += glm::exp(-optical_depth) * light * (kGroundAlbedo / kPi);
     }
     return result;
+}
+
+MoonlitSky::MoonlitSky(const glm::vec3& to_sun, const Moonlight& moon) : sun_(to_sun), to_light_(to_sun) {
+    // Until about half an hour after sunset the sky is so bright that the moon adds nothing.
+    constexpr float kSunUp = -0.10F;
+    if (to_sun.y < kSunUp && moon.to_moon.y > 0.0F && moon.lux > 0.0F) {
+        moon_.emplace(moon.to_moon);
+        moon_share_ = moon.lux / kSolarIlluminanceLux;
+        to_light_ = moon.to_moon;
+    }
+}
+
+glm::vec3 MoonlitSky::luminance(const glm::vec3& direction) const {
+    return sun_.luminance(direction) + (moon_ ? moon_share_ * moon_->luminance(direction) : glm::vec3(0.0F));
+}
+
+glm::vec3 MoonlitSky::direct_illuminance() const {
+    return moon_ ? moon_share_ * moon_->sun_illuminance() : sun_.sun_illuminance();
+}
+
+glm::vec3 MoonlitSky::ground_illuminance() const {
+    return sun_.ground_illuminance() + (moon_ ? moon_share_ * moon_->ground_illuminance() : glm::vec3(0.0F));
 }
 
 float exposure_gain(float ground_illuminance_lux) {

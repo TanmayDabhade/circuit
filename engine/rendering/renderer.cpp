@@ -213,6 +213,8 @@ constexpr std::uint8_t kGroundLayer = 2;
 
 constexpr float kHazeDensity = 5e-5F; ///< A clear day: about 95% opaque at 60 km near the ground.
 constexpr float kHazeFalloff = 1.0F / 1200.0F;
+constexpr float kHazeCutOffM =
+    5e6F; ///< Excludes the sky, the moon and the stars, which contain their own haze.
 
 /// How many times smaller than the window the picture of the clouds is, each way.
 unsigned cloud_scale(GraphicsQuality quality) {
@@ -301,6 +303,10 @@ struct Renderer::Impl {
     float sensitivity = kDaySensitivity;
     float light_transmission = 1.0F;
     std::optional<glm::vec3> to_sun; ///< What the sky was computed for.
+    Moonlight moon;
+    glm::vec3 to_light{0.0F, 1.0F, 0.0F}; ///< To the sun, or to the moon at night.
+    std::vector<ScopedEntity> flame_lights;
+    std::size_t flame_lights_shown = 0;
     FilamentPtr<Texture> haze;
     FilamentPtr<filament::Skybox> skybox;
     FilamentPtr<filament::IndirectLight> indirect_light;
@@ -607,8 +613,7 @@ void Renderer::Impl::set_cloud_shadow(filament::MaterialInstance& material) cons
     }
     material.setParameter("cloudMap", clouds ? clouds->map.get() : placeholder_texture.get(), sampler);
     material.setParameter("cloudLayer", layer);
-    const glm::vec3 sun = to_sun.value_or(glm::vec3(0.0F, 1.0F, 0.0F));
-    material.setParameter("cloudSun", fm::float3(sun.x, sun.y, sun.z));
+    material.setParameter("cloudSun", fm::float3(to_light.x, to_light.y, to_light.z));
 }
 
 void Renderer::Impl::render_views() {
@@ -633,15 +638,20 @@ void Renderer::Impl::update_projection() {
     }
 }
 
-void Renderer::set_sun(const glm::vec3& to_sun) {
+void Renderer::set_sun(const glm::vec3& to_sun, const Moonlight& moon) {
     Impl& r = *impl_;
-    if (r.to_sun == to_sun) {
+    if (r.to_sun == to_sun && r.moon == moon) {
         return; // The sky takes a second or more to compute.
     }
     r.to_sun = to_sun;
+    r.moon = moon;
     Engine& engine = *r.engine;
-    const SkyModel sky(to_sun);
-    const float gain = exposure_gain(sky.ground_illuminance().y);
+    const MoonlitSky sky(to_sun, moon);
+    const glm::vec3 to_light = sky.to_light();
+    r.to_light = to_light;
+    // One finds one's way by moonlight. The adaptation alone leaves too little of that on a screen.
+    constexpr float kMoonlitGain = 2.0F;
+    const float gain = exposure_gain(sky.ground_illuminance().y) * (to_light == to_sun ? 1.0F : kMoonlitGain);
     // Filament limits the sensitivity to 204,800 without a word, far below what a night needs. A longer
     // shutter brightens just as much, up to 60 s, and nothing here blurs with it.
     const float shutter_gain = std::min(gain, kLongestShutterS / kShutterS);
@@ -709,7 +719,7 @@ void Renderer::set_sun(const glm::vec3& to_sun) {
     r.skybox = own(engine, filament::Skybox::Builder()
                                .environment(r.sky_texture.get())
                                .intensity(sky_intensity)
-                               .showSun(true)
+                               .showSun(to_light == to_sun) // The moon has a picture of its own.
                                .build(engine));
     r.scene->setIndirectLight(r.indirect_light.get());
     r.scene->setSkybox(r.skybox.get());
@@ -750,15 +760,15 @@ void Renderer::set_sun(const glm::vec3& to_sun) {
     fog.density = kHazeDensity;
     fog.heightFalloff = kHazeFalloff;
     fog.skyColor = haze.get();
-    fog.cutOffDistance = 5e6F; // Excludes the sky, which already contains its own haze.
+    fog.cutOffDistance = kHazeCutOffM;
     r.view->setFogOptions(fog);
     r.haze = std::move(haze); // Only now is the previous one unused.
 
-    const glm::vec3 illuminance = sky.sun_illuminance();
+    const glm::vec3 illuminance = sky.direct_illuminance();
     r.sunlight_lux = illuminance;
     // Light on level ground is pi times the mean luminance of the sky above it.
     r.mean_sky_cd_m2 =
-        glm::max(sky.ground_illuminance() - illuminance * std::max(to_sun.y, 0.0F), glm::vec3(0.0F)) /
+        glm::max(sky.ground_illuminance() - illuminance * std::max(to_light.y, 0.0F), glm::vec3(0.0F)) /
         static_cast<float>(std::numbers::pi);
     r.haze_cd_m2 = sky_intensity;
     r.light_clouds();
@@ -787,11 +797,48 @@ void Renderer::set_sun(const glm::vec3& to_sun) {
     filament::LightManager::Builder(filament::LightManager::Type::SUN)
         .color({color.x, color.y, color.z})
         .intensity(brightest)
-        .direction({-to_sun.x, -to_sun.y, -to_sun.z})
+        .direction({-to_light.x, -to_light.y, -to_light.z})
         .castShadows(brightest > 0.0F)
         .shadowOptions(shadows)
         .build(engine, r.sun_entity.get());
     r.scene->addEntity(r.sun_entity.get());
+}
+
+void Renderer::set_flame_lights(std::span<const FlameLight> lights) {
+    Impl& r = *impl_;
+    // What the flame sends out, in candela, by day. From its picture: 15,000 cd/m2 over some 8 m2.
+    constexpr float kDayCandela = 120'000.0F;
+    // flame.mat darkens the flame like this when the eye is used to the dark. The ground must keep up.
+    constexpr float kAdapted = 0.22F;
+    constexpr float kReachM = 80.0F; // Ends the work for the GPU. There it is as dark as moonlight.
+    // From deep dusk on.
+    constexpr float kDarkGain = 30.0F;
+    const float gain = r.shutter_s * r.sensitivity / (kShutterS * kDaySensitivity);
+    const std::size_t count = gain < kDarkGain ? 0 : std::min(lights.size(), kMostFlameLights);
+    auto& manager = r.engine->getLightManager();
+    for (std::size_t i = 0; i < count; ++i) {
+        if (i == r.flame_lights.size()) {
+            r.flame_lights.emplace_back(*r.engine);
+            filament::LightManager::Builder(filament::LightManager::Type::SPOT)
+                .color({1.0F, 0.50F, 0.20F})
+                .spotLightCone(0.3F, 1.5F)
+                .falloff(kReachM)
+                .build(*r.engine, r.flame_lights.back().get());
+        }
+        const auto instance = manager.getInstance(r.flame_lights[i].get());
+        const FlameLight& light = lights[i];
+        const glm::vec3 at(light.position_m);
+        manager.setPosition(instance, {at.x, at.y, at.z});
+        manager.setDirection(instance, {light.direction.x, light.direction.y, light.direction.z});
+        manager.setIntensityCandela(instance, light.strength * kDayCandela * std::pow(gain, kAdapted - 1.0F));
+    }
+    for (std::size_t i = count; i < r.flame_lights_shown; ++i) {
+        r.scene->remove(r.flame_lights[i].get());
+    }
+    for (std::size_t i = r.flame_lights_shown; i < count; ++i) {
+        r.scene->addEntity(r.flame_lights[i].get());
+    }
+    r.flame_lights_shown = count;
 }
 
 core::Result<void> Renderer::set_clouds(const CloudLayer& layer, const std::filesystem::path& folder) {
@@ -939,7 +986,7 @@ void Renderer::Impl::light_mist(filament::MaterialInstance& material) const {
         return;
     }
     const auto to = [](const glm::vec3& v) { return fm::float3(v.x, v.y, v.z); };
-    material.setParameter("toSun", to(to_sun.value_or(glm::vec3(0.0F, 1.0F, 0.0F))));
+    material.setParameter("toSun", to(to_light));
     material.setParameter("sunlight", to(sunlight_lux));
     material.setParameter("skylight", to(mean_sky_cd_m2));
 }
@@ -953,7 +1000,7 @@ void Renderer::Impl::light_clouds() {
     }
     const auto to = [](const glm::vec3& v) { return fm::float3(v.x, v.y, v.z); };
     filament::MaterialInstance& march = *clouds->march.instance;
-    march.setParameter("toSun", to(to_sun.value_or(glm::vec3(0.0F, 1.0F, 0.0F))));
+    march.setParameter("toSun", to(to_light));
     march.setParameter("sunlight", to(sunlight_lux));
     march.setParameter("skylight", to(mean_sky_cd_m2));
     march.setParameter("haze", haze.get(),

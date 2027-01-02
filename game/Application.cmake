@@ -31,6 +31,7 @@ circuit_add_material(material_files "${PROJECT_SOURCE_DIR}/shaders/pavement.mat"
 circuit_add_material(material_files "${PROJECT_SOURCE_DIR}/shaders/paint.mat" "${noise}" "${cloud_shadow}")
 circuit_add_material(material_files "${PROJECT_SOURCE_DIR}/shaders/overlay.mat")
 circuit_add_material(material_files "${PROJECT_SOURCE_DIR}/shaders/light.mat")
+circuit_add_material(material_files "${PROJECT_SOURCE_DIR}/shaders/night_sky.mat" "${noise}")
 circuit_add_material(material_files "${PROJECT_SOURCE_DIR}/shaders/painted.mat" "${cloud_shadow}")
 circuit_add_material(material_files "${PROJECT_SOURCE_DIR}/shaders/scenery.mat" "${noise}" "${cloud_shadow}")
 circuit_add_material(material_files "${PROJECT_SOURCE_DIR}/shaders/foam.mat" "${noise}" "${cloud_shadow}")

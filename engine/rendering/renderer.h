@@ -7,7 +7,9 @@
 #include "engine/rendering/clouds.h"
 #include "engine/rendering/effect_mesh.h"
 #include "engine/rendering/graphics_quality.h"
+#include "engine/rendering/night_lights.h"
 
+#include <cstddef>
 #include <filesystem>
 #include <glm/mat4x4.hpp>
 #include <glm/vec2.hpp>
@@ -68,8 +70,13 @@ public:
     ~Renderer();
 
     /// Lights the scene with the sun at a unit direction, below the horizon too, and the matching clear sky,
-    /// and exposes for that light. Takes a good part of a second: not for every frame.
-    void set_sun(const glm::vec3& to_sun);
+    /// and exposes for that light. At night the moon takes the place of the sun if it is up. Takes a second
+    /// or two: not for every frame.
+    void set_sun(const glm::vec3& to_sun, const Moonlight& moon = {});
+    /// Flames that light the ground and the aircraft in the dark, until the next call. By day nobody would
+    /// notice, and nothing is done. Those past kMostFlameLights are left out.
+    static constexpr std::size_t kMostFlameLights = 4;
+    void set_flame_lights(std::span<const FlameLight> lights);
     /// Fills the sky with clouds, which also shade the ground. Needs clouds.filamat and cloud_layer.filamat
     /// in `folder`. Takes about a second at the first call.
     core::Result<void> set_clouds(const CloudLayer& layer, const std::filesystem::path& folder);

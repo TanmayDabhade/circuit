@@ -3,6 +3,7 @@
 #include "aircraft/aircraft_definition.h"
 #include "engine/rendering/clouds.h"
 #include "engine/rendering/effect_mesh.h"
+#include "engine/rendering/night_lights.h"
 #include "game/air_trail.h"
 #include "game/moist_air.h"
 #include "simulation/aircraft_state.h"
@@ -46,6 +47,7 @@ public:
         rendering::EffectMesh flames;
         rendering::EffectMesh wing_mist;
         rendering::EffectMesh shock_cones;
+        std::vector<rendering::FlameLight> lights; ///< Of the flames, the strongest first.
     };
 
     /// Once per frame, with the time since the last one, 0 while the game is paused. `missile_ecef_m` is

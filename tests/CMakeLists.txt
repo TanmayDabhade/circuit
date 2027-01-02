@@ -13,7 +13,7 @@ target_sources(circuit_tests PRIVATE test_flight_rules.cpp test_flight_sound.cpp
 target_sources(circuit_tests PRIVATE test_flight_start.cpp)
 target_sources(circuit_tests PRIVATE test_input_replay.cpp)
 target_sources(circuit_tests PRIVATE report_assertions.cpp)
-target_sources(circuit_tests PRIVATE test_clouds.cpp test_sky.cpp)
+target_sources(circuit_tests PRIVATE test_clouds.cpp test_night_sky.cpp test_sky.cpp)
 target_sources(circuit_tests PRIVATE test_simulation_atmosphere.cpp)
 target_sources(circuit_tests PRIVATE test_simulation_aero.cpp)
 target_sources(circuit_tests PRIVATE test_simulation_propulsion.cpp)

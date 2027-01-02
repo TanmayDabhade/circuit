@@ -1,4 +1,4 @@
-add_library(circuit_world STATIC airfield.cpp airbase_details.cpp sun_position.cpp)
+add_library(circuit_world STATIC airfield.cpp airbase_details.cpp moon_position.cpp sun_position.cpp)
 target_link_libraries(circuit_world PUBLIC circuit_core circuit_simulation)
 
 # Generated terrain.

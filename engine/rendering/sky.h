@@ -1,8 +1,11 @@
 #pragma once
 
+#include "engine/rendering/night_lights.h"
+
 #include <array>
 #include <cstddef>
 #include <glm/vec3.hpp>
+#include <optional>
 
 namespace circuit::rendering {
 
@@ -11,7 +14,8 @@ namespace circuit::rendering {
 /// Light scattered once is integrated through Rayleigh, aerosol and ozone layers over a spherical Earth,
 /// which shades the air below the sun's horizon after sunset. Light scattered a second time is approximated
 /// as arriving equally from all directions. Higher orders are left out, so the sky is slightly darker than a
-/// real one, mostly at low sun. Without a sun the natural glow of the night sky remains; there is no moon.
+/// real one, mostly at low sun. Without a sun the natural glow of the night sky remains; see MoonlitSky for
+/// the moon.
 class SkyModel {
 public:
     /// `to_sun` is a unit vector in the render frame (+Y up). It may point below the horizon.
@@ -40,6 +44,24 @@ private:
     Table<64, 64> sunlight_{};        ///< Direct sunlight, attenuated, in lux.
     Table<32, 48> mean_luminance_{};  ///< Once-scattered light averaged over all directions, in cd/m2.
     glm::vec3 sky_illuminance_{0.0F}; ///< From the sky alone on level ground, in lux.
+};
+
+/// The sky of the sun, and at night that of the moon too, which scatters light in the same way.
+class MoonlitSky {
+public:
+    MoonlitSky(const glm::vec3& to_sun, const Moonlight& moon);
+
+    glm::vec3 luminance(const glm::vec3& direction) const;
+    /// Direct light of the sun or, without it, of the moon, and where it comes from.
+    glm::vec3 direct_illuminance() const;
+    const glm::vec3& to_light() const { return to_light_; }
+    glm::vec3 ground_illuminance() const;
+
+private:
+    SkyModel sun_;
+    std::optional<SkyModel> moon_; ///< Lit by a moon as bright as the sun.
+    float moon_share_ = 0.0F;      ///< How much weaker the moon really is.
+    glm::vec3 to_light_;
 };
 
 /// How much longer than in daylight to expose a scene with this much light on level ground. 1 in daylight.

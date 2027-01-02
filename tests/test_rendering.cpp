@@ -16,9 +16,11 @@
 #include "world/carrier.h"
 #include "world/carrier_mesh.h"
 #include "world/field_frame.h"
+#include "world/moon_position.h"
 
 #include <algorithm>
 #include <catch_amalgamated.hpp>
+#include <chrono>
 #include <cmath>
 #include <cstdint>
 #include <cstdlib>
@@ -558,6 +560,59 @@ TEST_CASE("Windows of houses shine at night, and leaves do not", "[rendering]") 
     const float wall = brightness(0);
     CHECK(brightness(128) > wall + 40.0F);
     CHECK(brightness(255) < wall + 5.0F);
+}
+
+TEST_CASE("Moon and stars stand in the night sky, and a flame lights the dark ground", "[rendering]") {
+    auto renderer = make_renderer();
+    const core::ResourceStore store = resources();
+    game::FlightPlan plan{halden()};
+    plan.local_time = std::chrono::minutes(21 * 60);
+    auto scene = game::AirfieldScene::load(renderer, store, plan);
+    REQUIRE(scene);
+    const auto picture = [&](const glm::dmat4& render_from_camera, double fov_rad = 0.8) {
+        renderer.set_camera({render_from_camera, fov_rad});
+        return renderer.draw_and_capture().value();
+    };
+    const simulation::LocalFrame& frame = scene.value().render_frame();
+    const glm::dvec3 eye(0.0, 300.0, 0.0);
+    // 07:00 UTC on the next day: see kUtcOffset in airfield_scene.cpp.
+    const glm::dvec3 moon = frame.vector_to_local(world::ecef_direction_to_moon(
+        std::chrono::sys_days(std::chrono::December / 22 / 2026) + std::chrono::hours(7)));
+    const auto towards = [&](const glm::dvec3& direction) {
+        return glm::inverse(glm::lookAt(eye, eye + direction, glm::dvec3(0.0, 0.0, -1.0)));
+    };
+    // A view of 2 degrees: the moon, half a degree across, is bright in the middle and the sky beside it
+    // dark.
+    const core::Image face = picture(towards(moon), glm::radians(2.0));
+    const glm::uvec2 middle = kSize / 2U;
+    CHECK(mean_color(face, middle - 6U, middle + 6U).y > 120.0F);
+    CHECK(mean_color(face, {0, 0}, {20, 20}).y < 60.0F);
+    // Away from the moon, pixels much brighter than the sky around them are stars.
+    const core::Image sky = picture(towards(glm::normalize(glm::dvec3(-0.6, 1.0, 0.5))));
+    const float mean = mean_color(sky, {0, 0}, kSize).y;
+    int bright = 0;
+    for (std::size_t i = 1; i < sky.rgba.size(); i += 4) {
+        bright += static_cast<float>(sky.rgba[i]) > mean + 15.0F ? 1 : 0;
+    }
+    INFO("mean " << mean << ", bright " << bright);
+    CHECK(bright > 10);
+
+    const glm::dmat4 down =
+        glm::translate(glm::dmat4(1.0),
+                       glm::dvec3(frame.position_to_local(scene.value().displayed_state().position_ecef_m)) +
+                           glm::dvec3(0.0, 40.0, 0.0)) *
+        glm::rotate(glm::dmat4(1.0), -1.57, glm::dvec3(1.0, 0.0, 0.0));
+    const core::Image dark = picture(down);
+    // 2 m above the runway, beside the aircraft, and shining south. The view is 34 m high.
+    const rendering::FlameLight flame{
+        glm::dvec3(down[3]) + glm::dvec3(0.0, -38.0, 8.0), {0.0F, 0.0F, 1.0F}, 1.0F};
+    renderer.set_flame_lights({&flame, 1});
+    const auto red = [](const core::Image& image) { return mean_color(image, {140, 138}, {180, 158}).x; };
+    const float lit = red(picture(down));
+    INFO("lit " << lit << ", dark " << red(dark));
+    CHECK(lit > red(dark) + 20.0F);
+    renderer.set_flame_lights({});
+    CHECK(differing_pixels(picture(down), dark) == 0);
 }
 
 TEST_CASE("The sun shines through the canopy into the cockpit", "[rendering]") {
