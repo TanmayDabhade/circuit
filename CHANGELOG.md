@@ -130,6 +130,8 @@ Version 0.0.1 is not tagged or released. It waits for validation on Windows.
 
 ### Changed
 
+- Thrust vectoring of the F-22A acts on the flight. Slow and with the throttle forward, pull the stick all the way back: the nose comes up to 60
+  degrees of angle of attack and stays under control, while the speed falls. It also pitches faster. Flights recorded before must be recorded again.
 - The cone of mist stays while a jet is supersonic and leans back with speed. Before, it was gone above Mach 1.14 and high up.
 - The flame and the glow of the F-22A turn with its nozzles.
 - A new look for the launch screen, the pause menu, the map tablet and the messages in flight: a real typeface (Barlow) in place of letters

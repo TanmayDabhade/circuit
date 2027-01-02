@@ -3,6 +3,7 @@
 #include "simulation/aerodynamics.h"
 #include "simulation/geodesy.h"
 #include "simulation/propulsion.h"
+#include "simulation/rotation.h"
 #include "simulation/standard_atmosphere.h"
 
 #include <algorithm>
@@ -83,6 +84,13 @@ FlightSituation situation(const simulation::AircraftSimulation& aircraft,
     now.stall_speed_m_s =
         std::sqrt(2.0 * simulation::mass_kg(type, state) * simulation::kStandardGravityM_s2 /
                   (density * type.aero.area_m2 * lift.peak));
+    // Nozzles that hold the nose beyond the stall leave the pilot in control: nothing to warn of until the
+    // limit.
+    const double controlled_rad = simulation::controlled_alpha_rad(type, state, density, now.speed_m_s);
+    if (type.vectoring && controlled_rad > lift.stall_rad) {
+        now.stall_angle_rad = 1.15 * controlled_rad;
+        now.stall_speed_m_s = 0.0;
+    }
     now.equivalent_speed_m_s = now.speed_m_s * std::sqrt(density / kSeaLevelDensity);
     now.never_exceed_m_s = type.response.vne_m_s;
     now.flap_limit_m_s = flap_limit_m_s(type.flaps, state.trailing_edge_flap_rad);

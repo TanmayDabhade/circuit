@@ -71,6 +71,14 @@ struct ResponseParameters {
     double approach_m_s = 0.0;
 };
 
+/// A nozzle that turns up and down with the stick.
+struct VectoringParameters {
+    double angle_rad = 0.0; ///< At full stick.
+    double arm_m = 0.0;     ///< From the centre of mass back to the hinge of the nozzle.
+    double alpha_limit_rad =
+        0.0; ///< Angle of attack that the pilot can reach while the nozzles hold the nose.
+};
+
 struct JetParameters {
     double dry_thrust_n = 0.0;
     double wet_thrust_n = 0.0;

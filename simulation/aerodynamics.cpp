@@ -101,7 +101,14 @@ AirLoads air_loads(const AircraftConfiguration& c, AircraftState& s, const Envir
         lift = std::clamp(lift, c.response.min_g * gravity_m_s2, c.response.max_g * gravity_m_s2);
     }
     result.lift_m_s2 = length > 1e-8 ? lift : 0;
-    const double drag = scale * drag_coefficient(c, s, lift / scale, speed / air.speed_of_sound_m_s);
+    double drag = scale * drag_coefficient(c, s, lift / scale, speed / air.speed_of_sound_m_s);
+    if (c.vectoring && s.angle_of_attack_rad > curve.stall_rad) {
+        // Beyond the stall the force of the wing stands at right angles to it, as on a flat plate, and brakes
+        // hard. Only an aircraft that can stay there needs this; the others keep the drag of their reference.
+        const double plate = lift * std::tan(std::min(s.angle_of_attack_rad, glm::radians(75.0)));
+        const double x = std::clamp((s.angle_of_attack_rad - curve.stall_rad) / 0.15, 0.0, 1.0);
+        drag = std::lerp(drag, std::max(drag, plate), x);
+    }
     const double side = scale * c.aero.side_force * std::sin(s.sideslip_rad);
     result.acceleration_m_s2 = result.lift_direction * result.lift_m_s2 - flow * drag - right * side;
     return result;
