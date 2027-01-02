@@ -172,7 +172,7 @@ precision, Catch2 for tests. The simulation runs at a fixed 60 Hz and does not k
 - With the gear up, a bar of each main leg still shows below the fuselage. The defect is in the model.
 - The canopy does not move.
 - No rolling wheels. Nobody has judged the sound by ear yet; `sound.volume = 0` in the settings turns it off.
-- Weather is fixed, and the sun does not move during a flight. After dark only airports have lights; there are no moon or stars.
+- Weather is fixed, and the sun does not move during a flight. It is always the night of 21 December 2026, with an almost full moon until four in the morning.
 - Nobody has seen the application run on Windows, with Vulkan, or on Apple Silicon. CI only compiles it and runs tests
   that need no graphics.
 

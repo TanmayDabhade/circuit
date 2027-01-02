@@ -41,9 +41,10 @@ Source: [`game/src`](https://github.com/TanmayDabhade/flightsim/tree/42b3ad228dd
 | --- | --- | --- | --- |
 | Runway and markings | `marks.rs`, `pavement.rs` | Done | `world/airfield`, one runway. Written anew |
 | Flat ground and surface query | `terrain.rs`, `sim.rs` `surface` | Done | `FlatAirfieldSurface` |
-| Sky, sun, haze | `sky.rs` | Done | `SkyModel`; time of day from `--time`, still during a flight; no moon or stars |
+| Sky, sun, haze | `sky.rs` | Done | `SkyModel`; time of day from `--time`, still during a flight |
+| Moon and stars | none | Written anew | `world/moon_position`, `game/night_sky`, `shaders/night_sky.mat`, `MoonlitSky`; `assets/sky/stars.txt` |
 | Clouds | `clouds.rs` | Done | `engine/rendering/clouds`, `shaders/clouds.mat`; written anew, see decision 0009. They do not move, and bring no rain or turbulence |
-| Flames, mist, contrails, smoke | none | Written anew | `game/air_effects`, `game/effects_layer`; `docs/reference/AIR_EFFECTS.md`. Only seen; the flame lights nothing at night |
+| Flames, mist, contrails, smoke | none | Written anew | `game/air_effects`, `game/effects_layer`; `docs/reference/AIR_EFFECTS.md`. Only seen; in the dark the flame lights the ground (`Renderer::set_flame_lights`) |
 | Terrain | `terrain.rs` | Partial | Generated world only; see "Generated world" below |
 | Moving render origin | `origin.rs` | Done | `RenderAnchor`; the frame moves after 200 m. Pictures before and after a move are compared, also 1,000 km away |
 | Airports, taxiways | `airports.rs`, `taxi.rs`, `bases.rs` | Done | All 22, with pavement under the wheels, lights (`world/airport_lights`), taxi lines, signs (`world/airport_signs`) and buildings (`world/airport_buildings`) |

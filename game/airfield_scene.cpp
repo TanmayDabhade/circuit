@@ -1,4 +1,5 @@
 #include "game/airfield_scene.h"
+#include "game/night_sky.h"
 #include "game/store_meshes.h"
 #include "game/warnings.h"
 
@@ -9,7 +10,7 @@
 #include "simulation/propulsion.h"
 #include "world/carrier_mesh.h"
 #include "world/escorts.h"
-#include "world/sun_position.h"
+#include "world/moon_position.h"
 
 #include <algorithm>
 #include <cmath>
@@ -29,8 +30,22 @@ namespace {
 constexpr std::chrono::hours kUtcOffset{-10};
 constexpr std::chrono::sys_days kDate{std::chrono::December / 21 / 2026};
 
-glm::vec3 direction_to_sun(const simulation::LocalFrame& frame, std::chrono::minutes local_time) {
-    return frame.vector_to_local(world::ecef_direction_to_sun(kDate + local_time - kUtcOffset));
+/// Lights the scene for this sky and puts moon and stars into it.
+core::Result<void> show_sky(rendering::Renderer& renderer, const core::ResourceStore& resources,
+                            const SkyView& view) {
+    const auto stars = load_stars(resources.path("assets/sky/stars.txt"));
+    if (!stars) {
+        return stars.error();
+    }
+    renderer.set_sun(glm::vec3(view.to_sun),
+                     {glm::vec3(view.to_moon),
+                      static_cast<float>(world::moon_illuminance_lux(view.to_sun, view.to_moon))});
+    const auto material = renderer.load_material(resources.path("shaders/night_sky.filamat"));
+    if (!material) {
+        return material.error();
+    }
+    renderer.set_effect(renderer.add_effect(material.value()), night_sky_mesh(stars.value(), view), true);
+    return {};
 }
 
 } // namespace
@@ -55,7 +70,12 @@ core::Result<AirfieldScene> AirfieldScene::load(rendering::Renderer& renderer,
     const world::FieldFrame field = field_frame(plan.airport);
     const simulation::GeodeticPosition middle =
         world::geodetic_from_map(plan.airport.centre_km, plan.airport.elevation_m);
-    renderer.set_sun(direction_to_sun(simulation::LocalFrame(middle), plan.local_time));
+    const glm::dmat3 local_from_ecef = glm::mat3_cast(simulation::LocalFrame(middle).local_from_ecef());
+    if (const auto sky =
+            show_sky(renderer, resources, sky_view(local_from_ecef, kDate + plan.local_time - kUtcOffset));
+        !sky) {
+        return sky.error();
+    }
     if (const auto clouds = renderer.set_clouds(cloud_layer(plan.clouds), resources.path("shaders"));
         !clouds) {
         return clouds.error();

@@ -36,6 +36,7 @@ void EffectsLayer::update(double elapsed_s, std::span<const AirEffects::Jet> jet
     renderer_->set_effect(parts_[kFlames], meshes.flames);
     renderer_->set_effect(parts_[kWingMist], meshes.wing_mist);
     renderer_->set_effect(parts_[kShockCones], meshes.shock_cones);
+    renderer_->set_flame_lights(meshes.lights);
 }
 
 } // namespace circuit::game

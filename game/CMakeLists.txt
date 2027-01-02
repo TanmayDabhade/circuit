@@ -45,6 +45,7 @@ add_library(circuit_game_logic STATIC
     online_view.cpp
     text_entry.cpp
     navigator.cpp
+    night_sky.cpp
     orbit_camera.cpp
     panel.cpp
     head_tracking.cpp

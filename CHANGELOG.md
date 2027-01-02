@@ -6,6 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions fol
 
 ### Added
 
+- The night sky: 2,061 stars in their true places and colours, and the moon with its phase, where they stand on 21 December 2026. By
+  moonlight one sees the land, the clouds and shadows. The flame of the afterburner lights the ground and the tail.
 - A download page for players, which offers the package for the computer it is opened on, and a workflow with which the owner publishes
   a version: Actions, Release, Run workflow. One Mac package now serves Apple silicon and Intel. Nothing is published yet.
 - The licence lets players download, install and play the versions that the owner publishes.

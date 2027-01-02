@@ -63,7 +63,7 @@ F-22A the flame turns with the flaps of the nozzle (`nozzle.surface`), up to 20 
 - Flame and wing mist are marched, 30 and 20 steps, in a box that covers little more than themselves. The cone is 12 thin shells.
 - None of it has depth that other transparent things could be sorted by. So the order is fixed: contrails seen from below the clouds,
   clouds, everything else here, the canopy, the displays and the head-up display. Smoke behind a cloud therefore shows in front of it.
-- It throws no shadow, and the flame lights nothing at night.
+- It throws no shadow. In the dark the flame lights what is behind the nozzle, through things too: this light has no shadows.
 
 ## Sources
 

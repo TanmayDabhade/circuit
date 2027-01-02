@@ -298,6 +298,17 @@ void AirEffects::update(double elapsed_s, std::span<const Jet> jets,
     missile_ecef_m_ = missile_ecef_m;
 }
 
+namespace {
+
+/// It shines backwards from the middle of the brightest part, one metre behind the nozzle.
+rendering::FlameLight flame_light(const Placed& jet, const glm::dvec3& exit_m, double flame, double now_s) {
+    const double flicker = 1.0 + 0.04 * std::sin(67.0 * now_s) + 0.03 * std::sin(109.0 * now_s + exit_m.x);
+    return {glm::dvec3(jet.at(exit_m + glm::dvec3(0.0, 0.0, 1.0))),
+            glm::vec3(jet.render_from_body * glm::dvec3(0.0, 0.0, 1.0)), static_cast<float>(flame * flicker)};
+}
+
+} // namespace
+
 AirEffects::Meshes AirEffects::meshes(std::span<const Jet> jets, const simulation::LocalFrame& frame) const {
     Meshes result;
     constexpr double kSeen = 0.01;
@@ -321,6 +332,9 @@ AirEffects::Meshes AirEffects::meshes(std::span<const Jet> jets, const simulatio
                 }
                 add_flame(result.flames, jet_axes, exit_m - pivot_m, nozzle->half_width_m,
                           nozzle->half_height_m, show.flame, show.glow, now_s_);
+                if (show.flame > kSeen) {
+                    result.lights.push_back(flame_light(jet_axes, exit_m - pivot_m, show.flame, now_s_));
+                }
             }
         }
         if (const auto& wing = jet.model->wing; wing && show.wing_mist > kSeen) {
@@ -346,6 +360,7 @@ AirEffects::Meshes AirEffects::meshes(std::span<const Jet> jets, const simulatio
         add_flame(result.flames, {frame.position_to_local(*missile_ecef_m_), glm::quatLookAt(course, up)},
                   {0.0, 0.0, 1.8}, 0.09, 0.09, 1.0, 1.0, now_s_);
     }
+    std::ranges::stable_sort(result.lights, std::ranges::greater{}, &rendering::FlameLight::strength);
     return result;
 }
 
