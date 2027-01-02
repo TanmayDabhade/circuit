@@ -88,17 +88,21 @@ void draw_navigation(Pen& pen, const CockpitReadings& r) {
         const double angle = std::numbers::pi / 6.0 * i;
         pen.line(middle + on_rose(kRadius, angle), middle + on_rose(kRadius - 4.0F, angle), kInk, 1.0F);
     }
-    if (!r.runway) {
+    const auto next = steering(r);
+    if (!next) {
         pen.text({edge * 0.5F, 8.0F}, 7.0F, "NO PLACE", kDim);
         return;
     }
-    const double turn = r.runway->bearing_rad - r.heading_rad;
+    if (!r.route.empty()) {
+        pen.right({edge - 4.0F, -28.0F}, 7.0F, next->name, kMagenta);
+    }
+    const double turn = next->bearing_rad - r.heading_rad;
     const glm::vec2 tip = on_rose(kRadius - 5.0F, turn);
     pen.line(middle - tip, middle + tip, kCyan, 1.8F);
     pen.line(middle + tip, middle + on_rose(kRadius - 13.0F, turn - 0.35), kCyan, 1.8F);
     pen.line(middle + tip, middle + on_rose(kRadius - 13.0F, turn + 0.35), kCyan, 1.8F);
-    pen.right({edge - 4.0F, -14.0F}, 8.0F, heading_text(r.runway->bearing_rad), kCyan);
-    const double miles = r.runway->distance_m / kMetersPerMile;
+    pen.right({edge - 4.0F, -14.0F}, 8.0F, heading_text(next->bearing_rad), kCyan);
+    const double miles = next->distance_m / kMetersPerMile;
     pen.right({edge - 4.0F, 2.0F}, 8.0F, std::format("{:.1f} NM", miles), kCyan);
     const double knots = std::hypot(r.velocity_body_m_s.x, r.velocity_body_m_s.z) * 3600.0 / kMetersPerMile;
     if (knots > 60.0) {
@@ -268,11 +272,12 @@ void draw_status_strip(Pen& pen, const CockpitReadings& r, double local_time_h) 
     pen.right({x(0.732), kUpper}, kLetters, "305.00", kGreen);
     pen.left({x(0.606), kLower}, kLetters, "B", kCyan);
     pen.right({x(0.732), kLower}, kLetters, "124.00", kGreen);
-    pen.left({x(0.747), kUpper}, kLetters, "RWY", kCyan);
-    if (r.runway) {
-        pen.right({x(0.863), kUpper}, kLetters, heading_text(r.runway->bearing_rad), kGreen);
-        pen.right({x(0.863), kLower}, kLetters,
-                  std::format("{:.1f} NM", r.runway->distance_m / kMetersPerMile), kGreen);
+    const auto next = steering(r);
+    pen.left({x(0.747), kUpper}, kLetters, r.route.empty() ? "RWY" : "STPT", kCyan);
+    if (next) {
+        pen.right({x(0.863), kUpper}, kLetters, heading_text(next->bearing_rad), kGreen);
+        pen.right({x(0.863), kLower}, kLetters, std::format("{:.1f} NM", next->distance_m / kMetersPerMile),
+                  kGreen);
     } else {
         pen.right({x(0.863), kUpper}, kLetters, "---", kDim);
     }

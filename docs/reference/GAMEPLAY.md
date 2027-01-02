@@ -43,6 +43,17 @@ The aim point is 300 m past the threshold; the glide path 3°.
 
 The arrival runway is the one whose IAF is nearest. The next point becomes active within 2,000 m of the current one, 1,200 m for the FAF.
 
+Circuit keeps DEP and the glide path, and plans the rest itself (`game/route`):
+
+- Into the pattern: to a point abeam the middle of the runway at 45° to the downwind leg, or across the middle of the field from the
+  other side, as FAA AC 90-66C
+  describes. The pattern is at 1,500 ft, as AIM 4-3-3 gives for large and fast aircraft. Turns are to the left, except where hills stand there
+  and the right side is free: RKAM, NMER and NSKA.
+- Straight in, suggested when the aircraft comes from that side: IAF and FAF on the 3° glide path.
+- On the way, at least 2,000 ft above the ground, as 14 CFR 91.177 asks for in mountains. The descent loses 1,000 ft in 3 miles, later
+  and steeper where hills are in the way.
+- Who strays far from the line gets a new route from where they are. Who misses a straight-in approach goes on into the pattern.
+
 ## Tower
 
 One key speaks for the pilot, and the tower answers by situation: parked, taxi clearance; at the hold, takeoff clearance, or hold while

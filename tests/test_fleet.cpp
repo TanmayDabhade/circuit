@@ -298,6 +298,10 @@ TEST_CASE("The keys of a glass cockpit change its displays", "[fleet]") {
         const core::Image first = design.displays(r, 12.0, pages);
         CHECK(design.displays(r, 12.0, pages).rgba == first.rgba);
         CHECK_FALSE(design.page_keys.empty());
+        // With a destination the pages shown at first lead there.
+        r.route = {{"ENTRY", 0.7, 12'000.0, 1600.0}, {"DOWNWIND", 1.0, 15'000.0, 1600.0}};
+        CHECK(design.displays(r, 12.0, pages).rgba != first.rgba);
+        r.route.clear();
         for (const game::PageKey& key : design.page_keys) {
             CAPTURE(key.item, key.display, key.page);
             REQUIRE(key.item < design.items.size());

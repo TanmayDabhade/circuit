@@ -21,6 +21,7 @@ inline constexpr TextColor kGreen{0.30F, 0.95F, 0.42F, 1.0F};
 inline constexpr TextColor kDim{0.32F, 0.52F, 0.58F, 1.0F};
 inline constexpr TextColor kCyan{0.35F, 0.85F, 0.98F, 1.0F};
 inline constexpr TextColor kInk{0.88F, 0.91F, 0.92F, 1.0F};
+inline constexpr TextColor kMagenta{1.0F, 0.42F, 0.92F, 1.0F}; ///< The course to fly.
 inline constexpr TextColor kAmber{1.0F, 0.72F, 0.15F, 1.0F};
 inline constexpr TextColor kAlarm{1.0F, 0.28F, 0.20F, 1.0F};
 inline constexpr TextColor kSky{0.10F, 0.33F, 0.62F, 1.0F};

@@ -4,6 +4,7 @@
 #include <glm/matrix.hpp>
 
 #include <cmath>
+#include <utility>
 
 namespace circuit::game {
 namespace {
@@ -95,6 +96,12 @@ void HudLayer::show_readout(const Instruments& now) {
     readout_ = now;
 }
 
+void HudLayer::show_radar(std::optional<core::Image> image) {
+    radar_changed_ = image || radar_;
+    readout_changed_ = readout_changed_ || (radar_ && !image);
+    radar_ = std::move(image);
+}
+
 void HudLayer::show_message(std::string_view message, bool urgent) {
     message_changed_ = message_changed_ || message != message_ || urgent != urgent_;
     message_ = message;
@@ -111,7 +118,11 @@ void HudLayer::update(glm::uvec2 window_px, Menu& menu) {
     window_px_ = window_px;
     const int edge = static_cast<int>(hud_capital_px(window_px));
     const int across = static_cast<int>(window_px.x);
-    if (readout_ && (readout_changed_ || resized)) {
+    if (const auto& radar = radar_) {
+        if (radar_changed_ || resized) {
+            renderer_->set_overlay(readout_overlay_, *radar, {edge, edge});
+        }
+    } else if (readout_ && (readout_changed_ || resized)) {
         renderer_->set_overlay(readout_overlay_, readout_image(*readout_, window_px), {edge, edge});
     }
     if (message_changed_ || resized) {
@@ -138,7 +149,7 @@ void HudLayer::update(glm::uvec2 window_px, Menu& menu) {
         renderer_->hide_overlay(menu_overlay_);
     }
     menu_shown_ = menu.is_open();
-    readout_changed_ = message_changed_ = statistics_changed_ = false;
+    readout_changed_ = radar_changed_ = message_changed_ = statistics_changed_ = false;
 }
 
 } // namespace circuit::game

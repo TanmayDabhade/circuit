@@ -1,6 +1,7 @@
 #pragma once
 
 #include "engine/core/image.h"
+#include "game/route.h"
 #include "game/text_canvas.h"
 #include "world/terrain_function.h"
 
@@ -84,11 +85,17 @@ struct ShipMark {
     bool selected = false; ///< The flight starts there.
 };
 
-/// Relief, latitudes and longitudes, airfields, a ship and a scale. `capital_px` is the height of its
-/// letters.
+/// A route on a chart, with the point that is next.
+struct RouteMark {
+    const Route* route = nullptr;
+    std::size_t next = 0;
+};
+
+/// Relief, latitudes and longitudes, airfields, a ship, a route and a scale. `capital_px` is the height of
+/// its letters.
 core::Image area_chart(const ReliefPicture& relief, const ChartView& view,
                        const std::vector<world::Airfield>& airfields, std::size_t selected, float capital_px,
-                       const std::optional<ShipMark>& ship = std::nullopt);
+                       const std::optional<ShipMark>& ship = std::nullopt, const RouteMark& marked = {});
 
 /// The nearest airfield to a point of an area chart, if one is within `reach_px`.
 std::optional<std::size_t> airfield_at(const ChartView& view, const std::vector<world::Airfield>& airfields,

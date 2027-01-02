@@ -4,9 +4,11 @@
 
 #include <cstdint>
 #include <glm/vec2.hpp>
+#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace circuit::game {
@@ -29,6 +31,12 @@ enum class Weight : std::uint8_t { kRegular, kStrong };
 class TextCanvas {
 public:
     explicit TextCanvas(glm::uvec2 size_px);
+    /// Goes on with a picture that is there.
+    static TextCanvas on(core::Image picture) {
+        TextCanvas canvas(glm::uvec2(0));
+        canvas.image_ = std::move(picture);
+        return canvas;
+    }
 
     void fill(glm::vec2 from_px, glm::vec2 to_px, const TextColor& color);
     /// The same with round corners.
@@ -70,6 +78,9 @@ private:
 
     core::Image image_;
 };
+
+/// The part of a straight line within a circle around (0, 0), if there is any.
+std::optional<std::pair<glm::vec2, glm::vec2>> inside_circle(glm::vec2 from, glm::vec2 to, float radius);
 
 /// From the left edge of the first letter to where the next one would start. All digits are equally wide.
 float text_width_px(std::string_view text, float capital_px);
