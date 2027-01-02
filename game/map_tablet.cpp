@@ -198,6 +198,21 @@ std::vector<MapTablet::Placed> MapTablet::buttons(glm::uvec2 window_px) const {
         add(Button::kFarther, corner + glm::vec2(0.0F, 3.0F * capital), {2.6F, 2.6F});
         add(Button::kOwnship, corner + glm::vec2(0.0F, 6.0F * capital), {2.6F, 2.6F});
     }
+    if (page_ == Page::kArea) { // What to do with the chosen airfield, above the scale.
+        const Rectangle chart = screen(window_px);
+        glm::vec2 from(chart.from.x + 0.5F * capital, chart.to.y - 5.0F * capital);
+        const auto in_row = [&](Button button, float width) {
+            add(button, from, {width, 2.3F});
+            from.x += (width + 0.4F) * capital;
+        };
+        if (is_destination()) {
+            in_row(Button::kPattern, 7.6F);
+            in_row(Button::kStraightIn, 9.4F);
+            in_row(Button::kClear, 9.0F);
+        } else {
+            in_row(Button::kFlyThere, 17.0F);
+        }
+    }
     return result;
 }
 
@@ -266,6 +281,18 @@ void MapTablet::press(Button button) {
         }
         centre_km_ = own_.position_km;
         follow_ = true;
+        break;
+    case Button::kFlyThere:
+        choice_ = DestinationChoice{selected_, std::nullopt};
+        break;
+    case Button::kPattern:
+        choice_ = DestinationChoice{selected_, Arrival::kPattern};
+        break;
+    case Button::kStraightIn:
+        choice_ = DestinationChoice{selected_, Arrival::kStraightIn};
+        break;
+    case Button::kClear:
+        choice_ = DestinationChoice{};
         break;
     }
 }
@@ -344,6 +371,20 @@ void MapTablet::show(const Ownship& own, std::vector<MapContact> contacts) {
     }
 }
 
+void MapTablet::show_route(const RouteFollower* route) {
+    if (route == nullptr) {
+        changed_ = changed_ || route_;
+        route_.reset();
+        next_point_ = 0;
+        return;
+    }
+    if (route_ != route->route() || next_point_ != route->next()) {
+        route_ = route->route();
+        next_point_ = route->next();
+        changed_ = true;
+    }
+}
+
 std::optional<MapTablet::Part> MapTablet::chart(glm::uvec2 window_px) {
     if (!changed_ && window_px == drawn_for_px_) {
         return std::nullopt;
@@ -360,7 +401,8 @@ std::optional<MapTablet::Part> MapTablet::chart(glm::uvec2 window_px) {
     switch (page_) {
     case Page::kArea:
         relief_.request(shown);
-        canvas.copy(area_chart(relief_, shown, world_->airfields(), selected_, 0.95F * capital),
+        canvas.copy(area_chart(relief_, shown, world_->airfields(), selected_, 0.95F * capital, std::nullopt,
+                               {route_ ? &*route_ : nullptr, next_point_}),
                     glm::ivec2(place.from - all.from));
         break;
     case Page::kDiagram:
@@ -371,7 +413,7 @@ std::optional<MapTablet::Part> MapTablet::chart(glm::uvec2 window_px) {
         break;
     }
     for (const auto& [button, at] : buttons(window_px)) {
-        std::string_view name;
+        std::string name;
         bool active = false;
         switch (button) {
         case Button::kArea:
@@ -398,6 +440,20 @@ std::optional<MapTablet::Part> MapTablet::chart(glm::uvec2 window_px) {
         case Button::kOwnship:
             name = page_ == Page::kArea ? "OWN" : "ALL";
             active = page_ == Page::kArea ? follow_ : diagram_closer_ == 1.0;
+            break;
+        case Button::kFlyThere:
+            name = "SET DEST " + airfield().ident;
+            break;
+        case Button::kPattern:
+            name = "PATTERN";
+            active = route_ && route_->arrival == Arrival::kPattern;
+            break;
+        case Button::kStraightIn:
+            name = "STRAIGHT IN";
+            active = route_ && route_->arrival == Arrival::kStraightIn;
+            break;
+        case Button::kClear:
+            name = "CLEAR DEST";
             break;
         }
         canvas.fill(at.from - all.from, at.to - all.from, active ? kText : kField);
@@ -485,12 +541,20 @@ std::vector<std::string> MapTablet::readout_lines() const {
         const long minutes = std::lround(way.range_nm / own_.ground_speed_kt * 60.0);
         time = std::format("{:02}+{:02}", minutes / 60, minutes % 60);
     }
+    // To the next point of the route there, else straight to it.
+    std::string next = airfield().ident;
+    auto next_way = way;
+    if (route_ && is_destination() && next_point_ < route_->points.size()) {
+        const RoutePoint& point = route_->points[next_point_];
+        next += std::format(" {}", point.name);
+        next_way = bearing_range(own_.position_km, point.position_km);
+    }
     std::vector<std::string> lines{
         std::format("OWN  {}", position_text(own_.position_km)),
         std::format("HDG {:03}T  GS {}  ALT {}", whole_degrees(own_.heading_rad),
                     std::lround(own_.ground_speed_kt), std::lround(own_.altitude_ft / 10.0) * 10),
-        std::format("{}  BRG {:03}T  RNG {:.1f} NM", airfield().ident,
-                    whole_degrees(glm::radians(way.bearing_deg)), way.range_nm),
+        std::format("{}  BRG {:03}T  RNG {:.1f} NM", next, whole_degrees(glm::radians(next_way.bearing_deg)),
+                    next_way.range_nm),
         std::format("ETE {}  FUEL {} LB", time, std::lround(own_.fuel_lb / 100.0) * 100)};
     std::ranges::transform(lines, lines.begin(), [](const std::string& line) { return slashed(line); });
     return lines;

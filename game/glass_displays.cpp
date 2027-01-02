@@ -76,12 +76,34 @@ void draw_attitude(Pen& pen, const CockpitReadings& r) {
     pen.right({edge - 2.0F, 46.0F}, 4.0F, std::format("AOA {:.1f}", r.angle_of_attack_deg), kInk);
 }
 
+/// The legs still to fly, heading up, cut off at the rose.
+void draw_route(Pen& pen, const CockpitReadings& r, glm::vec2 middle, float rose, double range_mi) {
+    const auto place = [&](const SteerPoint& point) {
+        const double turn = point.bearing_rad - r.heading_rad;
+        return on_rose(static_cast<float>(point.distance_m / kMetersPerMile / range_mi) * rose, turn);
+    };
+    glm::vec2 from(0.0F);
+    for (std::size_t i = r.next_point; i < r.route.size(); ++i) {
+        const glm::vec2 to = place(r.route[i]);
+        if (const auto shown = inside_circle(from, to, rose)) {
+            pen.line(middle + shown->first, middle + shown->second, kMagenta,
+                     i == r.next_point ? 0.9F : 0.5F);
+        }
+        if (glm::length(to) < rose) {
+            pen.fill(middle + to - 1.1F, middle + to + 1.1F, kMagenta);
+        }
+        from = to;
+    }
+}
+
 void draw_situation(Pen& pen, const CockpitReadings& r) {
     constexpr float kRose = 36.0F;
     const glm::vec2 middle(0.0F, 4.0F);
+    const auto next = steering(r);
     double range_mi = 10.0;
-    if (r.runway) {
-        while (r.runway->distance_m / kMetersPerMile > range_mi && range_mi < 160.0) {
+    const double reach = r.route.empty() ? 1.0 : 0.75; // The leg after the next is of interest too.
+    if (next) {
+        while (next->distance_m / kMetersPerMile > reach * range_mi && range_mi < 160.0) {
             range_mi *= 2.0;
         }
     }
@@ -102,20 +124,30 @@ void draw_situation(Pen& pen, const CockpitReadings& r) {
     pen.boxed({0.0F, -42.5F}, {8.0F, 4.2F}, 5.0F, heading_text(r.heading_rad), kGreen);
     pen.line({0.0F, -38.0F}, {0.0F, middle.y - kRose}, kGreen);
     const float edge = pen.half_width();
+    draw_route(pen, r, middle, kRose, range_mi);
     if (r.runway) {
         const double turn = r.runway->bearing_rad - r.heading_rad;
         const auto away = static_cast<float>(r.runway->distance_m / kMetersPerMile / range_mi) * kRose;
         const glm::vec2 place = middle + on_rose(std::min(away, kRose), turn);
-        pen.line(middle, place, kCyan, 0.4F);
+        if (r.route.empty()) {
+            pen.line(middle, place, kCyan, 0.4F);
+        }
         for (int i = 0; i < 4; ++i) {
             pen.line(place + on_rose(2.6F, glm::radians(i * 90.0)),
                      place + on_rose(2.6F, glm::radians((i + 1) * 90.0)), kCyan, 0.8F);
         }
-        pen.left({-edge + 2.0F, -45.0F}, 3.8F, "RUNWAY", kCyan);
-        pen.left({-edge + 2.0F, -39.0F}, 3.8F,
-                 std::format("{} {:.1f} NM", heading_text(r.runway->bearing_rad),
-                             r.runway->distance_m / kMetersPerMile),
-                 kCyan);
+    }
+    if (next) {
+        const TextColor& color = r.route.empty() ? kCyan : kMagenta;
+        pen.left({-edge + 2.0F, -45.0F}, 3.8F, next->name, color);
+        pen.left(
+            {-edge + 2.0F, -39.0F}, 3.8F,
+            std::format("{} {:.1f} NM", heading_text(next->bearing_rad), next->distance_m / kMetersPerMile),
+            color);
+        if (!r.route.empty()) {
+            pen.left({-edge + 2.0F, -33.0F}, 3.8F,
+                     std::format("{} FT", std::lround(next->altitude_ft / 10.0) * 10), color);
+        }
     }
     pen.right({edge - 2.0F, -45.0F}, 3.8F, std::format("{:.0f} NM", range_mi), kInk);
     // This aircraft.
@@ -319,9 +351,9 @@ void draw_radios(Pen& pen, const CockpitReadings& r, double local_time_h) {
     row(-14.0F, "VHF", "124.00");
     row(-1.0F, "TIME", std::format("{:02}:{:02}:{:02}", seconds / 3600, seconds / 60 % 60, seconds % 60));
     row(12.0F, "FUEL", std::format("{:.0f} LB", std::round(r.fuel_lb / 100.0) * 100.0));
-    if (r.runway) {
-        row(25.0F, "RUNWAY", std::format("{:.1f} NM", r.runway->distance_m / kMetersPerMile));
-        row(38.0F, "BEARING", heading_text(r.runway->bearing_rad));
+    if (const auto next = steering(r)) {
+        row(25.0F, next->name, std::format("{:.1f} NM", next->distance_m / kMetersPerMile));
+        row(38.0F, "BEARING", heading_text(next->bearing_rad));
     }
 }
 

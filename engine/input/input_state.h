@@ -50,6 +50,7 @@ enum class Key {
     kU,
     kI,
     kM,
+    kN,
     kO,
     kJ,
     kK,

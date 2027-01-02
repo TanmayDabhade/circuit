@@ -7,15 +7,14 @@
 #include "engine/rendering/renderer.h"
 #include "game/air_combat.h"
 #include "game/aircraft_pose.h"
-#include "game/circuit_guide.h"
 #include "game/cockpit_readings.h"
 #include "game/detail_level.h"
 #include "game/flight.h"
 #include "game/flight_plan.h"
 #include "game/flight_start.h"
 #include "game/landscape.h"
+#include "game/navigator.h"
 #include "game/render_anchor.h"
-#include "game/tower.h"
 #include "world/carrier_surface.h"
 #include "world/field_frame.h"
 #include "world/terrain_function.h"
@@ -68,6 +67,13 @@ public:
     /// `others` are the other players, wherever they are.
     TowerReply call_tower(std::span<const simulation::AircraftState> others = {});
     bool pull_up() const;
+    /// Plans a route there from where the aircraft is.
+    void set_destination(const world::Airfield& destination, std::optional<Arrival> arrival) {
+        navigator_.set_destination(destination, arrival, flight_.simulation().state());
+    }
+    void clear_destination() { navigator_.clear_destination(); }
+    /// The airfield, the route there and its runway.
+    const Navigator& navigator() const { return navigator_; }
 
     /// Places the aircraft for drawing, `fraction` of the way between the last two simulation steps. If that
     /// moves the render frame, returns what takes old render coordinates to new ones.
@@ -78,7 +84,7 @@ public:
     void choose_detail();
     /// Whether the most detailed model is drawn, the one whose cockpit can be seen into.
     bool in_full_detail() const { return shown_model_ == 0; }
-    /// The runway of the flight, as seen from the displayed aircraft; with the hook down and the ship nearer,
+    /// The runway to land on, as seen from the displayed aircraft; with the hook down and the ship nearer,
     /// the ship's landing area.
     RunwaySight runway_sight() const;
     /// The ship, where it is drawn.
@@ -131,8 +137,6 @@ private:
     bool on_carrier() const;
     /// Brings the model that is shown to where the last present() placed the aircraft.
     void pose_model();
-    TowerTraffic as_traffic(const simulation::AircraftState& state) const;
-    TowerTraffic pilot_as_traffic() const { return as_traffic(flight_.simulation().state()); }
 
     rendering::Renderer* renderer_;
     aircraft::AircraftDefinition definition_;
@@ -150,13 +154,10 @@ private:
     std::vector<rendering::GroundMeshId> ship_meshes_;
     std::vector<std::vector<rendering::GroundMeshId>> escort_meshes_; ///< As world::escorts().
     Landscape landscape_;
-    world::Airfield airfield_;
-    world::FieldFrame field_;
     RenderAnchor anchor_;
     glm::dvec2 cloud_origin_m_{0.0}; ///< How far the anchor has come, east and south.
     Flight flight_;
-    CircuitGuide guide_;
-    Tower tower_;
+    Navigator navigator_;
     simulation::AircraftControls levers_;
     AircraftPose pose_;
     simulation::AircraftState displayed_;

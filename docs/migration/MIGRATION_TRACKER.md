@@ -69,7 +69,7 @@ Source: [`game/src`](https://github.com/TanmayDabhade/flightsim/tree/42b3ad228dd
 | Visor | (new) | Done | `game/visor`, key V; clear or tinted |
 | Warnings, hints | `game.rs` | Logic done | `game/warnings`, `game/circuit_guide`; shown at the top of the screen. TRAFFIC waits for other aircraft |
 | Tower, taxi routes | `game.rs`, `taxi.rs` | Logic done | `game/tower`, `world/taxi_route`; other aircraft are only simulated in tests, the green lights are not drawn |
-| Flight bag, flight plan | `efb.rs`, `plan.rs` | Planned after v0.1.0 | |
+| Flight bag, flight plan | `efb.rs`, `plan.rs` | Written anew | `game/route`, `game/navigator`: a destination chosen on the map, a route there by the traffic pattern or straight in. Shown on the map, the round map (`game/radar_circle`) and the cockpit displays. One cannot add points |
 | Challenges and best times | `game.rs` | Planned after v0.1.0 | |
 | Multiplayer | `net/` | Partial | `engine/net`, `game/multiplayer` (`docs/reference/MULTIPLAYER.md`), with teams and invitations. Left out: watching others after a crash, test pilots, a server without a window, collisions |
 | Generated world and its 22 airfields | `theater/`, `bases.rs` | Partial | `TerrainFunction` gives heights within 1 cm of the reference, apart from our small hills; `TileSelection` and `build_tile` give the meshes, `TerrainSurface` the same ground to the wheels; `TerrainStreamer` loads them in the background; `Landscape` draws them with all runways, taxiways and aprons. `build_scenery` adds woods, hedges, farms and villages. Rock is missing, and nothing of the scenery can be hit |

@@ -11,6 +11,7 @@
 #include <glm/vec2.hpp>
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace circuit::game {
@@ -36,6 +37,13 @@ struct MapContact {
     bool ship = false; ///< And no aircraft; without an altitude.
 };
 
+/// What the player chose on the tablet.
+struct DestinationChoice {
+    /// Of the world's list. Nothing: no destination any more.
+    std::optional<std::size_t> airfield;
+    std::optional<Arrival> arrival; ///< Nothing: whichever suits.
+};
+
 /// The tablet on the pilot's left knee: an area chart, the diagram of the chosen airfield and its data. It
 /// takes input and draws itself, without a window. The picture is in three kinds of parts, so that little is
 /// drawn again in flight: the chart, the lines of text below it, and one small symbol for each aircraft.
@@ -51,6 +59,10 @@ public:
     /// Once per frame. True if the mouse is busy with the tablet, so nothing else may use it.
     bool update(const input::InputState& input, glm::uvec2 window_px);
     void show(const Ownship& own, std::vector<MapContact> contacts);
+    /// The route being flown; null for none.
+    void show_route(const RouteFollower* route);
+    /// The choice since the last call, if there was one.
+    std::optional<DestinationChoice> take_choice() { return std::exchange(choice_, std::nullopt); }
 
     struct Part {
         core::Image image;
@@ -74,9 +86,21 @@ private:
         glm::vec2 to{0.0F};
         bool contains(glm::vec2 point) const;
     };
-    enum class Button { kArea, kDiagram, kData, kClose, kCloser, kFarther, kOwnship };
+    enum class Button {
+        kArea,
+        kDiagram,
+        kData,
+        kClose,
+        kCloser,
+        kFarther,
+        kOwnship,
+        kFlyThere,
+        kPattern,
+        kStraightIn,
+        kClear
+    };
     struct Placed {
-        Button button;
+        Button button = Button::kArea;
         Rectangle place;
     };
     float capital_px(glm::uvec2 window_px) const;
@@ -94,7 +118,13 @@ private:
     bool open_ = false;
     Page page_ = Page::kArea;
     std::size_t selected_ = 0;
+    /// Whether the chosen airfield is where the route leads.
+    bool is_destination() const { return route_ && route_->destination == airfield().ident; }
+
     Ownship own_;
+    std::optional<Route> route_;
+    std::size_t next_point_ = 0;
+    std::optional<DestinationChoice> choice_;
     std::vector<MapContact> contacts_;
     world::MapPositionKm centre_km_{0.0};
     double width_km_ = 120.0;          ///< Of the ground across the chart.

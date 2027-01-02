@@ -29,6 +29,7 @@
 #include "game/other_aircraft.h"
 #include "game/panel.h"
 #include "game/panel_layer.h"
+#include "game/radar_circle.h"
 #include "game/step_input.h"
 #include "game/text_entry.h"
 #include "game/visor.h"
@@ -167,6 +168,7 @@ void update_cockpit(Cockpit& cockpit, const AirfieldScene& scene, const HandPosi
         cockpit_readings(scene.configuration(), scene.displayed_state(), hands, scene.loadout());
     readings.armed = scene.combat().armed();
     readings.runway = scene.runway_sight();
+    scene.navigator().show_route(scene.displayed_state(), readings);
     readings.bay_opening = scene.bay_opening();
     cockpit.update(glm::translate(glm::dmat4(1.0), pose.position_m) * glm::mat4_cast(pose.render_from_body),
                    readings, local_time_h,
@@ -668,6 +670,10 @@ core::Result<Next> WindowedGame::fly() {
     LogbookKeeper keeper(*logbook_, plan.airport.ident);
     MapTablet map(*world_, plan.airport);
     Clock::time_point next_map = Clock::now();
+    std::vector<MapContact> contacts;
+    double radar_range_nm = 20.0;
+    core::Image radar_background;
+    glm::uvec2 radar_window_px{0};
     auto next_panel = Clock::now();
     int frames_drawn = 0;
     const Clock::time_point started = Clock::now();
@@ -749,7 +755,23 @@ core::Result<Next> WindowedGame::fly() {
             map.toggle();
             next_map = now;
         }
+        if (!in_menu && input.pressed(input::Key::kN)) {
+            radar_range_nm = next_radar_range(radar_range_nm);
+            next_map = next_readout = now;
+        }
         const bool map_has_mouse = !in_menu && map.update(input, window.pixel_size());
+        if (const auto choice = map.take_choice()) {
+            if (choice->airfield) {
+                const world::Airfield& there = world_->airfields().at(*choice->airfield);
+                scene.set_destination(there, choice->arrival);
+                announcement = std::format("Destination {}", there.name);
+            } else {
+                scene.clear_destination();
+                announcement = "No destination";
+            }
+            announced_until = now + std::chrono::seconds(2);
+            next_message = next_map = next_readout = now;
+        }
         // With others the flight goes on behind the menu.
         const bool paused = in_menu && !multiplayer_.active();
         const input::InputState flight_input = in_menu         ? no_input
@@ -765,7 +787,7 @@ core::Result<Next> WindowedGame::fly() {
             for (const QuickCall& call : kQuickCalls) {
                 if (flight_input.pressed(call.key)) {
                     multiplayer_.say(net::Say::Kind::kToAll,
-                                     std::format("{}, {}", call.text, plan.airport.ident));
+                                     std::format("{}, {}", call.text, scene.navigator().airfield().ident));
                 }
             }
         }
@@ -891,6 +913,7 @@ core::Result<Next> WindowedGame::fly() {
             }
             if (!options.replay) { // Somebody else's flight, or an old one.
                 const Flight& flight = scene.flight();
+                keeper.set_airport(scene.navigator().airfield().ident);
                 keeper.step({flight.simulation().state().on_ground, flight.has_flown(),
                              flight.crash().has_value(), flight.landing()},
                             simulation::kStepSeconds);
@@ -999,14 +1022,10 @@ core::Result<Next> WindowedGame::fly() {
             show_panel = window.show_panel(instrument_panel(scene.displayed_state()));
             next_panel = now + std::chrono::milliseconds(50);
         }
-        if (now >= next_readout) {
-            next_readout = now + std::chrono::milliseconds(100);
-            hud.show_readout(instruments(scene.displayed_state()));
-        }
         const bool map_due = now >= next_map;
         if (map_due) {
             next_map = now + std::chrono::milliseconds(200);
-            std::vector<MapContact> contacts;
+            contacts.clear();
             if (scene.combat().target_visible()) {
                 simulation::AircraftState opponent;
                 opponent.position_ecef_m = scene.combat().target;
@@ -1027,7 +1046,23 @@ core::Result<Next> WindowedGame::fly() {
                                 .heading_rad = ship.heading_rad(),
                                 .side = Side::kBlue,
                                 .ship = true});
-            map.show(ownship(scene.displayed_state()), std::move(contacts));
+            map.show(ownship(scene.displayed_state()), contacts);
+        }
+        map.show_route(scene.navigator().route());
+        if (now >= next_readout) {
+            next_readout = now + std::chrono::milliseconds(100);
+            hud.show_readout(instruments(scene.displayed_state()));
+            if (radar_window_px != window.pixel_size()) {
+                radar_window_px = window.pixel_size();
+                radar_background = radar_glass(radar_window_px);
+            }
+            // The tablet needs its place, and has a map of its own.
+            hud.show_radar(radar_range_nm > 0.0 && !map.is_open()
+                               ? std::optional(radar_image({ownship(scene.displayed_state()), contacts,
+                                                            world_->airfields(), scene.navigator().route(),
+                                                            radar_range_nm},
+                                                           radar_background, radar_window_px))
+                               : std::nullopt);
         }
         map_layer.value().update(window.pixel_size(), map, map_due);
         hud.update(window.pixel_size(), menu);

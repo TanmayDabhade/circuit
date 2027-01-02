@@ -39,6 +39,8 @@ public:
         start_ = start;
         restart();
     }
+    /// The runway where landings are measured from now on.
+    void set_runway(const world::FieldFrame& runway) { runway_ = runway; }
     void update_stores(const simulation::AircraftConfiguration& c) {
         simulation_.update_stores(c.payload_mass_kg, c.aero.cd_zero, c.response.approach_m_s);
     }

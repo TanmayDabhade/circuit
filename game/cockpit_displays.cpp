@@ -120,6 +120,48 @@ void draw_rings(TextCanvas& canvas, glm::vec2 from) {
     }
 }
 
+/// The horizontal situation display shows steerpoints as circles, joined by lines, with the range of its
+/// outer ring at the left edge.
+void draw_route(TextCanvas& canvas, glm::vec2 from, const CockpitReadings& r) {
+    constexpr float kOuterPx = 135.0F;
+    const auto next = steering(r);
+    if (!next) {
+        return;
+    }
+    const glm::vec2 middle = from + glm::vec2(192.0F, 215.0F);
+    double range_mi = 15.0;
+    while (next->distance_m / 1852.0 > 0.75 * range_mi && range_mi < 240.0) {
+        range_mi *= 2.0;
+    }
+    const auto place = [&](double bearing_rad, double distance_m) {
+        return on_circle(glm::vec2(0.0F), static_cast<float>(distance_m / 1852.0 / range_mi) * kOuterPx,
+                         bearing_rad - r.heading_rad);
+    };
+    glm::vec2 before(0.0F);
+    const auto leg = [&](const SteerPoint& point, bool active) {
+        const glm::vec2 to = place(point.bearing_rad, point.distance_m);
+        if (const auto shown = inside_circle(before, to, kOuterPx)) {
+            canvas.line(middle + shown->first, middle + shown->second, active ? 2.5F : 1.5F, kInkWhite);
+        }
+        if (glm::length(to) < kOuterPx) {
+            canvas.circle(middle + to, 6.0F, 2.0F, kInkWhite);
+        }
+        before = to;
+    };
+    if (r.route.empty()) {
+        leg(*next, true);
+    }
+    for (std::size_t i = r.next_point; i < r.route.size(); ++i) {
+        leg(r.route[i], i == r.next_point);
+    }
+    canvas.write(from + glm::vec2(14.0F, 100.0F), 15.0F, std::format("{:.0f}", range_mi), kGreen);
+    canvas.write(from + glm::vec2(14.0F, 306.0F), 13.0F, next->name, kInkWhite);
+    const long bearing = std::lround(glm::degrees(next->bearing_rad) + 360.0) % 360;
+    canvas.write(from + glm::vec2(14.0F, 326.0F), 13.0F,
+                 std::format("{:03}/{:.1f}", bearing == 0 ? 360 : bearing, next->distance_m / 1852.0),
+                 kInkWhite);
+}
+
 void draw_situation(TextCanvas& canvas, glm::vec2 from, const CockpitReadings& r) {
     const glm::vec2 middle = from + glm::vec2(192.0F, 215.0F);
     constexpr std::array<std::string_view, 4> kNames = {"N", "E", "S", "W"};
@@ -127,6 +169,7 @@ void draw_situation(TextCanvas& canvas, glm::vec2 from, const CockpitReadings& r
         const double angle = glm::radians(90.0 * static_cast<double>(i)) - r.heading_rad;
         centered(canvas, on_circle(middle, 90.0F, angle), 15.0F, kNames.at(i), kGreen);
     }
+    draw_route(canvas, from, r);
     canvas.line(middle + glm::vec2(0.0F, -14.0F), middle + glm::vec2(0.0F, 14.0F), 2.0F, kCyan);
     canvas.line(middle + glm::vec2(-12.0F, 0.0F), middle + glm::vec2(12.0F, 0.0F), 2.0F, kCyan);
     canvas.line(middle + glm::vec2(-5.0F, 11.0F), middle + glm::vec2(5.0F, 11.0F), 2.0F, kCyan);
@@ -143,7 +186,7 @@ void draw_text_displays(TextCanvas& canvas, const CockpitReadings& r, double loc
     const glm::vec2 ded = kFaces[kDed].sheet_from;
     const auto seconds = static_cast<long>(local_time_h * 3600.0) % 86'400;
     const std::array<std::string, 5> lines = {
-        "UHF  305.00  STPT  1", "",
+        std::format("UHF  305.00  STPT {:2}", r.next_point + 1), "",
         " VHF  1    " + std::format("{:02}:{:02}:{:02}", seconds / 3600, seconds / 60 % 60, seconds % 60), "",
         "M 34C  7000 MAN  T  1X"};
     for (std::size_t i = 0; i < lines.size(); ++i) {
@@ -477,8 +520,12 @@ core::Image head_up_display(const CockpitReadings& r, const glm::dvec3& eye_body
     pen.text(pen.fixed(-5.0, 0.2), kHudCapitalPx, std::format("{:.1f}", r.load_factor));
     pen.text(pen.fixed(-5.0, -5.6), kHudCapitalPx, std::format("{:.2f}", r.mach));
     pen.text(pen.fixed(-5.0, -6.4), kHudCapitalPx, landing && r.runway->line_received ? "ILS" : "NAV");
-    if (landing) { // Nautical miles to the threshold.
-        pen.text(pen.fixed(4.9, -5.6), kHudCapitalPx, std::format("{:.1f}", r.runway->distance_m / 1852.0));
+    const auto next = r.on_ground ? std::nullopt : steering(r);
+    if (next) { // Nautical miles to the next point or the threshold.
+        pen.text(pen.fixed(4.9, -5.6), kHudCapitalPx, std::format("{:.1f}", next->distance_m / 1852.0));
+        if (!r.route.empty()) {
+            pen.text(pen.fixed(4.9, -6.4), kHudCapitalPx, next->name);
+        }
     }
 
     const double heading_deg = glm::degrees(r.heading_rad);
@@ -493,9 +540,9 @@ core::Image head_up_display(const CockpitReadings& r, const glm::dvec3& eye_body
             pen.text(top + glm::vec2(0.0F, 21.0F), 14.0F, std::format("{:02}", ((i / 2) % 36 + 36) % 36));
         }
     }
-    if (landing) { // A caret under the tape towards the runway, at the tape's end if it is farther round.
+    if (next) { // A caret under the tape towards it, at the tape's end if it is farther round.
         const double turn_deg =
-            glm::degrees(std::remainder(r.runway->bearing_rad - r.heading_rad, glm::radians(360.0)));
+            glm::degrees(std::remainder(next->bearing_rad - r.heading_rad, glm::radians(360.0)));
         const glm::vec2 tip = pen.fixed(std::clamp(turn_deg, -11.0, 11.0) * kTapeScale, kTapeUpDeg);
         pen.line(tip, tip + glm::vec2(-7.0F, -10.0F));
         pen.line(tip, tip + glm::vec2(7.0F, -10.0F));

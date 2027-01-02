@@ -140,6 +140,35 @@ void graticule(TextCanvas& canvas, const ChartView& view, float capital) {
     }
 }
 
+/// Magenta, as courses are on aeronautical charts. What is flown already is thin.
+void route_line(TextCanvas& canvas, const ChartView& view, const Route& route, std::size_t next,
+                float capital) {
+    constexpr TextColor kCourse{0.72F, 0.02F, 0.52F, 1.0F};
+    glm::vec2 from(view.px_from_map(route.from_km));
+    for (std::size_t i = 0; i < route.points.size(); ++i) {
+        const glm::vec2 to(view.px_from_map(route.points[i].position_km));
+        const float width = (i < next ? 0.12F : 0.26F) * capital;
+        canvas.line(from, to, width + 0.2F * capital, {1.0F, 1.0F, 1.0F, 0.75F});
+        canvas.line(from, to, width, kCourse);
+        from = to;
+    }
+    std::vector<glm::vec2> named;
+    for (std::size_t i = 0; i < route.points.size(); ++i) {
+        const glm::vec2 at(view.px_from_map(route.points[i].position_km));
+        canvas.disc(at, 0.34F * capital, {1.0F, 1.0F, 1.0F, 1.0F});
+        canvas.circle(at, 0.34F * capital, 0.16F * capital, kCourse);
+        const bool crowded = std::ranges::any_of(named, [&](const glm::vec2& other) {
+            return std::abs(other.x - at.x) < 6.0F * capital && std::abs(other.y - at.y) < 1.5F * capital;
+        });
+        // The airfield has its own name there.
+        if (!crowded && i + 1 < route.points.size()) {
+            named.push_back(at);
+            label(canvas, at - glm::vec2(0.0F, 1.3F * capital), 0.7F * capital, route.points[i].name,
+                  kCourse);
+        }
+    }
+}
+
 } // namespace
 
 Side side_of(const world::Airfield& airfield) {
@@ -309,7 +338,7 @@ TextColor ReliefPicture::color_at(const world::MapPositionKm& position) const {
 
 core::Image area_chart(const ReliefPicture& relief, const ChartView& view,
                        const std::vector<world::Airfield>& airfields, std::size_t selected, float capital_px,
-                       const std::optional<ShipMark>& ship) {
+                       const std::optional<ShipMark>& ship, const RouteMark& marked) {
     TextCanvas canvas(view.size_px);
     canvas.paint([&](glm::vec2 px) { return relief.color_at(view.map_from_px(px)); });
     graticule(canvas, view, capital_px);
@@ -374,6 +403,9 @@ core::Image area_chart(const ReliefPicture& relief, const ChartView& view,
         canvas.circle(at, radius, stroke, color);
         canvas.line(at, at + direction(ship->course_rad) * radius * 2.2F, 1.4F * stroke, color);
         label(canvas, at + glm::vec2(0.0F, below), 0.8F * capital_px, "CVN", color);
+    }
+    if (marked.route != nullptr) {
+        route_line(canvas, view, *marked.route, marked.next, capital_px);
     }
     const glm::vec2 corner(view.size_px);
     scale_bar(canvas, {1.0F * capital_px, corner.y - 1.0F * capital_px}, capital_px,

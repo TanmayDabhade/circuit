@@ -127,6 +127,16 @@ RunwaySight carrier_sight(const simulation::AircraftState& state, const glm::dve
     return sight;
 }
 
+std::optional<SteerPoint> steering(const CockpitReadings& readings) {
+    if (readings.next_point < readings.route.size()) {
+        return readings.route[readings.next_point];
+    }
+    if (const auto& runway = readings.runway) {
+        return SteerPoint{"RUNWAY", runway->bearing_rad, runway->distance_m, 0.0};
+    }
+    return std::nullopt;
+}
+
 CockpitReadings cockpit_readings(const simulation::AircraftConfiguration& aircraft,
                                  const simulation::AircraftState& state, const HandPositions& hands,
                                  const aircraft::Loadout& loadout) {

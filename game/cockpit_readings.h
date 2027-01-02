@@ -7,8 +7,11 @@
 #include "simulation/geodesy.h"
 #include "world/carrier.h"
 
+#include <cstddef>
 #include <glm/vec3.hpp>
 #include <optional>
+#include <string_view>
+#include <vector>
 
 namespace circuit::game {
 
@@ -55,6 +58,14 @@ RunwaySight runway_sight(const simulation::AircraftState& state,
 RunwaySight carrier_sight(const simulation::AircraftState& state, const glm::dvec3& hook_end_body_m,
                           const world::CarrierPose& carrier);
 
+/// A point of the route, from the aircraft.
+struct SteerPoint {
+    std::string_view name;    ///< Of a constant.
+    double bearing_rad = 0.0; ///< From north.
+    double distance_m = 0.0;
+    double altitude_ft = 0.0;
+};
+
 /// What the instruments and controls in the cockpit show.
 struct CockpitReadings {
     double airspeed_kt = 0.0; ///< Equivalent airspeed, within 1% of calibrated below 300 kt and 10,000 ft.
@@ -80,6 +91,8 @@ struct CockpitReadings {
     bool armed = false;
     aircraft::Loadout loadout;
     std::optional<RunwaySight> runway; ///< Shown in the air.
+    std::vector<SteerPoint> route;     ///< To the destination; empty without one.
+    std::size_t next_point = 0;        ///< Of the route.
     double gross_weight_lb = 0.0;
 
     // The simulation has no such quantities. These follow the throttle and the altitude.
@@ -89,6 +102,9 @@ struct CockpitReadings {
     double oil_pressure_psi = 0.0;
     double cabin_altitude_ft = 0.0;
 };
+
+/// Where to fly now: the next point of the route, or the runway.
+std::optional<SteerPoint> steering(const CockpitReadings& readings);
 
 CockpitReadings cockpit_readings(const simulation::AircraftConfiguration& aircraft,
                                  const simulation::AircraftState& state, const HandPositions& hands,

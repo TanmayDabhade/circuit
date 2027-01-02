@@ -40,10 +40,8 @@ AirfieldScene::AirfieldScene(rendering::Renderer& renderer, aircraft::AircraftDe
                              const world::Airfield& airport, const FlightStart& start, Flight flight)
     : renderer_(&renderer), definition_(std::move(definition)), terrain_(std::move(terrain)),
       ground_(world::TerrainSurface(*terrain_), track_.pose(0.0)), shown_ship_(ground_.carrier()),
-      landscape_(std::move(landscape)), airfield_(airport), field_(field_frame(airfield_)),
-      anchor_(start.state.position_ecef_m), flight_(std::move(flight)),
-      guide_(definition_.configuration, airfield_.length_m, airfield_.heading_rad, airfield_.elevation_m),
-      tower_(airfield_), levers_(start.levers) {}
+      landscape_(std::move(landscape)), anchor_(start.state.position_ecef_m), flight_(std::move(flight)),
+      navigator_(*terrain_, definition_.configuration, airport), levers_(start.levers) {}
 
 core::Result<AirfieldScene> AirfieldScene::load(rendering::Renderer& renderer,
                                                 const core::ResourceStore& resources, const FlightPlan& plan,
@@ -257,12 +255,13 @@ bool AirfieldScene::near_carrier() const {
     const auto away_m = [&](const world::FieldFrame& from) {
         return glm::length(from.position_to_local(displayed_.position_ecef_m));
     };
-    return !displayed_.on_ground && away_m(shown_ship_.ship) < away_m(field_);
+    return !displayed_.on_ground && away_m(shown_ship_.ship) < away_m(navigator_.field());
 }
 
 void AirfieldScene::refresh_stores() {
     definition_.configuration = aircraft::with_loadout(clean_, loadout_);
     flight_.update_stores(definition_.configuration);
+    navigator_.update_aircraft(definition_.configuration);
     if (stores_) {
         renderer_->remove_ground_mesh(*stores_);
         stores_.reset();
@@ -331,31 +330,14 @@ void AirfieldScene::step(const simulation::AircraftControls& controls, CombatInp
         renderer_->remove_ground_mesh(*missile_);
         missile_.reset();
     }
-    const TowerTraffic pilot = pilot_as_traffic();
-    guide_.update({pilot.position_m, pilot.height_m, glm::length(state.velocity_ecef_m_s),
-                   state.gear_extension, state.on_ground,
-                   simulation::mass_kg(definition_.configuration, state)});
-    tower_.observe(pilot);
-}
-
-TowerTraffic AirfieldScene::as_traffic(const simulation::AircraftState& state) const {
-    const glm::dvec3 local_m = field_.position_to_local(state.position_ecef_m);
-    const glm::dvec3 nose = field_.vector_to_local(state.ecef_from_body * glm::dvec3(0.0, 0.0, -1.0));
-    // Not local_m.y: 10 km away, the ground has dropped 8 m below the plane of the field.
-    const double altitude_m = simulation::geodetic_from_ecef(state.position_ecef_m).height_m;
-    return {{local_m.x, -local_m.z},
-            std::atan2(nose.x, -nose.z),
-            altitude_m - airfield_.elevation_m - definition_.configuration.origin_height_m,
-            state.on_ground};
+    if (!flight_.crash()) {
+        navigator_.update(state);
+    }
+    flight_.set_runway(navigator_.field());
 }
 
 TowerReply AirfieldScene::call_tower(std::span<const simulation::AircraftState> others) {
-    std::vector<TowerTraffic> traffic;
-    traffic.reserve(others.size());
-    for (const simulation::AircraftState& other : others) {
-        traffic.push_back(as_traffic(other));
-    }
-    return tower_.call(pilot_as_traffic(), traffic);
+    return navigator_.call_tower(flight_.simulation().state(), others);
 }
 
 void AirfieldScene::set_ship_time(double seconds) {
@@ -417,7 +399,7 @@ AirfieldScene::Advice AirfieldScene::advice() const {
                               sight.distance_m / 1852.0,
                               std::fmod(glm::degrees(sight.bearing_rad) + 360.0, 360.0))};
     }
-    if (launched_ && near_carrier() && definition_.configuration.hook) {
+    if (launched_ && near_carrier() && definition_.configuration.hook && navigator_.route() == nullptr) {
         constexpr double kClimbOutM = 1000.0;
         const RunwaySight sight =
             carrier_sight(displayed_, definition_.configuration.hook->tip_body_m, shown_ship_);
@@ -428,13 +410,7 @@ AirfieldScene::Advice AirfieldScene::advice() const {
             "Ship {:.1f} NM, bearing {:03.0f}. To land on it: behind it, gear G and hook J down",
             sight.distance_m / 1852.0, std::fmod(glm::degrees(sight.bearing_rad) + 360.0, 360.0))};
     }
-    const TowerTraffic pilot = pilot_as_traffic();
-    const bool off_runway = std::abs(pilot.position_m.x) > airfield_.runway_width_m() / 2.0;
-    if (pilot.on_ground &&
-        (off_runway || !tower_.route().points.empty() || guide_.leg() == CircuitGuide::Leg::kDone)) {
-        return {tower_.taxi_prompt(pilot)};
-    }
-    return {guide_.prompt()};
+    return {navigator_.advice(flight_.simulation().state())};
 }
 
 void AirfieldScene::restart() {
@@ -458,8 +434,8 @@ void AirfieldScene::restart() {
         // The ship sailed on.
         const auto ship = track_.pose(static_cast<double>(ship_steps_) * simulation::kStepSeconds);
         ground_.move_to(ship);
-        if (const auto start = flight_start(start_place_, definition_.configuration, airfield_, field_,
-                                            ground_, &ship, slot_)) {
+        if (const auto start = flight_start(start_place_, definition_.configuration, navigator_.airfield(),
+                                            navigator_.field(), ground_, &ship, slot_)) {
             flight_.restart(start.value());
         } else { // It worked before.
             core::log_warning("{}", start.error().message);
@@ -467,9 +443,8 @@ void AirfieldScene::restart() {
         }
     }
     launched_ = false;
-    guide_ = CircuitGuide(definition_.configuration, airfield_.length_m, airfield_.heading_rad,
-                          airfield_.elevation_m);
-    tower_ = Tower(airfield_);
+    navigator_.restart(flight_.simulation().state());
+    flight_.set_runway(navigator_.field());
     present(1.0);
 }
 
@@ -508,10 +483,7 @@ RunwaySight AirfieldScene::runway_sight() const {
     if (approaching_carrier()) {
         return carrier_sight(displayed_, definition_.configuration.hook->tip_body_m, shown_ship_);
     }
-    const auto threshold = world::geodetic_from_map(
-        world::map_from_field(airfield_, {0.0, -airfield_.length_m / 2.0}), airfield_.elevation_m);
-    return game::runway_sight(displayed_, threshold, airfield_.heading_rad, airfield_.length_m,
-                              airfield_.runway_width_m());
+    return navigator_.runway_sight(displayed_);
 }
 
 void AirfieldScene::set_canopy_glass(bool visible) {
