@@ -16,7 +16,12 @@ nothing: it trusts each player about their own aircraft and their own landings, 
 | `net::Track` | One other aircraft, drawn smoothly from states that come late or never |
 | `net::Invitation` | The code that a friend types or pastes |
 
-None of them opens a socket or reads a clock. Datagrams and times go in, datagrams come out, so tests play whole games through a
+| `net::UdpSocket` | Datagrams of the operating system |
+| `net::RelayHost` | A relay with a socket, on its own thread ([0010](../decisions/0010-multiplayer.md)) |
+| `net::NearbyGames` | Games that announce themselves in the local network, on port 47801 |
+| `game::Multiplayer` | All of it for the game: host, join, leave, who is where |
+
+The first four open no socket and read no clock. Datagrams and times go in, datagrams come out, so tests play whole games through a
 network that loses, delays, doubles and reorders them.
 
 ## Teams
@@ -26,6 +31,20 @@ all or only to the own team; the relay does not send a team's messages to the ot
 
 The relay gives each player a **slot**, the lowest number that nobody else has. Starting places follow from it, so that no two players
 start in the same place (known defect N10).
+
+## In the game
+
+- The ONLINE page of the launch screen has callsign, team, hosting, invitation and roster. Joining leads to the airfield of the first friend
+  on the same side, or away from the other side's fields. Any field can be chosen afterwards.
+- Two players with the same callsign become `VIPER 1` and `VIPER 1 (2)`.
+- Time of day and clouds are the host's. The carrier is in the same place for everybody: the game's clock says how far it has sailed. A
+  player who is near it keeps the ship they see, so after a long pause in loading it can be some metres off.
+- The flight goes on behind the menu.
+- The tower knows the others: it holds a takeoff while somebody is on the runway or on final, and does not give away a taken stand.
+- Traffic is called out when another aircraft will pass within 300 m and 150 m of height in the next 25 s.
+- Names show up to 40 km away.
+
+Options: `--host`, `--join INVITATION`, `--team blue|red`.
 
 ## Invitations
 

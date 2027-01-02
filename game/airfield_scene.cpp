@@ -81,9 +81,12 @@ core::Result<AirfieldScene> AirfieldScene::load(rendering::Renderer& renderer,
     if (!aircraft_bytes) {
         return aircraft_bytes.error();
     }
-    const world::CarrierPose ship = world::CarrierTrack::off_sterling().pose(0.0);
-    const auto start = flight_start(plan.start, definition.value().configuration, plan.airport, field,
-                                    world::CarrierSurface(world::TerrainSurface(*terrain), ship), &ship);
+    const auto ship_steps = static_cast<std::uint64_t>(plan.ship_time_s * simulation::kStepsPerSecond);
+    const world::CarrierPose ship =
+        world::CarrierTrack::off_sterling().pose(static_cast<double>(ship_steps) * simulation::kStepSeconds);
+    const auto start =
+        flight_start(plan.start, definition.value().configuration, plan.airport, field,
+                     world::CarrierSurface(world::TerrainSurface(*terrain), ship), &ship, plan.slot);
     if (!start) {
         return start.error();
     }
@@ -94,6 +97,11 @@ core::Result<AirfieldScene> AirfieldScene::load(rendering::Renderer& renderer,
     AirfieldScene scene(renderer, std::move(definition).value(), std::move(terrain),
                         std::move(landscape).value(), plan.airport, start.value(), std::move(flight).value());
     scene.clean_ = clean;
+    scene.ship_steps_ = scene.first_ship_steps_ = ship_steps;
+    scene.start_place_ = plan.start;
+    scene.slot_ = plan.slot;
+    scene.ground_.move_to(ship);
+    scene.shown_ship_ = ship;
     scene.aircraft_sha256_ = core::sha256_hex(aircraft_bytes.value());
     progress("the aircraft");
     if (const auto loaded = scene.load_models(aircraft_file.parent_path()); !loaded) {
@@ -211,7 +219,7 @@ core::Result<void> AirfieldScene::load_ships(const core::ResourceStore& resource
 
 void AirfieldScene::place_ships(double fraction) {
     // As the aircraft: between the last two steps. Nothing moves before the first and after a crash.
-    const double steps = ship_steps_ == 0 || flight_.crash()
+    const double steps = ship_steps_ == first_ship_steps_ || flight_.crash()
                              ? static_cast<double>(ship_steps_)
                              : static_cast<double>(ship_steps_) - 1.0 + fraction;
     shown_ship_ = track_.pose(steps * simulation::kStepSeconds);
@@ -321,8 +329,7 @@ void AirfieldScene::step(const simulation::AircraftControls& controls, CombatInp
     tower_.observe(pilot);
 }
 
-TowerTraffic AirfieldScene::pilot_as_traffic() const {
-    const simulation::AircraftState& state = flight_.simulation().state();
+TowerTraffic AirfieldScene::as_traffic(const simulation::AircraftState& state) const {
     const glm::dvec3 local_m = field_.position_to_local(state.position_ecef_m);
     const glm::dvec3 nose = field_.vector_to_local(state.ecef_from_body * glm::dvec3(0.0, 0.0, -1.0));
     // Not local_m.y: 10 km away, the ground has dropped 8 m below the plane of the field.
@@ -333,8 +340,25 @@ TowerTraffic AirfieldScene::pilot_as_traffic() const {
             state.on_ground};
 }
 
-TowerReply AirfieldScene::call_tower() {
-    return tower_.call(pilot_as_traffic(), {});
+TowerReply AirfieldScene::call_tower(std::span<const simulation::AircraftState> others) {
+    std::vector<TowerTraffic> traffic;
+    traffic.reserve(others.size());
+    for (const simulation::AircraftState& other : others) {
+        traffic.push_back(as_traffic(other));
+    }
+    return tower_.call(pilot_as_traffic(), traffic);
+}
+
+void AirfieldScene::set_ship_time(double seconds) {
+    constexpr double kMayDifferS = 0.5; // 8 m.
+    constexpr double kNearM = 8'000.0;
+    shared_ship_ = true;
+    const double now_s = static_cast<double>(ship_steps_) * simulation::kStepSeconds;
+    if (std::abs(seconds - now_s) > kMayDifferS && seconds >= 0.0 &&
+        glm::distance(displayed_.position_ecef_m, shown_ship_.ship.position_to_ecef(glm::dvec3(0.0))) >
+            kNearM) {
+        ship_steps_ = static_cast<std::uint64_t>(seconds * simulation::kStepsPerSecond);
+    }
 }
 
 bool AirfieldScene::pull_up() const {
@@ -416,8 +440,23 @@ void AirfieldScene::restart() {
         loadout_ = initial_stores_;
         refresh_stores();
     }
-    flight_.restart();
-    ship_steps_ = 0;
+    if (!shared_ship_) {
+        ship_steps_ = first_ship_steps_;
+        flight_.restart();
+    } else if (start_place_ != StartPlace::kCarrier) {
+        flight_.restart();
+    } else {
+        // The ship sailed on.
+        const auto ship = track_.pose(static_cast<double>(ship_steps_) * simulation::kStepSeconds);
+        ground_.move_to(ship);
+        if (const auto start = flight_start(start_place_, definition_.configuration, airfield_, field_,
+                                            ground_, &ship, slot_)) {
+            flight_.restart(start.value());
+        } else { // It worked before.
+            core::log_warning("{}", start.error().message);
+            flight_.restart();
+        }
+    }
     launched_ = false;
     guide_ = CircuitGuide(definition_.configuration, airfield_.length_m, airfield_.heading_rad,
                           airfield_.elevation_m);

@@ -14,9 +14,23 @@ namespace {
 
 /// From the runway's end to the aircraft: past the runway number.
 constexpr double kPastRunwayEndM = 120.0;
+/// Between the pairs on the runway, and from its centreline. Our widest aircraft spans 13.6 m.
+constexpr double kRunwayRowM = 45.0;
+constexpr double kRunwaySideM = 11.0;
+constexpr glm::dvec3 kAirStepM{60.0, 15.0, 60.0};
 constexpr glm::dvec3 kAirLocalM{0.0, 600.0, 6000.0};
 /// Of the approach speed: fast enough to fly without flaps, slow enough to look around.
 constexpr double kAirSpeedFactor = 1.7;
+
+/// Alone in front, then in pairs: how far back, and on which side.
+struct Row {
+    double number = 0.0;
+    double side = 0.0;
+};
+Row row_of(std::size_t slot) {
+    const std::size_t number = (slot + 1) / 2;
+    return {static_cast<double>(number), slot == 0 ? 0.0 : slot % 2 == 1 ? 1.0 : -1.0};
+}
 
 } // namespace
 
@@ -51,13 +65,14 @@ world::FieldFrame field_frame(const world::Airfield& airport) {
 core::Result<FlightStart> flight_start(StartPlace place, const simulation::AircraftConfiguration& aircraft,
                                        const world::Airfield& airport, const world::FieldFrame& field,
                                        const simulation::SurfaceQuery& ground,
-                                       const world::CarrierPose* carrier) {
+                                       const world::CarrierPose* carrier, std::size_t slot) {
     FlightStart start;
     if (place == StartPlace::kCarrier) {
         if (carrier == nullptr || !aircraft.launch_bar || !aircraft.ground_rig) {
             return core::Error{std::format("The {} cannot start from a catapult", aircraft.name)};
         }
-        const world::carrier::CatapultTrack& track = world::carrier::catapults().front();
+        const auto catapults = world::carrier::catapults();
+        const world::carrier::CatapultTrack& track = catapults[slot % catapults.size()];
         const glm::dvec2 way = glm::normalize(track.to - track.from);
         // The nose wheel stands on the shuttle.
         const simulation::GroundRig& rig = *aircraft.ground_rig;
@@ -69,15 +84,18 @@ core::Result<FlightStart> flight_start(StartPlace place, const simulation::Aircr
         return start;
     }
     start.parallel_m = world::parallel_runway_m(airport);
-    if (place == StartPlace::kRunway) {
+    const Row row = row_of(slot);
+    const world::AirportLayout layout =
+        place == StartPlace::kStand ? world::airport_layout(airport) : world::AirportLayout{};
+    if (place == StartPlace::kRunway || (place == StartPlace::kStand && slot >= layout.stands.size())) {
         const auto position = simulation::geodetic_from_ecef(
-            field.position_to_ecef({0.0, 0.0, airport.length_m / 2.0 - kPastRunwayEndM}));
+            field.position_to_ecef({row.side * kRunwaySideM, 0.0,
+                                    airport.length_m / 2.0 - kPastRunwayEndM - row.number * kRunwayRowM}));
         start.state = simulation::parked_state(aircraft, position, field.heading_rad(), ground);
         return start;
     }
     if (place == StartPlace::kStand) {
-        const world::AirportLayout layout = world::airport_layout(airport);
-        const int stand = layout.stands[layout.stands.size() / 2];
+        const int stand = layout.stands[(layout.stands.size() / 2 + slot) % layout.stands.size()];
         const world::FieldPositionM field_m = layout.nodes[static_cast<std::size_t>(stand)].position_m;
         const auto position =
             simulation::geodetic_from_ecef(field.position_to_ecef({field_m.x, 0.0, -field_m.y}));
@@ -86,7 +104,8 @@ core::Result<FlightStart> flight_start(StartPlace place, const simulation::Aircr
         return start;
     }
     simulation::AircraftState& state = start.state;
-    state.position_ecef_m = field.position_to_ecef(kAirLocalM);
+    state.position_ecef_m = field.position_to_ecef(
+        kAirLocalM + kAirStepM * glm::dvec3(row.side * row.number, row.number, row.number));
     state.fuel_kg = aircraft.fuel_capacity_kg;
     state.gear_extension = aircraft.retractable_gear ? 0.0 : 1.0;
     const auto position = simulation::geodetic_from_ecef(state.position_ecef_m);

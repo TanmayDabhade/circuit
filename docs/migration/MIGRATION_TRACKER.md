@@ -59,7 +59,7 @@ Source: [`game/src`](https://github.com/TanmayDabhade/flightsim/tree/42b3ad228dd
 | Cockpit, movable head | none | Written anew | `game/cockpit*`, `game/pilot_head`; `docs/reference/F16C_COCKPIT.md`. Switches move but have no systems behind them |
 | Weapons and tanks | none | Written anew | `aircraft/stores.*`, `game/store_meshes.*`; `docs/reference/F16C_STORES.md`. They change mass, drag, fuel and limits. Nothing can be released |
 | Head-up display, on-screen text | `hud.rs`, `canvas.rs`, `ui.rs` | Partial | `game/hud`: speed, height, heading, messages, frame times. Letters are our own, in `game/text_canvas`. Flight path and horizon symbols are in the cockpit |
-| Map in flight, other players on it | (new) | Partial | `game/map_tablet`, key M: area chart, airfield diagrams, airfield data. Other players: ready to be drawn, but there is no multiplayer mode |
+| Map in flight, other players on it | (new) | Partial | `game/map_tablet`, key M: area chart, airfield diagrams, airfield data. Other players in the colours of their team |
 | Menu | `menu.rs` | Done | `game/launch_screen` without a world, `game/menu` during a flight. Not usable with a gamepad |
 | Head tracking with headphones | (new) | Built, not tried | `engine/platform/head_tracker`, `game/head_tracking`. macOS 14; nobody has worn it yet |
 | Pilot record and grade | (new) | Done | `game/logbook`. What each grade and level takes is our own choice |
@@ -70,7 +70,7 @@ Source: [`game/src`](https://github.com/TanmayDabhade/flightsim/tree/42b3ad228dd
 | Tower, taxi routes | `game.rs`, `taxi.rs` | Logic done | `game/tower`, `world/taxi_route`; other aircraft are only simulated in tests, the green lights are not drawn |
 | Flight bag, flight plan | `efb.rs`, `plan.rs` | Planned after v0.1.0 | |
 | Challenges and best times | `game.rs` | Planned after v0.1.0 | |
-| Multiplayer | `net/` | Partial | `engine/net`: messages, relay, teams, invitations, smoothing (`docs/reference/MULTIPLAYER.md`). Not connected to the game yet |
+| Multiplayer | `net/` | Partial | `engine/net`, `game/multiplayer` (`docs/reference/MULTIPLAYER.md`), with teams and invitations. Left out: watching others after a crash, test pilots, a server without a window, collisions |
 | Generated world and its 22 airfields | `theater/`, `bases.rs` | Partial | `TerrainFunction` gives heights within 1 cm of the reference, apart from our small hills; `TileSelection` and `build_tile` give the meshes, `TerrainSurface` the same ground to the wheels; `TerrainStreamer` loads them in the background; `Landscape` draws them with all runways, taxiways and aprons. `build_scenery` adds woods, hedges, farms and villages. Rock is missing, and nothing of the scenery can be hit |
 
 ## Deliberate differences

@@ -92,18 +92,21 @@ core::Result<CommandLine> parse_command_line(std::span<const std::string_view> a
             line.show_version = true;
         } else if (option == "--check-resources") {
             line.check_resources = true;
+        } else if (option == "--host") {
+            line.host = true;
         } else if (option == "--headless") {
             line.headless = true;
         } else if (option == "--frames" || option == "--size" || option == "--quality" ||
                    option == "--view" || option == "--screenshot" || option == "--controls" ||
                    option == "--record" || option == "--replay" || option == "--start" ||
                    option == "--time" || option == "--airport" || option == "--loadout" ||
-                   option == "--aircraft") {
+                   option == "--aircraft" || option == "--join" || option == "--team") {
             if (i + 1 == arguments.size()) {
                 return core::Error{std::format("{} needs a value", option)};
             }
             const std::string_view value = arguments[++i];
-            line.skip_menu = line.skip_menu || (option != "--size" && option != "--quality");
+            line.skip_menu = line.skip_menu || (option != "--size" && option != "--quality" &&
+                                                option != "--join" && option != "--team");
             bool valid = true;
             if (option == "--frames") {
                 valid = (line.frames = parse_positive(value)).has_value();
@@ -126,6 +129,11 @@ core::Result<CommandLine> parse_command_line(std::span<const std::string_view> a
                 loadout = value; // Which there are depends on the aircraft.
             } else if (option == "--aircraft") {
                 line.aircraft = value;
+            } else if (option == "--join") {
+                line.join = value;
+            } else if (option == "--team") {
+                valid = value == "blue" || value == "red";
+                line.team = value == "red" ? net::Team::kRed : net::Team::kBlue;
             } else if (option == "--time") {
                 const auto time = parse_time(value);
                 valid = time.has_value();
@@ -158,6 +166,9 @@ core::Result<CommandLine> parse_command_line(std::span<const std::string_view> a
     if (line.replay && (line.record || line.held_controls)) {
         return core::Error{"--replay cannot be combined with --record or --controls"};
     }
+    if ((line.host || line.join) && (line.headless || (line.host && line.join))) {
+        return core::Error{"Use either --host or --join, and with a window"};
+    }
     if (line.headless && !line.frames) {
         line.frames = 10; // Without a window there is no other way to stop.
     }
@@ -167,7 +178,7 @@ core::Result<CommandLine> parse_command_line(std::span<const std::string_view> a
 std::string_view command_line_help() {
     return R"(Usage: Circuit [options]
 
-Without options, or with only --quality and --size, Circuit begins with its launch screen.
+Without options, or with only --quality, --size, --host, --join and --team, Circuit begins with its launch screen.
 
   --quality low|balanced|high   Graphics preset (default: settings file)
   --size WIDTHxHEIGHT           Window size in points, or image size with --headless
@@ -187,6 +198,9 @@ Without options, or with only --quality and --size, Circuit begins with its laun
                                 1=AIM-120C,3=2xGBU-12,5R=SNIPER
   --time HH:MM                  Time of day at the airfield (default 15:10). The sun sets
                                 at 18:00, and it is dark by 19:15
+  --host                        Open a game that friends can join. The ONLINE page shows the invitation
+  --join INVITATION             Join the game of a friend
+  --team blue|red               Whose side to be on (default blue)
   --screenshot FILE.png         Save the final frame; use with --frames or --headless
   --frames N                    Exit after N frames
   --headless                    Render without opening a window
@@ -209,6 +223,9 @@ Flight keys, by position on a US keyboard
   T                             Call the tower
   M                             Map on and off; Shift+M turns its pages. Drag it, zoom with the
                                 wheel, and click an airfield to choose it
+  Enter, Y                      With other players: write to all, or to the own team
+  Tab                           With other players: who is there, while held
+  F5 to F8                      With other players: ready, taking off, on final, good flight
   Backspace                     Start again
   Esc                           Pause and open the menu
 

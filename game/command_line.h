@@ -2,6 +2,7 @@
 
 #include "aircraft/stores.h"
 #include "engine/core/result.h"
+#include "engine/net/protocol.h"
 #include "engine/rendering/graphics_quality.h"
 #include "game/flight_start.h"
 #include "game/local_time.h"
@@ -33,6 +34,9 @@ struct CommandLine {
     std::string aircraft = "f16c";                                           ///< A folder in assets/aircraft.
     aircraft::Loadout loadout = aircraft::loadout_presets().front().loadout; ///< For that aircraft.
     std::string view = "chase";
+    bool host = false;               ///< Open a game for others at once.
+    std::optional<std::string> join; ///< An invitation to another game.
+    net::Team team = net::Team::kBlue;
     std::optional<std::filesystem::path> record;               ///< Save the commands of the flight here.
     std::optional<std::filesystem::path> replay;               ///< Fly the commands saved here.
     std::optional<simulation::AircraftControls> held_controls; ///< Replaces keyboard flight controls.

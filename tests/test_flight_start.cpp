@@ -198,3 +198,20 @@ TEST_CASE("A recording made at another airport is refused", "[game][replay]") {
     CHECK_THAT(refused.error().message, Catch::Matchers::ContainsSubstring("--start runway --airport BSTR"));
     std::filesystem::remove(file);
 }
+
+TEST_CASE("Players start apart from each other", "[start]") {
+    const auto place = GENERATE(game::StartPlace::kRunway, game::StartPlace::kStand, game::StartPlace::kAir);
+    const auto aircraft = configuration("f16c");
+    std::vector<glm::dvec3> places;
+    for (std::size_t slot = 0; slot < 16; ++slot) {
+        const auto start =
+            game::flight_start(place, aircraft, halden(), airfield().frame(), airfield(), nullptr, slot);
+        REQUIRE(start);
+        places.push_back(start.value().state.position_ecef_m);
+        for (std::size_t other = 0; other < slot; ++other) {
+            CAPTURE(slot, other);
+            // The widest aircraft spans 13.6 m.
+            CHECK(glm::distance(places[slot], places[other]) > 20.0);
+        }
+    }
+}
