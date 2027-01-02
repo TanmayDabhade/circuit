@@ -8,6 +8,7 @@
 #include <format>
 #include <glm/trigonometric.hpp>
 #include <numbers>
+#include <string_view>
 #include <variant>
 
 namespace circuit::game {
@@ -49,13 +50,14 @@ double approach_speed_m_s(const simulation::AircraftConfiguration& aircraft, dou
 }
 
 CircuitGuide::CircuitGuide(const simulation::AircraftConfiguration& aircraft, double runway_length_m,
-                           double runway_heading_rad, double elevation_m)
+                           double runway_heading_rad, double elevation_m, CircuitSide side)
     : aircraft_(aircraft), half_runway_m_(runway_length_m / 2.0), runway_heading_rad_(runway_heading_rad),
-      elevation_m_(elevation_m), jet_(std::holds_alternative<simulation::JetParameters>(aircraft.engine)),
+      elevation_m_(elevation_m), right_(side == CircuitSide::kRight),
+      jet_(std::holds_alternative<simulation::JetParameters>(aircraft.engine)),
       retractable_gear_(aircraft.retractable_gear),
       flap_lever_(!aircraft.flaps.automatic && aircraft.flaps.settings.size() > 1),
       // The usual heights: 1,000 ft above the field, 1,500 ft for large and turbine aircraft (FAA AIM 4-3-3).
-      height_m_((jet_ ? 1500.0 : 1000.0) * kFoot) {
+      height_m_((jet_ ? 1500.0 : 1000.0) * kFoot), final_height_m_(usual_final_height_m()) {
     set_approach_speed(aircraft.response.approach_m_s);
 }
 
@@ -67,12 +69,20 @@ void CircuitGuide::set_approach_speed(double approach_m_s) {
     turn_radius_m_ = turn_radius_at(cruise_m_s_);
     width_m_ = 2.0 * turn_radius_m_ + kStraightM;
     // The glide path is met at 60% of that height, from below, after some level flight to line up in.
-    final_m_ = 0.6 * height_m_ / std::tan(glm::radians(world::ApproachGuidance::kGlidePathDeg)) -
+    final_m_ = usual_final_height_m() / std::tan(glm::radians(world::ApproachGuidance::kGlidePathDeg)) -
                world::ApproachGuidance::kAimPointM + kLevelFinalS * approach_m_s;
+}
+
+void CircuitGuide::join(Leg leg, double level_m) {
+    leg_ = leg;
+    final_height_m_ = level_m;
 }
 
 void CircuitGuide::update(const CircuitPosition& now) {
     now_ = now;
+    if (right_) {
+        now_.field_m.x = -now_.field_m.x;
+    }
     if (now.mass_kg > 0.0) {
         set_approach_speed(approach_speed_m_s(aircraft_, now.mass_kg));
     }
@@ -97,7 +107,7 @@ void CircuitGuide::update(const CircuitPosition& now) {
         }
         break;
     case Leg::kCrosswind:
-        if (now.field_m.x < -(width_m_ - turn_radius_m_)) {
+        if (now_.field_m.x < -(width_m_ - turn_radius_m_)) {
             leg_ = Leg::kDownwind;
         }
         break;
@@ -108,13 +118,13 @@ void CircuitGuide::update(const CircuitPosition& now) {
         break;
     case Leg::kBase:
         // From the speed of the moment: whoever has slowed down turns in less room.
-        if (now.field_m.x > -(turn_radius_at(now.speed_m_s) + kRollInS * now.speed_m_s)) {
+        if (now_.field_m.x > -(turn_radius_at(now.speed_m_s) + kRollInS * now.speed_m_s)) {
             leg_ = Leg::kFinal;
         }
         break;
     case Leg::kFinal:
         if (airborne && now.field_m.y > 0.0) {
-            leg_ = Leg::kClimb; // Went around.
+            join(Leg::kClimb); // Went around.
         }
         break;
     }
@@ -126,6 +136,14 @@ double CircuitGuide::glide_path_m() const {
 }
 
 CircuitTarget CircuitGuide::target() const {
+    CircuitTarget aim = target_on_the_left();
+    if (right_) {
+        aim.heading_rad = wrapped(-aim.heading_rad);
+    }
+    return aim;
+}
+
+CircuitTarget CircuitGuide::target_on_the_left() const {
     constexpr double kLeft = 1.5 * std::numbers::pi;
     constexpr double kBack = std::numbers::pi;
     constexpr double kRight = 0.5 * std::numbers::pi;
@@ -144,9 +162,9 @@ CircuitTarget CircuitGuide::target() const {
         return {wrapped(kBack + correction(at.x + width_m_)), height_m_, cruise_m_s_};
     case Leg::kBase:
         return {wrapped(kRight + correction(at.y + half_runway_m_ + final_m_ + turn_radius_m_)),
-                0.6 * height_m_, approach_m_s_};
+                final_height_m_, approach_m_s_};
     case Leg::kFinal:
-        return {wrapped(correction(-at.x)), std::min(glide_path_m(), 0.6 * height_m_), approach_m_s_};
+        return {wrapped(correction(-at.x)), std::min(glide_path_m(), final_height_m_), approach_m_s_};
     case Leg::kRollout:
     case Leg::kDone:
         break;
@@ -164,6 +182,7 @@ std::string CircuitGuide::prompt() const {
     };
     // As the altimeter shows it: above the sea.
     const int height_ft = rounded((aim.height_m + elevation_m_) / kFoot, 50);
+    const std::string_view turn = right_ ? "right" : "left";
     const int speed_kt = rounded(aim.speed_m_s / kKnot, 5);
     switch (leg_) {
     case Leg::kTakeoff:
@@ -175,16 +194,17 @@ std::string CircuitGuide::prompt() const {
         }
         return std::format("Climb straight ahead, heading {}, to {} ft", heading(), height_ft);
     case Leg::kCrosswind:
-        return std::format("Turn left to heading {}, level at {} ft, {} kt", heading(), height_ft, speed_kt);
+        return std::format("Turn {} to heading {}, level at {} ft, {} kt", turn, heading(), height_ft,
+                           speed_kt);
     case Leg::kDownwind:
         if (now_.field_m.y < -half_runway_m_ && retractable_gear_ && now_.gear_extension < 1.0) {
             return "Lower the gear with G";
         }
-        return std::format("Fly heading {} at {} ft, {} kt, the runway on your left", heading(), height_ft,
-                           speed_kt);
+        return std::format("Fly heading {} at {} ft, {} kt, the runway on your {}", heading(), height_ft,
+                           speed_kt, turn);
     case Leg::kBase:
-        return std::format("Turn left to heading {}, descend to {} ft, slow to {} kt{}", heading(), height_ft,
-                           speed_kt, flap_lever_ ? ", flaps down with ]" : "");
+        return std::format("Turn {} to heading {}, descend to {} ft, slow to {} kt{}", turn, heading(),
+                           height_ft, speed_kt, flap_lever_ ? ", flaps down with ]" : "");
     case Leg::kFinal: {
         if (retractable_gear_ && now_.gear_extension < 1.0) {
             return "Lower the gear with G";
@@ -200,9 +220,10 @@ std::string CircuitGuide::prompt() const {
                                                  : "on the glide path";
         // Half a degree, seen from the middle of the runway, but never beside the runway.
         const double beside_m = std::clamp(-now_.field_m.y * std::tan(glm::radians(0.5)), 12.0, 60.0);
-        const std::string_view side = now_.field_m.x > beside_m    ? "go left"
-                                      : now_.field_m.x < -beside_m ? "go right"
-                                                                   : "lined up";
+        const double right_m = right_ ? -now_.field_m.x : now_.field_m.x;
+        const std::string_view side = right_m > beside_m    ? "go left"
+                                      : right_m < -beside_m ? "go right"
+                                                            : "lined up";
         return std::format("Land: heading {}, {} kt, {}, {}", heading(), speed_kt, side, height);
     }
     case Leg::kRollout:

@@ -308,6 +308,28 @@ void TextCanvas::write(glm::vec2 left_top_px, float capital_px, std::string_view
     }
 }
 
+std::optional<std::pair<glm::vec2, glm::vec2>> inside_circle(glm::vec2 from, glm::vec2 to, float radius) {
+    const glm::vec2 way = to - from;
+    const float a = glm::dot(way, way);
+    if (a == 0.0F) {
+        return std::nullopt;
+    }
+    // Where |from + t * way| is the radius.
+    const float b = glm::dot(from, way) / a;
+    const float c = (glm::dot(from, from) - radius * radius) / a;
+    const float root = b * b - c;
+    if (root <= 0.0F) {
+        return std::nullopt;
+    }
+    const float half = std::sqrt(root);
+    const float enters = std::max(-b - half, 0.0F);
+    const float leaves = std::min(-b + half, 1.0F);
+    if (enters >= leaves) {
+        return std::nullopt;
+    }
+    return std::pair{from + enters * way, from + leaves * way};
+}
+
 float text_width_px(std::string_view text, float capital_px) {
     return core::text_width(text) * capital_px;
 }

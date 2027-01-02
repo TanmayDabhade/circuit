@@ -25,6 +25,8 @@ public:
 
     void show_combat(const AirfieldScene& scene, const rendering::CameraView& camera, bool enabled);
     void show_readout(const Instruments& now);
+    /// The round map, in place of the readout. Nothing brings the readout back.
+    void show_radar(std::optional<core::Image> image);
     /// Empty hides it.
     void show_message(std::string_view message, bool urgent);
     /// Nothing hides them.
@@ -39,6 +41,7 @@ private:
     rendering::Renderer* renderer_;
     glm::uvec2 window_px_{0};
     std::optional<Instruments> readout_;
+    std::optional<core::Image> radar_;
     std::string message_;
     bool urgent_ = false;
     std::optional<FrameStatistics::Summary> statistics_;
@@ -50,6 +53,7 @@ private:
     rendering::OverlayId menu_overlay_{};
     bool menu_shown_ = false;
     bool readout_changed_ = false;
+    bool radar_changed_ = false;
     bool message_changed_ = false;
     bool statistics_changed_ = false;
 };

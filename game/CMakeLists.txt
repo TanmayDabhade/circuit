@@ -44,11 +44,14 @@ add_library(circuit_game_logic STATIC
     multiplayer.cpp
     online_view.cpp
     text_entry.cpp
+    navigator.cpp
     orbit_camera.cpp
     panel.cpp
     head_tracking.cpp
     pilot_head.cpp
+    radar_circle.cpp
     render_anchor.cpp
+    route.cpp
     settings.cpp
     chart.cpp
     airfield_photo.cpp

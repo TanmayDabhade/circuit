@@ -18,6 +18,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions fol
   calls), the roster with the best landings (Tab), and a tower that knows about them. Players cannot collide with or hit each other.
 - Invitations work over the internet where the host's router opens a port when asked, by UPnP or NAT-PMP. For others there is
   `--public-address`.
+- Fly to any airfield. Click it on the map (M), then **SET DEST**. The game suggests a route: into the traffic pattern at 45 degrees from
+  the side it lies on, or straight in when the jet already comes from there, high enough over the hills. Change it with **PATTERN** and
+  **STRAIGHT IN**. The route is on the map, on the navigation displays and the head-up display of all five jets, and in the line at
+  the top, which goes on to guide the landing there. The tower and the logbook follow to the new airfield.
+- A round map at the upper left, with the heading up: compass, airfields, other aircraft, the ship and the route, and below it speed,
+  altitude and the way to the next point. N changes its range from 5 to 80 miles, or puts it away.
 - Three destroyers and a cruiser sail with the carrier. One follows behind as the plane guard. They are solid, so keep clear of them.
 - Grades for landings on the carrier, on the scale of the Navy: perfect, OK, fair, bolter and no grade, by wire, sink and line. The
   screen and the logbook name the grade; before, a good trap scored like a bad landing.

@@ -78,6 +78,9 @@ public:
         bool crashed = false;
         std::optional<Landing> landing;
     };
+    /// Where the next landing would be.
+    void set_airport(const std::string& airport) { airport_ = airport; }
+
     /// After every step of the simulation. True if there is something worth saving at once.
     bool step(const Moment& now, double step_s);
 
