@@ -9,6 +9,7 @@
 #include <bit>
 #include <chrono>
 #include <cmath>
+#include <cstddef>
 #include <cstdint>
 #include <filament-iblprefilter/IBLPrefilterContext.h>
 #include <filament/Camera.h>
@@ -218,6 +219,26 @@ unsigned cloud_scale(GraphicsQuality quality) {
     return quality == GraphicsQuality::kLow ? 4 : quality == GraphicsQuality::kHigh ? 2 : 3;
 }
 
+/// The order in which things that one sees through are drawn. All others have Filament's default, 4, the
+/// clouds too, and go from far to near.
+constexpr std::uint8_t kBehindClouds = 3;
+constexpr std::uint8_t kBeforeClouds = 5;
+constexpr std::uint8_t kGlass = 6;    ///< Of aircraft.
+constexpr std::uint8_t kPictures = 7; ///< On displays, the nearest of all to the pilot.
+
+/// Something that changes from frame to frame. Its buffers grow as needed.
+struct Effect {
+    explicit Effect(Engine& engine) : entity(engine) {}
+
+    std::size_t material = 0;
+    std::size_t vertex_room = 0;
+    std::size_t index_room = 0;
+    FilamentPtr<filament::VertexBuffer> vertices;
+    FilamentPtr<filament::IndexBuffer> indices;
+    ScopedEntity entity;
+    bool visible = false;
+};
+
 /// Something flat that shows clouds.
 struct CloudSheet {
     explicit CloudSheet(Engine& engine) : entity(engine) {}
@@ -296,6 +317,7 @@ struct Renderer::Impl {
     float haze_cd_m2 = 0.0F; ///< What 1 in the texture of the haze stands for.
     std::map<std::size_t, GroundMesh> ground_meshes;
     std::size_t next_ground_mesh = 0;
+    std::vector<Effect> effects;
 
     ScopedEntity overlay_camera_entity;
     filament::Camera* overlay_camera = nullptr;           ///< In pixels from the top left.
@@ -326,6 +348,8 @@ struct Renderer::Impl {
     void update_bones();
     /// After a change of the sun.
     void light_clouds();
+    /// Gives a material the light that falls on mist, if it asks for it.
+    void light_mist(filament::MaterialInstance& material) const;
     void render_views();
     void expose() { camera->setExposure(kAperture, shutter_s * light_transmission, sensitivity); }
     bool begin_frame() { return renderer->beginFrame(swap_chain.get()); }
@@ -910,7 +934,20 @@ void Renderer::set_cloud_origin(const glm::dvec2& east_south_m) {
     }
 }
 
+void Renderer::Impl::light_mist(filament::MaterialInstance& material) const {
+    if (!material.getMaterial()->hasParameter("skylight")) {
+        return;
+    }
+    const auto to = [](const glm::vec3& v) { return fm::float3(v.x, v.y, v.z); };
+    material.setParameter("toSun", to(to_sun.value_or(glm::vec3(0.0F, 1.0F, 0.0F))));
+    material.setParameter("sunlight", to(sunlight_lux));
+    material.setParameter("skylight", to(mean_sky_cd_m2));
+}
+
 void Renderer::Impl::light_clouds() {
+    for (const LoadedMaterial& material : materials) {
+        light_mist(*material.instance);
+    }
     if (!clouds || !haze) {
         return;
     }
@@ -985,6 +1022,7 @@ core::Result<MaterialId> Renderer::load_material(const std::filesystem::path& fi
         loaded.textures.push_back(std::move(texture));
     }
     r.set_cloud_shadow(*loaded.instance);
+    r.light_mist(*loaded.instance);
     r.materials.push_back(std::move(loaded));
     return MaterialId{r.materials.size() - 1};
 }
@@ -1072,6 +1110,8 @@ core::Result<GroundMeshId> Renderer::add_ground_mesh(const core::MeshData& mesh,
         .material(0, r.materials.at(material.index).instance.get())
         .castShadows(casts_shadow)
         .receiveShadows(true)
+        .priority(r.materials.at(material.index).material->hasParameter("picture") ? kPictures
+                                                                                   : std::uint8_t{4})
         // The ground is what clouds shade, and what hides clouds behind it.
         .layerMask(0xFF,
                    r.materials.at(material.index).material->hasParameter("cloudMap") ? 1U | kGroundLayer : 1U)
@@ -1105,6 +1145,78 @@ void Renderer::set_ground_visible(GroundMeshId mesh, bool visible) {
 void Renderer::remove_ground_mesh(GroundMeshId mesh) {
     impl_->scene->remove(impl_->ground_meshes.at(mesh.number).entity.get());
     impl_->ground_meshes.erase(mesh.number);
+}
+
+EffectId Renderer::add_effect(MaterialId material) {
+    Effect effect(*impl_->engine);
+    effect.material = material.index;
+    impl_->effects.push_back(std::move(effect));
+    return EffectId{impl_->effects.size() - 1};
+}
+
+void Renderer::set_effect(EffectId id, const EffectMesh& mesh, bool behind_clouds) {
+    Impl& r = *impl_;
+    Engine& engine = *r.engine;
+    Effect& effect = r.effects.at(id.index);
+    const auto show = [&](bool visible) {
+        if (effect.visible == visible) {
+            return;
+        }
+        effect.visible = visible;
+        if (visible) {
+            r.scene->addEntity(effect.entity.get());
+        } else {
+            r.scene->remove(effect.entity.get());
+        }
+    };
+    if (mesh.indices.empty()) {
+        show(false);
+        return;
+    }
+    using filament::IndexBuffer;
+    using filament::RenderableManager;
+    using filament::VertexAttribute;
+    using filament::VertexBuffer;
+    RenderableManager& renderables = engine.getRenderableManager();
+    if (mesh.vertices.size() > effect.vertex_room || mesh.indices.size() > effect.index_room) {
+        show(false);
+        renderables.destroy(effect.entity.get()); // Before the buffers it uses.
+        effect.vertex_room = std::max(mesh.vertices.size(), 2 * effect.vertex_room);
+        effect.index_room = std::max(mesh.indices.size(), 2 * effect.index_room);
+        constexpr auto kStride = static_cast<std::uint8_t>(sizeof(EffectVertex));
+        constexpr auto kFour = VertexBuffer::AttributeType::FLOAT4;
+        effect.vertices =
+            own(engine,
+                VertexBuffer::Builder()
+                    .vertexCount(static_cast<std::uint32_t>(effect.vertex_room))
+                    .bufferCount(1)
+                    .attribute(VertexAttribute::POSITION, 0, VertexBuffer::AttributeType::FLOAT3, 0, kStride)
+                    .attribute(VertexAttribute::CUSTOM0, 0, kFour, offsetof(EffectVertex, a), kStride)
+                    .attribute(VertexAttribute::CUSTOM1, 0, kFour, offsetof(EffectVertex, b), kStride)
+                    .attribute(VertexAttribute::CUSTOM2, 0, kFour, offsetof(EffectVertex, c), kStride)
+                    .attribute(VertexAttribute::CUSTOM3, 0, kFour, offsetof(EffectVertex, d), kStride)
+                    .build(engine));
+        effect.indices = own(engine, IndexBuffer::Builder()
+                                         .indexCount(static_cast<std::uint32_t>(effect.index_room))
+                                         .bufferType(IndexBuffer::IndexType::UINT)
+                                         .build(engine));
+        RenderableManager::Builder(1)
+            .boundingBox({{0.0F, 0.0F, 0.0F}, {1.0F, 1.0F, 1.0F}})
+            .geometry(0, RenderableManager::PrimitiveType::TRIANGLES, effect.vertices.get(),
+                      effect.indices.get())
+            .material(0, r.materials.at(effect.material).instance.get())
+            .castShadows(false)
+            .receiveShadows(false)
+            .culling(false)
+            .build(engine, effect.entity.get());
+    }
+    effect.vertices->setBufferAt(engine, 0, buffer_from<VertexBuffer::BufferDescriptor>(mesh.vertices));
+    effect.indices->setBuffer(engine, buffer_from<IndexBuffer::BufferDescriptor>(mesh.indices));
+    const auto instance = renderables.getInstance(effect.entity.get());
+    renderables.setGeometryAt(instance, 0, RenderableManager::PrimitiveType::TRIANGLES, effect.vertices.get(),
+                              effect.indices.get(), 0, mesh.indices.size());
+    renderables.setPriority(instance, behind_clouds ? kBehindClouds : kBeforeClouds);
+    show(true);
 }
 
 core::Result<ModelId> Renderer::load_model(const std::filesystem::path& file) {
@@ -1155,6 +1267,17 @@ core::Result<ModelId> Renderer::load_model(const std::filesystem::path& file) {
     }
     asset->getInstance()->getAnimator(); // Creates the skinning state while the source data is available.
     asset->releaseSourceData();
+    filament::RenderableManager& renderables = r.engine->getRenderableManager();
+    for (std::size_t i = 0; i < asset->getRenderableEntityCount(); ++i) {
+        const auto instance = renderables.getInstance(asset->getRenderableEntities()[i]);
+        bool all_glass = true;
+        for (std::size_t part = 0; part < renderables.getPrimitiveCount(instance); ++part) {
+            all_glass = all_glass && is_glass(*renderables.getMaterialInstanceAt(instance, part));
+        }
+        if (all_glass) {
+            renderables.setPriority(instance, kGlass);
+        }
+    }
     r.scene->addEntities(asset->getEntities(), asset->getEntityCount());
     core::log_info("Loaded {}: {} drawable parts", core::to_utf8(file.filename()),
                    asset->getRenderableEntityCount());

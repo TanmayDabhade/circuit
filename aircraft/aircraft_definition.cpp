@@ -292,6 +292,28 @@ core::Result<AircraftDefinition> read_definition(const core::KeyValueFile& file,
                 model.bays.push_back(std::move(part));
             }
         }
+        if (read.contains("nozzle.exit_m")) {
+            Nozzle nozzle;
+            nozzle.exit_m = read.vector("nozzle.exit_m");
+            nozzle.half_width_m = read.number("nozzle.half_width_m", 0.01, 5.0);
+            nozzle.half_height_m = read.number("nozzle.half_height_m", 0.01, 5.0);
+            model.nozzle = nozzle;
+        }
+        if (read.contains("wing.root_front_m")) {
+            WingOutline wing;
+            wing.root_front_m = read.vector("wing.root_front_m");
+            wing.root_back_m = read.vector("wing.root_back_m");
+            wing.tip_front_m = read.vector("wing.tip_front_m");
+            wing.tip_back_m = read.vector("wing.tip_back_m");
+            if (read.contains("wing.strake_m")) {
+                wing.strake_m = read.vector("wing.strake_m");
+            }
+            if (wing.tip_front_m.x <= wing.root_front_m.x || wing.root_back_m.z <= wing.root_front_m.z ||
+                wing.tip_back_m.z <= wing.tip_front_m.z) {
+                read.fail("the outline of the right wing must go outwards and backwards");
+            }
+            model.wing = wing;
+        }
     }
     if (auto error = read.finish()) {
         return core::Error{std::format("Aircraft definition {}: {}", name, error->message)};

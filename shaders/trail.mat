@@ -1,0 +1,91 @@
+// A piece of a trail of mist or smoke, drawn on the far sides of a box around it so that one can fly through it.
+// Across, the density falls like a bell: this adds it up along the line of sight exactly, so pieces
+// join without a seam from every side. Made by game/air_trail.cpp.
+material {
+    name : trail,
+    apiLevel : 2,
+    shadingModel : unlit,
+    blending : transparent,
+    culling : front,
+    depthWrite : false,
+    requires : [ custom0, custom1, custom2, custom3 ],
+    variables : [
+        { name : start, precision : high }, // From the eye, and the radius there.
+        { name : finish, precision : high },
+        { name : amounts, precision : high }, // Density at both ends per metre, and the distance along the trail.
+        look // Colour, and how ragged it is.
+    ],
+    parameters : [
+        { type : float3, name : toSun },
+        { type : float3, name : sunlight },
+        { type : float3, name : skylight }
+    ]
+}
+
+vertex {
+    void materialVertex(inout MaterialVertexInputs material) {
+        highp vec3 eye = getWorldCameraPosition();
+        material.start = vec4((getWorldFromModelMatrix() * vec4(getCustom0().xyz, 1.0)).xyz - eye, getCustom0().w);
+        material.finish = vec4((getWorldFromModelMatrix() * vec4(getCustom1().xyz, 1.0)).xyz - eye, getCustom1().w);
+        material.amounts = getCustom2();
+        material.look = getCustom3();
+    }
+}
+
+fragment {
+#define MIST_LIGHT
+#include "mist.glsl"
+
+    float error_function(float x) { // Within 0.0005: Abramowitz and Stegun 7.1.27.
+        float a = abs(x);
+        float d = 1.0 + a * (0.278393 + a * (0.230389 + a * (0.000972 + a * 0.078108)));
+        d *= d;
+        return sign(x) * (1.0 - 1.0 / (d * d));
+    }
+
+    void material(inout MaterialInputs material) {
+        prepareMaterial(material);
+        highp vec3 ray = normalize(getWorldPosition() - getWorldCameraPosition());
+        highp vec3 start = variable_start.xyz;
+        highp vec3 axis = variable_finish.xyz - start;
+        highp float length_m = length(axis);
+        axis /= length_m;
+        // Where the ray passes the axis.
+        float cosine = dot(ray, axis);
+        float sine2 = max(1.0 - cosine * cosine, 1e-6);
+        float sine = sqrt(sine2);
+        highp float passes = (dot(start, ray) - dot(start, axis) * cosine) / sine2;
+        highp vec3 off = ray * passes - start;
+        highp float at = dot(off, axis);
+        float away = length(off - axis * at);
+        // The part of the ray between the two ends, in front of the eye.
+        highp float from = -1e9;
+        highp float to = 1e9;
+        if (abs(cosine) > 1e-4) {
+            highp float one = dot(start, axis) / cosine;
+            highp float other = one + length_m / cosine;
+            from = min(one, other);
+            to = max(one, other);
+        } else if (at < 0.0 || at > length_m) {
+            to = -1e9;
+        }
+        from = max(from, 0.0);
+        float share = clamp((clamp(passes, from, max(from, to)) * cosine - dot(start, axis)) / length_m, 0.0, 1.0);
+        float radius = mix(variable_start.w, variable_finish.w, share);
+        float density = mix(variable_amounts.x, variable_amounts.y, share);
+        float scale = sine / radius;
+        float depth = to <= from ? 0.0
+            : density * exp(-away * away / (radius * radius)) * 0.886227 / scale *
+              (error_function(clamp((to - passes) * scale, -9.0, 9.0)) - error_function(clamp((from - passes) * scale, -9.0, 9.0)));
+        // Billows, a few radii long, that stay in the air.
+        highp float along = mix(variable_amounts.z, variable_amounts.w, share);
+        vec3 side = (off - axis * at) / radius;
+        float size = max(radius, 0.25);
+        float ragged = noise3(vec3(side.xy * 1.3 + side.z, along / (1.6 * size))) * 0.65 +
+                       noise3(vec3(side.yz * 2.9 - side.x, along / (0.6 * size))) * 0.35;
+        depth *= mix(1.0, 0.3 + 1.4 * smoothstep(0.15, 0.75, ragged), variable_look.a);
+        float alpha = 1.0 - exp(-depth);
+        vec3 light = mist_light(dot(ray, materialParams.toSun)) * variable_look.rgb;
+        material.baseColor = vec4(light * alpha, alpha);
+    }
+}

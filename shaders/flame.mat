@@ -1,0 +1,104 @@
+// The flame of an afterburner, and the glow inside the nozzle without one. Marched through a box behind the nozzle in
+// the axes of the aircraft; made by game/air_effects.cpp. It adds its own light and hides nothing.
+material {
+    name : flame,
+    apiLevel : 2,
+    shadingModel : unlit,
+    blending : add,
+    culling : back,
+    depthWrite : false,
+    requires : [ custom0, custom1, custom2, custom3 ],
+    variables : [
+        { name : place, precision : high }, // In metres from the middle of the exit, z to the rear; flame 0 to 1.
+        { name : ray, precision : high },   // From the eye, in the same axes, not of unit length.
+        size,                               // Half the width and height of the nozzle, length of the flame, glow.
+        { name : clock, precision : high }
+    ]
+}
+
+vertex {
+#include "mist.glsl"
+
+    void materialVertex(inout MaterialVertexInputs material) {
+        material.place = getCustom0();
+        material.ray = vec4(turn_back(getCustom1(), material.worldPosition.xyz - getWorldCameraPosition()), 0.0);
+        material.size = getCustom2();
+        material.clock = getCustom3();
+    }
+}
+
+fragment {
+#include "mist.glsl"
+
+    void material(inout MaterialInputs material) {
+        prepareMaterial(material);
+        float flame = variable_place.w;
+        float glow = variable_size.w;
+        vec2 opening = variable_size.xy;
+        float size = sqrt(opening.x * opening.y);
+        // In units of the nozzle's radius.
+        highp vec3 p = vec3(variable_place.xy / opening, variable_place.z / size);
+        highp vec3 ray = vec3(variable_ray.xy / opening, variable_ray.z / size);
+        ray = normalize(ray);
+        float reach = variable_size.z / size;
+        // To the far side of a cylinder that holds all of it.
+        float a = max(dot(ray.xy, ray.xy), 1e-5);
+        float b = dot(p.xy, ray.xy);
+        float c = dot(p.xy, p.xy) - 2.6;
+        float inside = b * b - a * c;
+        if (inside <= 0.0) {
+            material.baseColor = vec4(0.0);
+            return;
+        }
+        highp float from = max((-b - sqrt(inside)) / a, 0.0);
+        highp float to = (-b + sqrt(inside)) / a;
+        if (abs(ray.z) > 1e-4) {
+            highp float front = (-1.0 - p.z) / ray.z;
+            highp float back = (reach - p.z) / ray.z;
+            from = max(from, min(front, back));
+            to = min(to, max(front, back));
+        }
+        if (to <= from) {
+            material.baseColor = vec4(0.0);
+            return;
+        }
+        const int kSteps = 30;
+        highp float stride = (to - from) / float(kSteps);
+        highp float t = from + stride * fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+        float core = 0.0;
+        float edge = 0.0;
+        float hot = 0.0;
+        for (int i = 0; i < kSteps; ++i, t += stride) {
+            highp vec3 q = p + ray * t;
+            float along = clamp(q.z / reach, 0.0, 1.0);
+            // It shivers while it rushes past, more so far from the nozzle.
+            float shiver = noise3(vec3(q.xy * 1.1, q.z * 0.45 - variable_clock.x * 24.0)) - 0.5;
+            float r = length(q.xy) * (1.0 + 0.5 * shiver * along);
+            float wide = mix(0.92, 0.42, along);
+            // Cells of the jet whose pressure swings about that outside, each 2.4 radii long: bright diamonds.
+            float cell = q.z / 2.4 - 0.45;
+            float in_cell = abs(fract(cell) - 0.5) * 2.0;
+            float diamond = smoothstep(0.85, 0.1, in_cell * 0.75 + r * 1.25) * smoothstep(0.0, 0.4, q.z) * exp(-2.0 * along) * (1.0 - along);
+            float fades = (1.0 - along) * (1.0 - along) * (1.0 - along) * smoothstep(-0.6, 0.3, q.z);
+            core += fades * exp(-3.0 * r * r / (wide * wide)) * (1.0 + 0.5 * shiver);
+            edge += fades * exp(-10.0 * (r - wide) * (r - wide)) * exp(-5.0 * along);
+            hot += diamond;
+        }
+        float depth = stride;
+        // cd/m2 for each radius of path. Estimated so that by day one sees through it, as in photographs.
+        vec3 light = flame * depth * (core * vec3(15000.0, 6000.0, 1900.0) + edge * vec3(700.0, 800.0, 2600.0) +
+                                      hot * vec3(11000.0, 7600.0, 4600.0));
+        // The hot parts inside the nozzle: a disc that only shows from behind.
+        if (ray.z < -1e-3) {
+            highp vec3 q = p + ray * ((-0.9 - p.z) / ray.z);
+            float disc = smoothstep(0.95, 0.35, length(q.xy));
+            light += disc * (glow * vec3(900.0, 170.0, 30.0) + flame * vec3(26000.0, 15000.0, 7500.0));
+        }
+        // At noon the exposure is 4.2e-5. At night it is thousands of times that, but eye and camera get used to the
+        // flame too, and it keeps its colour.
+        vec3 shown = light * 4.2e-5 * pow(getExposure() / 4.2e-5, 0.22);
+        float brightest = max(max(shown.r, shown.g), max(shown.b, 1e-6));
+        shown *= (1.0 - exp(-brightest)) / brightest;
+        material.baseColor = vec4(shown * 1.3, 1.0);
+    }
+}

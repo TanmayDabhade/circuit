@@ -16,6 +16,7 @@ specifications are in `docs/specifications/`.
 | `F16C_MODEL.md` | Joints, hinges, gear poses and materials of the aircraft model |
 | `F16C_COCKPIT.md` | Sizes, places and movements in the cockpit, with sources |
 | `F16C_STORES.md` | Missiles, bombs, tanks and pods: stations, weights, drag and shapes, with sources |
+| `AIR_EFFECTS.md` | Flames, vortices, mist, contrails and smoke: when they show, with sources and estimates |
 | `AIRCRAFT_CARRIER.md` | The ship: size, deck, wires, landing light and needles, with sources and estimates |
 | `SPEED_BRAKE_AND_HOOK.md` | Speed brakes, arresting hooks and cables, with sources and estimates |
 | `KNOWN_DEFECTS.md` | Twenty defects, with input, remedy and regression test |
