@@ -22,8 +22,7 @@ struct AirShow {
     double glow = 0.0;       ///< Inside the nozzle.
     double vortex = 0.0;     ///< Mist in the cores of the vortices from the wing tips.
     double wing_mist = 0.0;  ///< Over the wings.
-    double shock_cone = 0.0; ///< Mist behind the nose from just below the speed of sound on.
-    double mach = 0.0;
+    double shock_cone = 0.0; ///< Mist behind the nose close to the speed of sound.
     bool contrail = false;
 };
 
@@ -65,7 +64,8 @@ private:
         AirShow show;
         std::vector<Trail> vortices;
         std::vector<Trail> contrails;
-        bool seen = true; ///< In the last update().
+        double cone_s = 0.0; ///< Since the cone of mist formed.
+        bool seen = true;    ///< In the last update().
     };
     double now_s_ = 0.0;
     std::map<int, Wake> wakes_;

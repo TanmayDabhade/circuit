@@ -130,7 +130,7 @@ Version 0.0.1 is not tagged or released. It waits for validation on Windows.
 
 ### Changed
 
-- The cone of mist stays while a jet is supersonic and leans back with speed. Before, it was gone above Mach 1.14 and high up.
+- The cone of mist flashes up as a jet passes the speed of sound and is gone a few seconds later.
 - The flame and the glow of the F-22A turn with its nozzles.
 - Thrust vectoring of the F-22A acts on the flight. Slow and with the throttle forward, pull the stick all the way back: the nose comes up to 60
   degrees of angle of attack and stays under control, while the speed falls. It also pitches faster. Flights recorded before must be recorded again.

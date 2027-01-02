@@ -117,7 +117,7 @@ TEST_CASE("Mist over the wings comes with hard turns in moist air", "[air]") {
     CHECK(at(4.0, CloudCover::kScattered).vortex > at(4.0, CloudCover::kScattered).wing_mist);
 }
 
-TEST_CASE("The cone of mist comes at the speed of sound and stays above it", "[air]") {
+TEST_CASE("The cone of mist belongs to the speed of sound", "[air]") {
     const auto f18 = jet("f18c");
     const auto at = [&](double mach, double height_m) {
         const MoistAir air = game::moist_air(height_m, game::cloud_layer(CloudCover::kScattered));
@@ -129,13 +129,32 @@ TEST_CASE("The cone of mist comes at the speed of sound and stays above it", "[a
     };
     CHECK(at(0.85, 300.0) == 0.0);
     CHECK(at(1.0, 300.0) > 0.5);
-    CHECK(at(1.0, 11'000.0) < 0.05); // There is no water to speak of.
-    for (double mach = 1.06; mach < 2.1; mach += 0.05) {
-        for (const double height_m : {300.0, 5000.0, 11'000.0, 15'000.0}) {
-            INFO("Mach " << mach << " at " << height_m << " m");
-            CHECK(at(mach, height_m) > 0.4);
-        }
+    CHECK(at(1.0, 11'000.0) < 0.05);                   // There is no water to speak of.
+    for (const double mach : {1.13, 1.18, 1.5, 2.0}) { // 757 kt at 12,800 ft is Mach 1.18.
+        CHECK(at(mach, 300.0) == 0.0);
+        CHECK(at(mach, 3900.0) == 0.0);
     }
+}
+
+TEST_CASE("The cone of mist comes and goes", "[air]") {
+    const auto f22 = jet("f22a");
+    auto state = flying(f22, 300.0, 340.0, 1.19, 1.0, 24'000.0);
+    const std::vector<AirEffects::Jet> jets{{1, &state, &f22.configuration, &f22.model}};
+    const auto clouds = game::cloud_layer(CloudCover::kScattered);
+    AirEffects effects;
+    const auto after = [&](double seconds) {
+        for (int i = 0; i < static_cast<int>(seconds * 60.0); ++i) {
+            effects.update(1.0 / 60.0, jets, std::nullopt, clouds);
+        }
+        return effects.show(1).shock_cone;
+    };
+    const glm::dvec3 at_mach_1 = state.velocity_ecef_m_s;
+    CHECK(after(1.5) > 0.5);
+    CHECK(after(5.0) < 0.01); // The speed has not changed.
+    state.velocity_ecef_m_s = 1.4 * at_mach_1;
+    CHECK(after(2.0) == 0.0);
+    state.velocity_ecef_m_s = at_mach_1; // Slowing down through it shows it again.
+    CHECK(after(1.5) > 0.5);
 }
 
 TEST_CASE("The flame follows a nozzle that steers", "[air]") {
