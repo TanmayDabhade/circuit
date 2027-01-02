@@ -47,3 +47,28 @@ TEST_CASE("Spoken clearances, lock tones and terrain alerts mix at game volume",
     CHECK_FALSE(audible(hear()));
 }
 } // namespace
+
+TEST_CASE("Bomb release is heard once and never deferred past mute or pull up", "[sound][combat]") {
+    using namespace circuit::game;
+    Callouts calls;
+    REQUIRE(calls.load(std::filesystem::path(CIRCUIT_SOURCE_DIR) / "assets/audio"));
+    const auto audible = [&] {
+        std::vector<float> buffer(96000);
+        calls.mix(buffer);
+        return std::ranges::any_of(buffer, [](float v) { return std::abs(v) > .02F; });
+    };
+    calls.update(1, false, false, false);
+    calls.bombs_away();
+    CHECK(audible());
+    CHECK_FALSE(audible());
+    calls.update(0, false, false, false);
+    calls.bombs_away();
+    CHECK_FALSE(audible());
+    calls.update(1, false, false, false);
+    CHECK_FALSE(audible());
+    calls.update(1, false, false, true);
+    calls.bombs_away();
+    CHECK(audible());
+    calls.update(1, false, false, false);
+    CHECK_FALSE(audible());
+}

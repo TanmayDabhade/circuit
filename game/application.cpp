@@ -291,7 +291,7 @@ private:
         }
         other_aircraft.add_jets(others, jets);
         std::optional<glm::dvec3> missile_ecef_m;
-        if (scene.combat().flying()) {
+        if (scene.combat().flying() && !scene.combat().ground_target()) {
             missile_ecef_m = scene.combat().missile;
         }
         const simulation::LocalFrame& frame = scene.render_frame();
@@ -876,8 +876,12 @@ core::Result<Next> WindowedGame::fly() {
             scene.step(commands, combat);
             if (!locked && scene.combat().locked())
                 sound.acquired();
-            if (!away && scene.combat().flying() && !scene.combat().ground_target())
-                sound.launched();
+            if (!away && scene.combat().flying()) {
+                if (scene.combat().ground_target())
+                    calls.bombs_away();
+                else
+                    sound.launched();
+            }
             if (away != scene.combat().flying() || combat.fire) {
                 next_message = now;
                 if (away && !scene.combat().flying() && scene.combat().armed()) {
