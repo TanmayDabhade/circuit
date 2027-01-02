@@ -6,6 +6,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions fol
 
 ### Added
 
+- A download page for players, which offers the package for the computer it is opened on, and a workflow with which the owner publishes
+  a version: Actions, Release, Run workflow. One Mac package now serves Apple silicon and Intel. Nothing is published yet.
+- The licence lets players download, install and play the versions that the owner publishes.
 - The air shows what a jet does: a flame with bright diamonds in full afterburner, vortices from wing tips and strakes, mist over the
   wings in hard turns, a cone of mist near the speed of sound, contrails above about 32,000 ft, and a trail of smoke behind a training
   missile. They depend on speed, load, height and how moist the air is, so choose more clouds to see more. Other players show them too.

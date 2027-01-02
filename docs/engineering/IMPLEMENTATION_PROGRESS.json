@@ -144,6 +144,11 @@
           "task": "Windows package",
           "status": "Requires manual verification",
           "evidence": "Rules written; produced only by CI"
+        },
+        {
+          "task": "Release workflow and download page",
+          "status": "Requires manual verification",
+          "evidence": "Workflow and page written; the page tried in Chromium as Mac, Windows, Linux and phone; nothing published yet"
         }
       ]
     },

@@ -22,7 +22,7 @@ if [[ "$(uname -s)" == "Darwin" ]]; then
     executable="$app/Contents/MacOS/Circuit"
     data="$app/Contents/Resources"
     codesign --verify --deep --strict "$app" || fail "signature"
-    if otool -L "$executable" | tail -n +2 | grep -vE '^[[:space:]]+(/usr/lib|/System)/'; then
+    if otool -L "$executable" | grep '^[[:space:]]' | grep -vE '^[[:space:]]+(/usr/lib|/System)/'; then
         fail "the libraries above are not part of macOS"
     fi
 else
@@ -39,6 +39,16 @@ done
 if grep -qF "$PWD" "$executable"; then fail "the executable contains the build folder's path"; fi
 
 "$executable" --check-resources || fail "the unpacked application rejects its own data"
+if [[ "$(uname -s)" == "Darwin" ]]; then
+    for processor in $(lipo -archs "$executable"); do
+        if arch "-$processor" /usr/bin/true 2>/dev/null; then
+            arch "-$processor" "$executable" --check-resources || fail "the part for $processor"
+            echo "Runs as $processor"
+        else
+            echo "Not run as $processor: this Mac cannot"
+        fi
+    done
+fi
 printf 'x' >> "$data/assets/textures/ground_color.jpg"
 if "$executable" --check-resources >/dev/null 2>&1; then fail "a damaged file went unnoticed"; fi
 echo "Package is good: $archive"

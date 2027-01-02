@@ -90,7 +90,10 @@ On Windows use `tools\dev.cmd` in the Visual Studio x64 command prompt. Details 
 `tools/dev test headless-debug`.
 
 Packages need no installed runtime, developer tools or network. The macOS package is signed ad hoc and not notarized, so
-Gatekeeper blocks a downloaded copy on other Macs.
+Gatekeeper blocks a downloaded copy on other Macs until its user allows it in System Settings, Privacy & Security.
+
+No version is published yet. How the owner publishes one, with a download page for players, is in the
+[build guide](docs/engineering/BUILD_GUIDE.md#publishing-a-version).
 
 ## Controls
 

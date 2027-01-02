@@ -1,0 +1,145 @@
+# Publishes a version: packages for Mac and Windows on the releases page, and the download page that leads to them.
+# The project owner starts it: Actions > Release > Run workflow. In a pull request it builds the same and publishes
+# nothing.
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Number of the new version, such as 0.1.0
+        required: true
+  pull_request:
+    paths:
+      - .github/workflows/release.yml
+      - .github/actions/**
+      - website/**
+      - tools/make_website.py
+      - tools/join_macos_packages.sh
+      - tools/check_package.sh
+      - tools/bootstrap_filament_macos.sh
+      - cmake/Packaging.cmake
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  VERSION: ${{ inputs.version || '0.0.1' }}
+
+jobs:
+  # Finds what would fail at the end before an hour of building.
+  check:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      pages: read
+    steps:
+      - if: github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          fail() { echo "::error::$1"; exit 1; }
+          [[ "$VERSION" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]] ||
+            fail "'$VERSION' is not a version such as 0.1.0"
+          [[ "$GITHUB_REF" == refs/heads/main ]] || fail "Releases are made from main only"
+          tags="$(gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/v$VERSION" --jq '.[].ref')"
+          ! grep -qx "refs/tags/v$VERSION" <<<"$tags" || fail "Version $VERSION exists already"
+          source="$(gh api "repos/$GITHUB_REPOSITORY/pages" --jq .build_type 2>/dev/null)" || source=none
+          [[ "$source" == workflow ]] || fail "Choose Settings > Pages > Source: GitHub Actions once, then try again"
+
+  build:
+    needs: check
+    strategy:
+      fail-fast: false # Lets the Intel Mac put its Filament into the cache.
+      matrix:
+        include:
+          - { os: macos-15, preset: macos-release, package: macos-arm64 }
+          - { os: macos-15-intel, preset: macos-release, package: macos-x86_64 }
+          - { os: windows-2022, preset: windows-release, package: windows-x64 }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/prepare
+      # Google has no Filament for Intel Macs. This takes long once; then the cache has it, without what made it.
+      - if: matrix.package == 'macos-x86_64'
+        run: |
+          CIRCUIT_JOBS="$(sysctl -n hw.ncpu)" tools/bootstrap_filament_macos.sh
+          rm -rf .deps/build/filament-* .deps/src/filament-* .deps/downloads/filament-src-*
+      # In quotes, or PowerShell splits it at the first dot.
+      - run: cmake --preset ${{ matrix.preset }} "-DCIRCUIT_VERSION=${{ env.VERSION }}"
+      - run: cmake --build --preset ${{ matrix.preset }}
+      - run: ctest --preset ${{ matrix.preset }} -LE "graphics|window"
+      - run: cpack --preset ${{ matrix.preset }}
+      - run: tools/check_package.sh
+        shell: bash
+      - uses: actions/upload-artifact@v4
+        with:
+          name: package-${{ matrix.package }}
+          path: dist/Circuit-${{ env.VERSION }}-${{ matrix.package }}.zip*
+          if-no-files-found: error
+          retention-days: 7
+
+  join:
+    needs: build
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: package-*
+          path: dist
+          merge-multiple: true
+      - run: |
+          cd dist
+          ../tools/join_macos_packages.sh "Circuit-$VERSION-macos-arm64.zip" "Circuit-$VERSION-macos-x86_64.zip" \
+            "Circuit-$VERSION-macos.zip"
+          rm "Circuit-$VERSION"-macos-*
+      - run: tools/check_package.sh "dist/Circuit-$VERSION-macos.zip"
+      - run: >
+          tools/make_website.py "$VERSION" "dist/Circuit-$VERSION-macos.zip" "dist/Circuit-$VERSION-windows-x64.zip"
+          website-out --repository "$GITHUB_REPOSITORY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release
+          path: dist/Circuit-*
+          if-no-files-found: error
+          retention-days: 7
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: website-out
+          retention-days: 7
+
+  publish:
+    if: github.event_name == 'workflow_dispatch'
+    needs: join
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: release
+          path: dist
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: >
+          gh release create "v$VERSION" dist/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA"
+          --title "Circuit $VERSION" --generate-notes
+
+  website:
+    needs: publish
+    runs-on: ubuntu-24.04
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v4
