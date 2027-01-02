@@ -8,11 +8,11 @@
 
 namespace circuit::platform {
 
-/// Gamepads and joysticks. Turns their SDL events into axes and keys, so the game does not see devices.
+/// Gamepads and joysticks. Turns their SDL events into axes and buttons.
 ///
-/// Gamepad: sticks and triggers are the axes of their names; Y is the G key, A is B, and the cross up and
-/// down are [ and ]. Joystick: axes 0 and 1 are the left stick, 2 (twist) is the right stick's X, 3 is the
-/// lever; buttons 1 to 4 are B, G, [ and ]. Of several devices the one that moved last counts.
+/// Gamepad: sticks and triggers are the axes of their names. Joystick: axes 0 and 1 are the left stick, 2
+/// (twist) is the right stick's X, 3 is the lever. What the buttons do is up to the game. Of several devices
+/// the one that moved last counts.
 class Controllers {
 public:
     /// Returns true if the event was about a gamepad or joystick.

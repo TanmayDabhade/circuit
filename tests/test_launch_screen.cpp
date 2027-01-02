@@ -249,7 +249,7 @@ TEST_CASE("The mouse reaches every page and action", "[launch]") {
         player.click({x, 28.0F});
         pages.insert(player.screen.page());
     }
-    CHECK(pages.size() == 5);
+    CHECK(pages.size() == 6);
 }
 
 TEST_CASE("Settings and callsign change on their pages", "[launch]") {
@@ -375,6 +375,29 @@ TEST_CASE("Following the head is offered only where it can work", "[launch]") {
         player.press(Key::kRight);
     }
     CHECK(player.screen.settings().head_tracking_gain == 0.0);
+}
+
+TEST_CASE("The launch screen has a page for the controls", "[launch][controls]") {
+    Player player;
+    player.press(Key::k6);
+    CHECK(player.screen.page() == Page::kControls);
+    CHECK(player.shows("Nose up"));
+    player.press(Key::kEnter);
+    CHECK(player.shows("Press a key or button"));
+    // A number does not lead to another page now.
+    player.input.begin_frame();
+    player.input.set_key(Key::k1, true);
+    player.input.set_button({input::Button::Device::kKeyboard, 30}, true);
+    player.frame();
+    player.input.release_all();
+    CHECK(player.screen.page() == Page::kControls);
+    CHECK(player.screen.settings().controls.button(0, game::ControlColumn::kKeyboard) ==
+          input::Button{input::Button::Device::kKeyboard, 30});
+    // A gamepad turns the pages with its shoulders.
+    player.press(Key::kRightBracket);
+    CHECK(player.screen.page() == Page::kMission);
+    player.press(Key::kLeftBracket);
+    CHECK(player.screen.page() == Page::kControls);
 }
 
 TEST_CASE("The microphone of the radio can be chosen", "[launch][radio]") {

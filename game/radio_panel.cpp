@@ -54,7 +54,7 @@ UiPanel radio_panel(const RadioView& radio, const net::Roster& roster, std::uint
         panel.fill(from, to, kField);
         panel.fill(from, {from.x + level * (to.x - from.x), to.y}, kGo);
     } else {
-        panel.text_right({right - 0.6F * capital, 0.7F * capital}, size, "C: talk  L: channel", kQuiet);
+        panel.text_right({right - 0.6F * capital, 0.7F * capital}, size, radio.keys, kQuiet);
     }
 
     const net::RosterEntry* self = nullptr;

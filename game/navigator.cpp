@@ -165,7 +165,7 @@ std::string Navigator::advice(const simulation::AircraftState& state) const {
     if (const auto& trip = trip_;
         trip && !trip->route.in_circuit() && !pilot.on_ground && airfield_.ident == trip->destination.ident) {
         if (aircraft_.retractable_gear && state.gear_extension > 0.0) {
-            return "Raise the gear with G and keep climbing";
+            return "Raise the gear with <G> and keep climbing";
         }
         const simulation::GeodeticPosition at = simulation::geodetic_from_ecef(state.position_ecef_m);
         return trip->route.prompt(world::map_from_geodetic(at), at.height_m, guide_.circuit_speed_m_s());

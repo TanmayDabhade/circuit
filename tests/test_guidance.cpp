@@ -415,7 +415,7 @@ TEST_CASE("The guide says what this aircraft needs, with its keys", "[game][guid
     jet.update({{0.0, 0.0}, 0.0, 75.0, 1.0, true});
     CHECK_THAT(jet.prompt(), ContainsSubstring("raise the nose"));
     jet.update({{0.0, 800.0}, 50.0, 90.0, 1.0, false});
-    CHECK_THAT(jet.prompt(), ContainsSubstring("gear with G"));
+    CHECK_THAT(jet.prompt(), ContainsSubstring("gear with <G>"));
     jet.update({{0.0, 1000.0}, 80.0, 90.0, 0.0, false});
     CHECK(jet.prompt() == "Climb straight ahead, heading 090, to 1500 ft");
     jet.update({{0.0, 1600.0}, 300.0, 90.0, 0.0, false});

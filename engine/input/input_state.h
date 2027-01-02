@@ -1,5 +1,7 @@
 #pragma once
 
+#include "engine/input/button.h"
+
 #include <array>
 #include <chrono>
 #include <cstddef>
@@ -70,6 +72,7 @@ enum class Key {
     kSpace,
     kBackspace,
     kEscape,
+    kMapPage, ///< No key of its own: only the game's control map sends it.
     kCount
 };
 
@@ -77,6 +80,13 @@ enum class Key {
 struct KeyChange {
     std::chrono::nanoseconds time{0};
     Key key = Key::kCount;
+    bool down = false;
+};
+
+/// The same for a button of any device.
+struct ButtonChange {
+    std::chrono::nanoseconds time{0};
+    Button button;
     bool down = false;
 };
 
@@ -97,6 +107,10 @@ class InputState {
 public:
     void begin_frame();
     void set_key(Key key, bool down, std::chrono::nanoseconds time = {});
+    /// Every key and button, also those that are no Key.
+    void set_button(Button button, bool down, std::chrono::nanoseconds time = {});
+    /// Lets go of all buttons of a device that went away.
+    void release_device(Button::Device device, std::chrono::nanoseconds time = {});
     void set_orbit_button(bool down) {
         clicked_ = clicked_ || (down && !orbit_button_);
         orbit_button_ = down;
@@ -123,9 +137,14 @@ public:
     /// The same without keys and text, for when they write something. Sticks, levers and the mouse stay.
     InputState without_keys() const;
 
+    /// The same with the keys of another one.
+    InputState with_keys_of(const InputState& keys) const;
+
     const std::string& typed() const { return typed_; }
     /// What happened to the keys in this frame, in order. Key repeat is left out.
     std::span<const KeyChange> key_changes() const { return key_changes_; }
+    /// The same for all buttons. What a Button does is not in it: see game/control_map.h.
+    std::span<const ButtonChange> button_changes() const { return button_changes_; }
     /// -1, 0 or 1 from a pair of keys.
     float axis(Key negative, Key positive) const {
         return (down(positive) ? 1.0F : 0.0F) - (down(negative) ? 1.0F : 0.0F);
@@ -149,6 +168,8 @@ private:
     std::array<bool, static_cast<std::size_t>(Key::kCount)> down_{};
     std::array<bool, static_cast<std::size_t>(Key::kCount)> pressed_{};
     std::vector<KeyChange> key_changes_;
+    std::vector<Button> buttons_down_;
+    std::vector<ButtonChange> button_changes_;
     std::string typed_;
     std::array<float, static_cast<std::size_t>(Axis::kCount)> axes_{};
     std::array<bool, static_cast<std::size_t>(Axis::kCount)> axis_moved_{};

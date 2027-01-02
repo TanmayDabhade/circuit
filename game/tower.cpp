@@ -133,11 +133,11 @@ TowerReply Tower::call(const TowerTraffic& pilot, std::span<const TowerTraffic> 
 
 std::string Tower::taxi_prompt(const TowerTraffic& pilot) const {
     if (route_.points.empty()) {
-        return "Call the tower with T";
+        return "Call the tower with <T>";
     }
     const world::TaxiStep step = world::next_taxi_step(route_, pilot.position_m);
     if (step.then == world::TaxiStep::Then::kArrive && step.distance_m < kAtStandM) {
-        return departing_ ? "Stop here and call the tower with T" : "Stop here. Backspace starts again";
+        return departing_ ? "Stop here and call the tower with <T>" : "Stop here. <Backspace> starts again";
     }
     const auto metres = std::lround(step.distance_m / 10.0) * 10;
     switch (step.then) {

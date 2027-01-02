@@ -28,7 +28,7 @@ std::string VoiceLink::update(Multiplayer& multiplayer, bool key_down, double vo
     std::string news;
     if (key_down && multiplayer.channel() == net::kRadioOff) {
         key_down = false;
-        news = "The radio is off. L chooses a channel";
+        news = "The radio is off. <L> chooses a channel";
     }
     if (key_down && !microphone_ && !failed_) {
         if (auto opened = platform::Microphone::open(kVoiceRate, microphone_name_)) {

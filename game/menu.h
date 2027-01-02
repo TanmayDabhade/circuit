@@ -2,6 +2,7 @@
 
 #include "engine/core/image.h"
 #include "engine/input/input_state.h"
+#include "game/controls_page.h"
 #include "game/settings.h"
 
 #include <cstddef>
@@ -35,6 +36,8 @@ public:
     void open_pause(bool may_restart);
     void close() { open_ = false; }
     bool is_open() const { return open_; }
+    /// Whether it takes the next key or button, whatever that does elsewhere.
+    bool listening() const { return page_ == Page::kKeys && controls_.listening(); }
     /// Someone switched it without the menu.
     void set_fullscreen(bool fullscreen);
 
@@ -88,7 +91,12 @@ private:
     std::optional<Action> change(Item item, int direction);
     std::optional<Action> go_back();
 
+    glm::uvec2 controls_size_px(glm::uvec2 window_px) const;
+    UiPanel controls_panel(glm::uvec2 window_px);
+
     Settings settings_;
+    ControlsPage controls_{true};
+    UiPanel controls_shown_;
     bool open_ = false;
     bool may_restart_ = true;
     Page page_ = Page::kPause;

@@ -371,14 +371,14 @@ AirfieldScene::Advice AirfieldScene::advice() const {
         if (state.catapult == simulation::CatapultPhase::kStroke ||
             (state.on_ground && state.cable_braking_m_s2 == 0.0 && state.hook == 0.0 &&
              over_deck_m_s > kRollingM_s)) {
-            return {"Hold Down to raise the nose"};
+            return {"Hold <Down> to raise the nose"};
         }
     }
     if (on_carrier()) {
         const simulation::AircraftState& state = flight_.simulation().state();
         if (state.catapult == simulation::CatapultPhase::kHeld) {
             return {state.catapult_ready_s > 0.0 ? "Stand by: the catapult fires"
-                                                 : "On the catapult: hold = for full throttle, brakes off"};
+                                                 : "On the catapult: hold <=> for full throttle, brakes off"};
         }
         if (state.cable_braking_m_s2 > 0.0) {
             return {"Caught: throttle back"};
@@ -404,7 +404,7 @@ AirfieldScene::Advice AirfieldScene::advice() const {
         const RunwaySight sight =
             carrier_sight(displayed_, definition_.configuration.hook->tip_body_m, shown_ship_);
         if (displayed_.gear_extension > 0.0 && sight.distance_m < kClimbOutM) {
-            return {"Hold Down to climb, then raise the gear with G"};
+            return {"Hold <Down> to climb, then raise the gear with <G>"};
         }
         return {std::format(
             "Ship {:.1f} NM, bearing {:03.0f}. To land on it: behind it, gear G and hook J down",

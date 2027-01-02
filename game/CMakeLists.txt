@@ -56,6 +56,8 @@ add_library(circuit_game_logic STATIC
     settings.cpp
     chart.cpp
     airfield_photo.cpp
+    control_map.cpp
+    controls_page.cpp
     key_list.cpp
     launch_screen.cpp
     logbook.cpp

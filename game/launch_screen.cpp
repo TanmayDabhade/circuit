@@ -55,11 +55,12 @@ struct PageName {
     std::string_view name;
     Symbol symbol;
 };
-constexpr std::array<PageName, 5> kPages{{{"Mission", Symbol::kMap},
+constexpr std::array<PageName, 6> kPages{{{"Mission", Symbol::kMap},
                                           {"Aircraft", Symbol::kAircraft},
                                           {"Pilot", Symbol::kPilot},
                                           {"Setup", Symbol::kSetup},
-                                          {"Online", Symbol::kFriends}}};
+                                          {"Online", Symbol::kFriends},
+                                          {"Controls", Symbol::kSetup}}};
 constexpr std::size_t kMostNameLetters = 16; ///< Fits beside the pages.
 
 /// The next one of `count` choices, from the last to the first.
@@ -193,6 +194,7 @@ std::size_t LaunchScreen::airport_index() const {
 
 void LaunchScreen::show(Page page) {
     page_ = page;
+    controls_page_.reset();
     leave_line();
     drag_ = Drag::kNone;
 }
@@ -685,9 +687,10 @@ void LaunchScreen::describe_setup(const Layout& at) {
 
     UiPanel& keys = panel({split + gap, at.header + gap}, {at.window.x - gap, at.footer - gap});
     top = heading(keys, c, "Keys in flight") + 0.1F * c;
-    const auto count = static_cast<float>(key_list().size());
+    const auto list = key_list(settings_.controls);
+    const auto count = static_cast<float>(list.size());
     const float step = std::min(1.85F * c, (static_cast<float>(keys.size_px.y) - top - 0.6F * c) / count);
-    for (const auto& [key, meaning] : key_list()) {
+    for (const auto& [key, meaning] : list) {
         const glm::vec2 from(kInset * c, top);
         const glm::vec2 to(from.x + print_width_px(key, 0.78F * c, Weight::kStrong) + 1.0F * c,
                            top + step - 0.28F * c);
@@ -745,6 +748,14 @@ float LaunchScreen::button(UiPanel& panel, float top, Choice choice, std::string
     panel.text({middle.x + (room - words) / 2.0F, middle.y - 0.5F * c}, 1.0F * c, name, ink, Weight::kStrong);
     add_control(panel, choice, from, to, 0.0F);
     return to.y + 0.4F * c;
+}
+
+void LaunchScreen::describe_controls(const Layout& at) {
+    const float gap = 0.6F * at.capital;
+    UiPanel& room = panel({gap, at.header + gap}, {at.window.x - gap, at.footer - gap});
+    UiPanel list = controls_page_.panel(room.left_top_px, room.size_px, at.capital, settings_.controls);
+    room.elements.insert(room.elements.end(), std::make_move_iterator(list.elements.begin()),
+                         std::make_move_iterator(list.elements.end()));
 }
 
 void LaunchScreen::describe_online(const Layout& at) {
@@ -901,6 +912,9 @@ void LaunchScreen::describe(const Layout& at) {
         break;
     case Page::kOnline:
         describe_online(at);
+        break;
+    case Page::kControls:
+        describe_controls(at);
         break;
     }
     describe_footer(at);
@@ -1222,7 +1236,7 @@ std::optional<LaunchScreen::Action> LaunchScreen::update(const input::InputState
         drag_ = Drag::kNone;
     }
     std::optional<Action> action;
-    constexpr std::array<Key, 5> kPageKeys{{Key::k1, Key::k2, Key::k3, Key::k4, Key::k5}};
+    constexpr std::array<Key, 6> kPageKeys{{Key::k1, Key::k2, Key::k3, Key::k4, Key::k5, Key::k6}};
     std::string* const line = text();
     const auto page_key = std::ranges::find_if(kPageKeys, [&](Key key) { return input.pressed(key); });
     int step = (input.pressed(Key::kDown) ? 1 : 0) - (input.pressed(Key::kUp) ? 1 : 0);
@@ -1230,7 +1244,14 @@ std::optional<LaunchScreen::Action> LaunchScreen::update(const input::InputState
         step = (input.pressed(Key::kS) ? 1 : 0) - (input.pressed(Key::kW) ? 1 : 0);
     }
     const int turn = (pressed({Key::kRight, Key::kD}) ? 1 : 0) - (pressed({Key::kLeft, Key::kA}) ? 1 : 0);
-    if (line != nullptr && step == 0 && !input.clicked()) {
+    const int page_step =
+        (input.pressed(Key::kRightBracket) ? 1 : 0) - (input.pressed(Key::kLeftBracket) ? 1 : 0);
+    const bool on_controls = page_ == Page::kControls && !(input.clicked() && over_control);
+    if (on_controls && (controls_page_.listening() || (page_step == 0 && page_key == kPageKeys.end()))) {
+        controls_page_.update(input, settings_.controls);
+    } else if (line == nullptr && page_step != 0) {
+        show(static_cast<Page>(next(static_cast<std::size_t>(page_), page_step, kPages.size())));
+    } else if (line != nullptr && step == 0 && !input.clicked()) {
         action = write(*line, input);
     } else if (line == nullptr && page_key != kPageKeys.end()) {
         show(static_cast<Page>(page_key - kPageKeys.begin()));

@@ -61,10 +61,10 @@ Source: [`game/src`](https://github.com/TanmayDabhade/flightsim/tree/42b3ad228dd
 | Weapons and tanks | none | Written anew | `aircraft/stores.*`, `game/store_meshes.*`; `docs/reference/F16C_STORES.md`. They change mass, drag, fuel and limits. Nothing can be released |
 | Head-up display, on-screen text | `hud.rs`, `canvas.rs`, `ui.rs` | Partial | `game/hud`: speed, height, heading, messages, frame times. Letters in `game/text_canvas`: our own lines on the displays, Barlow in menus and messages. Flight path and horizon symbols are in the cockpit |
 | Map in flight, other players on it | (new) | Partial | `game/map_tablet`, key M: area chart, airfield diagrams, airfield data. Other players in the colours of their team |
-| Menu | `menu.rs` | Done | `game/launch_screen` without a world, `game/menu` during a flight. Not usable with a gamepad |
+| Menu | `menu.rs` | Done | `game/launch_screen` without a world, `game/menu` during a flight. A gamepad can use them, except for writing |
 | Head tracking with headphones | (new) | Built, not tried | `engine/platform/head_tracker`, `game/head_tracking`. macOS 14; nobody has worn it yet |
 | Pilot record and grade | (new) | Done | `game/logbook`. What each grade and level takes is our own choice |
-| Gamepad and joystick | `input.rs` | Partial | Tested with virtual devices; real ones not tried. The mapping is fixed |
+| Gamepad and joystick | `input.rs` | Partial | Tested with virtual devices; real ones not tried. Buttons and keys can be chosen: `game/control_map`, `game/controls_page`. What the axes do is fixed |
 | Voice radio | (new) | Built, not tried | `game/voice_*`, `game/radio_panel`, `engine/platform/voice_audio`; decision 0012. Tested as numbers and with SDL's dummy devices; nobody has spoken over it yet |
 | Sound | `sound.rs` | Written anew | Decision 0008; tested as numbers, nobody has listened to it yet. Muffled as under a helmet in the cockpit view |
 | Visor | (new) | Done | `game/visor`, key V; clear or tinted |

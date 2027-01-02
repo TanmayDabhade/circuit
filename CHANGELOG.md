@@ -27,6 +27,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions fol
   the top, which goes on to guide the landing there. The tower and the logbook follow to the new airfield.
 - A round map at the upper left, with the heading up: compass, airfields, other aircraft, the ship and the route, and below it speed,
   altitude and the way to the next point. N changes its range from 5 to 80 miles, or puts it away.
+- Choose your own controls. On the new page **Controls** (`6`, or the menu in flight), pick an action and press the key, mouse button,
+  gamepad button or joystick button for it. Hints name the keys you chose. The menus can now be used with a gamepad, Start pauses, and
+  the hat of a joystick works.
 - Three destroyers and a cruiser sail with the carrier. One follows behind as the plane guard. They are solid, so keep clear of them.
 - Grades for landings on the carrier, on the scale of the Navy: perfect, OK, fair, bolter and no grade, by wire, sink and line. The
   screen and the logbook name the grade; before, a good trap scored like a bad landing.

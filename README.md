@@ -3,9 +3,9 @@
 A native flight simulator for macOS and Windows, written in C++20. The goal of the first full release is one complete
 circuit: start, taxi, take off, fly the pattern and land.
 
-The launch screen has five pages, on the keys `1` to `5`: **Mission** with a map to pick the airfield from and a picture of
-it, **Aircraft** with the 3D model and what hangs on its stations, **Pilot** with your grade and logbook, **Setup**, and
-**Online** for flying with friends. **Fly**, or Enter, loads the airport and the world. The aircraft starts on the runway in chase view. Hold `=` to
+The launch screen has five pages, on the keys `1` to `6`: **Mission** with a map to pick the airfield from and a picture of
+it, **Aircraft** with the 3D model and what hangs on its stations, **Pilot** with your grade and logbook, **Setup**,
+**Online** for flying with friends, and **Controls** to choose your own keys. **Fly**, or Enter, loads the airport and the world. The aircraft starts on the runway in chase view. Hold `=` to
 reach full throttle, then hold **Down Arrow** to pull back. The nose rises as airspeed builds. Ease off after liftoff.
 Press `8` to return to chase view. `Circuit --airport BSTR --start air` skips the launch screen and begins in level
 flight, `--start stand` on the apron, and `--aircraft f18c --start carrier` on the catapult of the ship: hold `=` until it fires, then Down.
@@ -102,6 +102,14 @@ No version is published yet. How the owner publishes one, with a download page f
 
 ## Controls
 
+These are the keys as the game comes. To choose others, open the page **Controls** (`6` on the launch screen, or the menu in flight),
+pick a line, and press the key, mouse button, gamepad button or joystick button that you want for it. The game listens until you do.
+`Esc` leaves the line as it was, `Delete` takes the button away. A button does one thing, so it leaves the line that had it before. The
+last line sets everything back. Hints on the screen name the keys that you chose. Sticks, triggers and levers cannot be changed yet.
+
+In the menus a gamepad moves with the D-pad, chooses with A, goes back with B and turns the pages with LB and RB. A joystick does it with
+its hat and buttons 1 and 2.
+
 | Input | Action |
 | --- | --- |
 | Up, Down | Stick forward, back |
@@ -131,7 +139,8 @@ No version is published yet. How the owner publishes one, with a download page f
 | H or left stick click | Toggle the movable instrument panel |
 | R | Reset the camera, or the head in the cockpit |
 | F, F3, F12 | Fullscreen, frame times on the screen, screenshot |
-| Esc | Pause and open the menu, or continue. From there "Leave the flight" leads back to the launch screen |
+| P | The map's next page |
+| Esc, gamepad Start | Pause and open the menu, or continue. From there "Leave the flight" leads back to the launch screen |
 
 ### Looking around with AirPods
 

@@ -18,6 +18,7 @@ struct RadioView {
     float level = 0.0F;                  ///< Of the own voice, 0 to 1.
     std::vector<std::uint16_t> speakers; ///< Whom one hears.
     glm::vec2 left_top_px{0.0F};
+    std::string keys = "C: talk  L: channel"; ///< As the player chose them.
 };
 
 /// "SQUAD", "PRIVATE 2", "OFF"

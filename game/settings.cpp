@@ -10,6 +10,7 @@
 #include <iterator>
 #include <string>
 #include <string_view>
+#include <utility>
 
 namespace circuit::game {
 namespace {
@@ -20,7 +21,8 @@ std::string file_text(const Settings& settings) {
     const std::string_view quality = settings.quality == rendering::GraphicsQuality::kLow    ? "low"
                                      : settings.quality == rendering::GraphicsQuality::kHigh ? "high"
                                                                                              : "balanced";
-    return std::format(R"(# Circuit settings. Delete this file to return to the defaults.
+    return std::format(
+        R"(# Circuit settings. Delete this file to return to the defaults.
 window.width = {}
 window.height = {}
 window.fullscreen = {}
@@ -36,11 +38,11 @@ sky.clouds = {}
 head.tracking_gain = {}
 # The microphone for the radio with others; "default" is the one that the system uses
 radio.microphone = {}
-)",
-                       settings.window_size.x, settings.window_size.y, settings.fullscreen, quality,
-                       settings.volume, settings.tinted_visor, name_of(settings.clouds),
-                       settings.head_tracking_gain,
-                       settings.microphone.empty() ? kSystemsChoice : settings.microphone);
+# Keys and buttons that differ from how the game comes, as the page Controls sets them
+{})",
+        settings.window_size.x, settings.window_size.y, settings.fullscreen, quality, settings.volume,
+        settings.tinted_visor, name_of(settings.clouds), settings.head_tracking_gain,
+        settings.microphone.empty() ? kSystemsChoice : settings.microphone, settings.controls.file_text());
 }
 
 } // namespace
@@ -131,6 +133,11 @@ core::Result<Settings> load_settings(const std::filesystem::path& path) {
         }
         settings.microphone = name.value() == kSystemsChoice ? std::string() : name.value();
     }
+    auto controls = ControlBindings::from_file(file.value());
+    if (!controls) {
+        return controls.error();
+    }
+    settings.controls = std::move(controls).value();
     return settings;
 }
 
