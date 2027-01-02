@@ -297,6 +297,15 @@ core::Result<AircraftDefinition> read_definition(const core::KeyValueFile& file,
             nozzle.exit_m = read.vector("nozzle.exit_m");
             nozzle.half_width_m = read.number("nozzle.half_width_m", 0.01, 5.0);
             nozzle.half_height_m = read.number("nozzle.half_height_m", 0.01, 5.0);
+            if (read.contains("nozzle.surface")) {
+                const std::string flap = read.text("nozzle.surface");
+                const auto steered_by = std::ranges::find(model.surfaces, flap, &ControlSurface::node);
+                if (steered_by == model.surfaces.end()) {
+                    read.fail(std::format("nozzle.surface '{}' is not in model.surfaces", flap));
+                } else {
+                    nozzle.steered_by = *steered_by;
+                }
+            }
             model.nozzle = nozzle;
         }
         if (read.contains("wing.root_front_m")) {

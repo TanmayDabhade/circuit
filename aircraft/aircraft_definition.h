@@ -48,6 +48,9 @@ struct Nozzle {
     glm::dvec3 exit_m{0.0};
     double half_width_m = 0.0;
     double half_height_m = 0.0;
+    /// The control surface of the model that the jet follows, on the right side if there are two: thrust
+    /// vectoring. Without one the nozzle is fixed.
+    std::optional<ControlSurface> steered_by;
 };
 
 /// The right wing seen from above, in body axes; the left one mirrors it. For the mist that forms over it.

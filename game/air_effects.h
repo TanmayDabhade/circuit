@@ -22,7 +22,8 @@ struct AirShow {
     double glow = 0.0;       ///< Inside the nozzle.
     double vortex = 0.0;     ///< Mist in the cores of the vortices from the wing tips.
     double wing_mist = 0.0;  ///< Over the wings.
-    double shock_cone = 0.0; ///< Mist behind the nose close to the speed of sound.
+    double shock_cone = 0.0; ///< Mist behind the nose from just below the speed of sound on.
+    double mach = 0.0;
     bool contrail = false;
 };
 
