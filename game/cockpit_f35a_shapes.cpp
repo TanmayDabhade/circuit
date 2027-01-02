@@ -736,7 +736,6 @@ glm::dmat4 f35_surface(Surface surface) {
 void add_f35_structure(SolidBuilder& solid) {
     add_walls(solid);
     add_beam_fittings(solid);
-    add_bow(solid);
     add_hood(solid);
     add_display_frame(solid);
     add_side_frames(solid);
@@ -744,6 +743,10 @@ void add_f35_structure(SolidBuilder& solid) {
     add_consoles(solid);
     add_martin_baker_seat(solid);
     add_pedal_rails(solid);
+}
+
+void add_f35_canopy(SolidBuilder& solid) {
+    add_bow(solid);
 }
 
 glm::dmat4 f35_gear_hinge() {

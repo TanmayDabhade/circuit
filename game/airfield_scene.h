@@ -7,6 +7,7 @@
 #include "engine/rendering/renderer.h"
 #include "game/air_combat.h"
 #include "game/aircraft_pose.h"
+#include "game/canopy.h"
 #include "game/cockpit_readings.h"
 #include "game/detail_level.h"
 #include "game/flight.h"
@@ -93,6 +94,12 @@ public:
     void set_canopy_glass(bool visible);
     /// Opens the weapon bays, or shuts them, if the aircraft has any. False if it has none.
     bool toggle_bays();
+    /// Starts to open or shut the canopy. False if it may not open now: see Canopy.
+    bool toggle_canopy() { return canopy_.toggle(displayed_); }
+    void move_canopy(double elapsed_s) { canopy_.move(displayed_, elapsed_s); }
+    const Canopy& canopy() const { return canopy_; }
+    /// How far the canopy has turned from where it is shut, in body axes.
+    glm::dmat4 canopy_motion() const;
     bool bays_open() const { return bays_open_; }
     double bay_opening() const { return bay_opening_; }
     /// Moves their doors, before present().
@@ -120,6 +127,7 @@ private:
         std::vector<rendering::NodeId> surfaces;
         std::vector<rendering::NodeId> gear;
         std::vector<rendering::NodeId> bays;
+        std::optional<rendering::NodeId> canopy;
     };
 
     AirfieldScene(rendering::Renderer& renderer, aircraft::AircraftDefinition definition,
@@ -163,6 +171,7 @@ private:
     simulation::AircraftState displayed_;
     std::vector<Model> models_; ///< From the most detailed to the coarsest. One is shown.
     std::size_t shown_model_ = 0;
+    Canopy canopy_;
     bool bays_open_ = false;
     double bay_opening_ = 0.0; ///< 0 shut to 1 open.
     void refresh_stores();

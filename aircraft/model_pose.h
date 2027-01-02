@@ -18,7 +18,7 @@ glm::dmat4 surface_rotation(const ControlSurface& surface, const simulation::Air
 /// surface_rotation(); a wheel's comes on top of its leg's.
 glm::dmat4 gear_rotation(const GearPart& part, const simulation::AircraftState& state);
 
-/// The same for a door of a weapon bay, `opened` from 0, shut, to 1.
+/// The same for a door of a weapon bay or the canopy, `opened` from 0, shut, to 1.
 glm::dmat4 bay_rotation(const BayPart& part, double opened);
 
 } // namespace circuit::aircraft

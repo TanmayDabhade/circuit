@@ -141,31 +141,6 @@ void add_walls(SolidBuilder& solid) {
                            j < 4 ? kConsoleEdge : (j == 5 ? kFloor : kWall), false);
             }
         }
-        // The frame of the canopy from the bow to the rear: a deep dark beam with two rows of bolts.
-        constexpr int kPieces = 18;
-        const auto beam = [&](double z) {
-            const TubStation at = station_at(kStations, z);
-            return glm::dvec3(side * (at.sill_half_m - 0.012), at.sill_height_m + 0.052, z);
-        };
-        std::vector<std::vector<glm::dvec3>> rings;
-        rings.reserve(kPieces + 1);
-        for (int i = 0; i <= kPieces; ++i) {
-            rings.push_back(ring(beam(std::lerp(kBowM + 0.02, -2.02, static_cast<double>(i) / kPieces)),
-                                 {0.011, 0.0, 0.0}, {-side * 0.003, 0.042, 0.0}, 7.0, 24));
-        }
-        solid.skin(rings, kFrame);
-        for (int i = 0; i < 20; ++i) {
-            const double z = -3.42 + 0.070 * i;
-            const glm::dvec3 at = beam(z) + glm::dvec3(-side * 0.0105, i % 2 == 0 ? 0.024 : -0.024, 0.0);
-            solid.rod({at, at - glm::dvec3(side * 0.0060, 0.0, 0.0)}, 0.0048,
-                      i % 3 == 0 ? kSilver : kFastener, 6);
-        }
-        // The outlet that keeps the glass clear.
-        const glm::dvec3 outlet = beam(-2.93) - glm::dvec3(side * 0.0110, 0.0, 0.0);
-        solid.set_frame(lying(outlet, {-side, 0.28, 0.0}, {0.0, 0.0, side}));
-        add_grille(solid, {0.060, 0.038}, 6);
-        add_screw_head(solid, {0.0, -0.0345}, 0.0100, 0.0050, kSilver);
-        solid.set_frame(glm::dmat4(1.0));
         for (const double z : {-3.06, -2.80, -2.52}) { // Ribs.
             const TubStation at = station_at(kStations, z);
             solid.loft({{{side * (at.wall_half_m - 0.003), kConsoleTopM, z},
@@ -199,6 +174,40 @@ void add_walls(SolidBuilder& solid) {
             }
         }
     }
+}
+
+/// The frame on both sides, which lies on the sills.
+void add_canopy_frame(SolidBuilder& solid) {
+    solid.set_frame(glm::dmat4(1.0));
+    solid.set_casts_shadow(false);
+    for (const double side : {-1.0, 1.0}) {
+        // The frame of the canopy from the bow to the rear: a deep dark beam with two rows of bolts.
+        constexpr int kPieces = 18;
+        const auto beam = [&](double z) {
+            const TubStation at = station_at(kStations, z);
+            return glm::dvec3(side * (at.sill_half_m - 0.012), at.sill_height_m + 0.052, z);
+        };
+        std::vector<std::vector<glm::dvec3>> rings;
+        rings.reserve(kPieces + 1);
+        for (int i = 0; i <= kPieces; ++i) {
+            rings.push_back(ring(beam(std::lerp(kBowM + 0.02, -2.02, static_cast<double>(i) / kPieces)),
+                                 {0.011, 0.0, 0.0}, {-side * 0.003, 0.042, 0.0}, 7.0, 24));
+        }
+        solid.skin(rings, kFrame);
+        for (int i = 0; i < 20; ++i) {
+            const double z = -3.42 + 0.070 * i;
+            const glm::dvec3 at = beam(z) + glm::dvec3(-side * 0.0105, i % 2 == 0 ? 0.024 : -0.024, 0.0);
+            solid.rod({at, at - glm::dvec3(side * 0.0060, 0.0, 0.0)}, 0.0048,
+                      i % 3 == 0 ? kSilver : kFastener, 6);
+        }
+        // The outlet that keeps the glass clear.
+        const glm::dvec3 outlet = beam(-2.93) - glm::dvec3(side * 0.0110, 0.0, 0.0);
+        solid.set_frame(lying(outlet, {-side, 0.28, 0.0}, {0.0, 0.0, side}));
+        add_grille(solid, {0.060, 0.038}, 6);
+        add_screw_head(solid, {0.0, -0.0345}, 0.0100, 0.0050, kSilver);
+        solid.set_frame(glm::dmat4(1.0));
+    }
+    solid.set_casts_shadow(true);
 }
 
 /// The bow between windshield and canopy: bolts, a bright handle on each side, mirrors, and a cable.
@@ -661,7 +670,6 @@ glm::dmat4 f15_surface(Surface surface) {
 
 void add_f15_structure(SolidBuilder& solid, const HudGlass& glass) {
     add_walls(solid);
-    add_bow(solid);
     add_side_fittings(solid);
     add_panel(solid);
     add_deck(solid, kDeck);
@@ -672,6 +680,11 @@ void add_f15_structure(SolidBuilder& solid, const HudGlass& glass) {
     add_gear_lights(solid, false);
     add_seat(solid, SeatHandles::kSides);
     add_pedal_rails(solid);
+}
+
+void add_f15_canopy(SolidBuilder& solid) {
+    add_canopy_frame(solid);
+    add_bow(solid);
 }
 
 glm::dmat4 f15_gear_hinge() {

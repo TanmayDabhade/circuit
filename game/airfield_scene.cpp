@@ -128,7 +128,7 @@ core::Result<void> AirfieldScene::load_models(const std::filesystem::path& folde
         if (!id) {
             return id.error();
         }
-        Model model{id.value(), {}, {}, {}};
+        Model model{id.value(), {}, {}, {}, {}};
         for (const aircraft::ControlSurface& surface : definition_.model.surfaces) {
             const auto node = renderer_->find_node(model.id, surface.node);
             if (!node) {
@@ -149,6 +149,13 @@ core::Result<void> AirfieldScene::load_models(const std::filesystem::path& folde
                 return node.error();
             }
             model.bays.push_back(node.value());
+        }
+        if (const auto& canopy = definition_.model.canopy) {
+            const auto node = renderer_->find_node(model.id, canopy->node);
+            if (!node) {
+                return node.error();
+            }
+            model.canopy = node.value();
         }
         renderer_->set_model_visible(model.id, models_.empty());
         models_.push_back(std::move(model));
@@ -415,6 +422,7 @@ AirfieldScene::Advice AirfieldScene::advice() const {
 
 void AirfieldScene::restart() {
     combat_ = {};
+    canopy_ = {};
     bays_open_ = false;
     bay_opening_ = 0;
     if (missile_) {
@@ -500,6 +508,16 @@ bool AirfieldScene::toggle_bays() {
     return true;
 }
 
+glm::dmat4 AirfieldScene::canopy_motion() const {
+    const auto& canopy = definition_.model.canopy;
+    if (!canopy) {
+        return glm::dmat4(1.0);
+    }
+    const glm::dmat4 body_from_model = aircraft::body_from_model(definition_.model);
+    return body_from_model * aircraft::bay_rotation(*canopy, canopy_.opening()) *
+           glm::inverse(body_from_model);
+}
+
 void AirfieldScene::move_bays(double elapsed_s) {
     constexpr double kOpeningTimeS = 0.8; // Estimate: launches show the doors open for a second or so.
     const double step = elapsed_s / kOpeningTimeS;
@@ -553,6 +571,9 @@ void AirfieldScene::pose_model() {
     for (std::size_t i = 0; i < model.bays.size(); ++i) {
         renderer_->set_node_motion(model.bays[i],
                                    aircraft::bay_rotation(definition_.model.bays[i], bay_opening_));
+    }
+    if (const auto& canopy = definition_.model.canopy; canopy && model.canopy) {
+        renderer_->set_node_motion(*model.canopy, aircraft::bay_rotation(*canopy, canopy_.opening()));
     }
 }
 

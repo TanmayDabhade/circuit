@@ -309,6 +309,10 @@ core::Result<AircraftDefinition> read_definition(const core::KeyValueFile& file,
                 model.bays.push_back(std::move(part));
             }
         }
+        if (read.contains("canopy.node")) {
+            model.canopy = BayPart{read.text("canopy.node"), read.vector("canopy.pivot_m"),
+                                   read.rotation("canopy.open_xyzw")};
+        }
         if (read.contains("nozzle.exit_m")) {
             Nozzle nozzle;
             nozzle.exit_m = read.vector("nozzle.exit_m");

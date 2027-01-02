@@ -58,6 +58,7 @@ enum class Key {
     kK,
     kV,
     kY,
+    kP,
     kTab,
     kF3,
     kF5,

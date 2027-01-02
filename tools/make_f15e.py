@@ -399,17 +399,25 @@ def build(detail, report):
         rows.append((s, row))
         if s in (4.38, 6.02):
             bows.append([at(w * math.copysign(abs(math.cos(a)) ** 0.92, -math.cos(a)), base + (top - base) * math.sin(a) ** 0.85, s) for a in spread(0.0, math.pi, count(30, 6))])
+    # The windshield in front of the bow stays, the rest opens.
+    windshield = [row for s, row in rows if s <= 4.38]
+    opens = [row for s, row in rows if s >= 4.38]
+    fixed.rings(windshield, "glass")
     glass = Shape()
-    glass.rings([row for _, row in rows], "glass")
-    made.parts["Canopy"] = glass
-    fixed.fan(rows[-1][1], "frame")
-    fixed.fan(rows[-1][1][::-1], "frame")
+    glass.rings(opens, "glass")
+    glass.fan(opens[-1], "frame")
+    glass.fan(opens[-1][::-1], "frame")
     if detail < 2:
-        rails = {side: [row[0 if side < 0 else -1] for _, row in rows] for side in (-1, 1)}
         sides_of = 6 if detail == 0 else 4
-        fixed += af.tube(rails[-1][::-1] + rails[1][1:], 0.022, "frame", sides_of)
-        for bow in (*bows, rows[-1][1]):
-            fixed += af.tube(bow, 0.022, "frame", sides_of, across=(0.0, 0.0, 1.0))
+        left, right = ([row[i] for row in windshield] for i in (0, -1))
+        fixed += af.tube(left[::-1] + right[1:], 0.022, "frame", sides_of)
+        fixed += af.tube(bows[0], 0.022, "frame", sides_of, across=(0.0, 0.0, 1.0))
+        for i in (0, -1):
+            glass += af.tube([row[i] for row in opens], 0.022, "frame", sides_of, across=(0.0, 1.0, 0.0))
+        for bow in [*bows, rows[-1][1]]:
+            glass += af.tube(bow, 0.022, "frame", sides_of, across=(0.0, 0.0, 1.0))
+    made.parts["Canopy"] = glass
+    if detail < 2:
         # The seat of the weapon systems officer, and the top of the panel in front of it.
         fixed += box(at(-0.24, 2.30, 6.98), at(0.24, 3.12, 7.14), "frame")
         fixed += box(at(-0.15, 3.12, 6.98), at(0.15, 3.32, 7.12), "tyre")

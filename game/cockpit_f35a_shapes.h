@@ -21,6 +21,8 @@ inline constexpr Paint kF35Gray{0.27, 0.285, 0.29, 0.0};
 
 /// Everything but what stands on the panels.
 void add_f35_structure(SolidBuilder& solid);
+/// The bow and the frame, which open with the canopy.
+void add_f35_canopy(SolidBuilder& solid);
 
 glm::dmat4 f35_gear_hinge();
 core::MeshData f35_part(CockpitPart part);

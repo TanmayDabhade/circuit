@@ -109,6 +109,11 @@ core::Result<HangarScene::Parked> HangarScene::park(const std::string& id) const
     if (const auto added = add(design.structure(), glm::dmat4(1.0)); !added) {
         return added.error();
     }
+    if (design.canopy != nullptr) {
+        if (const auto added = add(design.canopy(), glm::dmat4(1.0)); !added) {
+            return added.error();
+        }
+    }
     for (const CockpitPart part : {CockpitPart::kStick, CockpitPart::kThrottle}) {
         if (std::ranges::find(design.parts, part) == design.parts.end()) {
             continue;

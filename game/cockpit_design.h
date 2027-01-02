@@ -31,6 +31,8 @@ struct CockpitDesign {
     glm::dmat4 body_from_gear_hinge{1.0};
     std::span<const CockpitPart> parts; ///< Those that this cockpit has.
     core::MeshData (*structure)() = nullptr;
+    /// What is on the canopy and opens with it. Null for none.
+    core::MeshData (*canopy)() = nullptr;
     core::MeshData (*part)(CockpitPart) = nullptr;
     PartPose (*part_pose)(CockpitPart, const CockpitReadings&, double local_time_h) = nullptr;
     core::MeshData (*display_faces)() = nullptr;

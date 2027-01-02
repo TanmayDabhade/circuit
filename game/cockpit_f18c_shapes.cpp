@@ -91,35 +91,6 @@ void add_walls(SolidBuilder& solid) {
                            j < 4 ? kHornetGray : (j == 5 ? kFloor : kWall), false);
             }
         }
-        // The frame of the canopy from the bow to the rear: a black beam with holes, and bolts below them.
-        constexpr int kPieces = 18;
-        std::vector<std::vector<glm::dvec3>> rings;
-        rings.reserve(kPieces + 1);
-        for (int i = 0; i <= kPieces; ++i) {
-            const double z = std::lerp(kBowM + 0.02, -2.02, static_cast<double>(i) / kPieces);
-            const TubStation at = station_at(kStations, z);
-            rings.push_back(ring({side * (at.sill_half_m - 0.014), at.sill_height_m + 0.050, z},
-                                 {0.011, 0.0, 0.0}, {-side * 0.004, 0.041, 0.0}, 7.0, 24));
-        }
-        solid.skin(rings, kFrame);
-        for (int i = 0; i < 13; ++i) {
-            const double z = -3.34 + 0.105 * i;
-            const TubStation at = station_at(kStations, z);
-            const TubStation next = station_at(kStations, z + 0.05);
-            const glm::dvec3 along(side * (next.sill_half_m - at.sill_half_m),
-                                   next.sill_height_m - at.sill_height_m, 0.05);
-            const glm::dvec3 out = glm::normalize(glm::cross(along, glm::dvec3(0.0, side, 0.0)));
-            solid.set_frame(lying({side * (at.sill_half_m - 0.0262), at.sill_height_m + 0.060, z},
-                                  out + glm::dvec3(0.0, -0.09, 0.0), along * side));
-            solid.turned(
-                std::array<glm::dvec2, 4>{{{0.0195, 0.0}, {0.0190, 0.0016}, {0.0168, 0.0016}, {0.0160, 0.0}}},
-                kFrame, 20);
-            solid.cylinder({0.0, 0.0}, 0.0, 0.0007, 0.0162, 0.0162, kBlack, 20);
-            for (const double x : {-0.040, 0.0}) {
-                solid.cylinder({x, -0.029}, 0.0, 0.0018, 0.0038, 0.0030, kMetal, 8);
-            }
-        }
-        solid.set_frame(glm::dmat4(1.0));
         // Quilted padding under the sill beside the knees.
         for (int i = 0; i < 6; ++i) {
             const double z = -3.27 + 0.062 * i;
@@ -158,6 +129,44 @@ void add_walls(SolidBuilder& solid) {
             solid.box({x - 0.055, kFloorM + 0.0035, z}, {x + 0.055, kFloorM + 0.0065, z + 0.010}, kRubber);
         }
     }
+}
+
+/// The frame on both sides, which lies on the sills.
+void add_canopy_frame(SolidBuilder& solid) {
+    solid.set_frame(glm::dmat4(1.0));
+    solid.set_casts_shadow(false);
+    for (const double side : {-1.0, 1.0}) {
+        // The frame of the canopy from the bow to the rear: a black beam with holes, and bolts below them.
+        constexpr int kPieces = 18;
+        std::vector<std::vector<glm::dvec3>> rings;
+        rings.reserve(kPieces + 1);
+        for (int i = 0; i <= kPieces; ++i) {
+            const double z = std::lerp(kBowM + 0.02, -2.02, static_cast<double>(i) / kPieces);
+            const TubStation at = station_at(kStations, z);
+            rings.push_back(ring({side * (at.sill_half_m - 0.014), at.sill_height_m + 0.050, z},
+                                 {0.011, 0.0, 0.0}, {-side * 0.004, 0.041, 0.0}, 7.0, 24));
+        }
+        solid.skin(rings, kFrame);
+        for (int i = 0; i < 13; ++i) {
+            const double z = -3.34 + 0.105 * i;
+            const TubStation at = station_at(kStations, z);
+            const TubStation next = station_at(kStations, z + 0.05);
+            const glm::dvec3 along(side * (next.sill_half_m - at.sill_half_m),
+                                   next.sill_height_m - at.sill_height_m, 0.05);
+            const glm::dvec3 out = glm::normalize(glm::cross(along, glm::dvec3(0.0, side, 0.0)));
+            solid.set_frame(lying({side * (at.sill_half_m - 0.0262), at.sill_height_m + 0.060, z},
+                                  out + glm::dvec3(0.0, -0.09, 0.0), along * side));
+            solid.turned(
+                std::array<glm::dvec2, 4>{{{0.0195, 0.0}, {0.0190, 0.0016}, {0.0168, 0.0016}, {0.0160, 0.0}}},
+                kFrame, 20);
+            solid.cylinder({0.0, 0.0}, 0.0, 0.0007, 0.0162, 0.0162, kBlack, 20);
+            for (const double x : {-0.040, 0.0}) {
+                solid.cylinder({x, -0.029}, 0.0, 0.0018, 0.0038, 0.0030, kMetal, 8);
+            }
+        }
+        solid.set_frame(glm::dmat4(1.0));
+    }
+    solid.set_casts_shadow(true);
 }
 
 /// The bow between windshield and canopy with its bolts, two mirrors, the compass, and two warning lights.
@@ -721,7 +730,6 @@ glm::dmat4 f18_surface(Surface surface) {
 
 void add_f18_structure(SolidBuilder& solid, const HudGlass& glass) {
     add_walls(solid);
-    add_bow(solid);
     add_side_fittings(solid);
     add_panel(solid);
     add_compass(solid);
@@ -733,6 +741,11 @@ void add_f18_structure(SolidBuilder& solid, const HudGlass& glass) {
     add_gear_lights(solid, false);
     add_ejection_seat(solid);
     add_pedal_rails(solid);
+}
+
+void add_f18_canopy(SolidBuilder& solid) {
+    add_canopy_frame(solid);
+    add_bow(solid);
 }
 
 glm::dmat4 f18_gear_hinge() {

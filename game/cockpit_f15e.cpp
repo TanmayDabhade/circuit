@@ -574,6 +574,12 @@ core::MeshData structure() {
     return moved(solid.take(), kToF15);
 }
 
+core::MeshData canopy() {
+    SolidBuilder solid;
+    add_f15_canopy(solid);
+    return moved(solid.take(), kToF15);
+}
+
 core::MeshData part(CockpitPart part) {
     return moved(f15_part(part), kToF15);
 }
@@ -608,6 +614,7 @@ const CockpitDesign& f15e_cockpit() {
             .body_from_gear_hinge = kToF15 * f15_gear_hinge(),
             .parts = kParts,
             .structure = structure,
+            .canopy = canopy,
             .part = part,
             .part_pose = pose,
             .display_faces = [] { return glass_faces(kDisplays, kSheetPx, f15_body_from_surface); },
