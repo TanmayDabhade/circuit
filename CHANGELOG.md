@@ -130,6 +130,9 @@ Version 0.0.1 is not tagged or released. It waits for validation on Windows.
 
 ### Changed
 
+- The nose wheel of every jet turns with the pedals (Z and X), also for friends to see. It turns less the faster the jet rolls, and from about 63 to
+  73 knots, depending on the jet, it stays straight: then the rudder steers. Flights recorded before must be recorded again, and everybody in
+  a multiplayer game needs the same version.
 - The cone of mist flashes up as a jet passes the speed of sound and is gone a few seconds later.
 - The flame and the glow of the F-22A turn with its nozzles.
 - Thrust vectoring of the F-22A acts on the flight. Slow and with the throttle forward, pull the stick all the way back: the nose comes up to 60

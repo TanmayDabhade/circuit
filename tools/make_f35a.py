@@ -490,16 +490,17 @@ def build(detail, report):
     axle = at(0.0, 0.285, 4.25)
     leg = rod(pivot, mix(pivot, axle, 0.62), 0.065, "white", sides)
     leg += rod(mix(pivot, axle, 0.55), add(axle, (0, 0.10, 0)), 0.042, "metal", sides)
+    turning = af.wheel(axle, (1.0, 0.0, 0.0), 0.285, 0.22, detail)  # The fork turns with the wheel.
     for x in (-0.15, 0.15):
-        leg += rod(add(axle, (x, 0.34, 0)), add(axle, (x, 0, 0)), 0.024, "white", sides)
-    leg += rod(add(axle, (-0.17, 0.34, 0)), add(axle, (0.17, 0.34, 0)), 0.035, "white", sides)
-    leg += rod(add(axle, (-0.17, 0, 0)), add(axle, (0.17, 0, 0)), 0.026, "metal", sides)
+        turning += rod(add(axle, (x, 0.34, 0)), add(axle, (x, 0, 0)), 0.024, "white", sides)
+    turning += rod(add(axle, (-0.17, 0.34, 0)), add(axle, (0.17, 0.34, 0)), 0.035, "white", sides)
+    turning += rod(add(axle, (-0.17, 0, 0)), add(axle, (0.17, 0, 0)), 0.026, "metal", sides)
     if detail < 2:
         leg += rod(mix(pivot, axle, 0.45), add(pivot, (0, -0.06, -0.20)), 0.03, "white", sides)
         for x in (-0.09, 0.09):
             leg += rod(add(mix(pivot, axle, 0.42), (x, 0, -0.05)), add(mix(pivot, axle, 0.42), (x, 0, -0.12)), 0.055, "metal", sides)
     made.parts["Gear_Nose"] = leg
-    made.parts["Wheel_Nose"] = af.wheel(axle, (1.0, 0.0, 0.0), 0.285, 0.22, detail)
+    made.parts["Wheel_Nose"] = turning
     made.gear.append(("Gear_Nose", pivot, turn_about((1, 0, 0), math.radians(97.0))))
     made.gear.append(("Wheel_Nose", axle, (0, 0, 0, 1)))
     # Main: swings forward and turns, so that the wheel lies along the side wall.

@@ -69,6 +69,21 @@ void steer_by_air_on_runway(const AircraftConfiguration& c, AircraftState& s, co
     rate += kStepSeconds * 4 * pressure * (-yaw - rate);
 }
 
+// The wheel follows the pedals on the ground. In the air and on a catapult it is held straight.
+void turn_nose_wheel(const GroundRig& rig, AircraftState& s, double yaw, const SurfaceQuery& surface) {
+    double target = 0;
+    if (s.on_ground && s.catapult == CatapultPhase::kFree) {
+        const auto ground = surface.sample(geodetic_from_ecef(s.position_ecef_m));
+        target = yaw * nose_wheel_limit_rad(rig, glm::length(s.velocity_ecef_m_s - ground.velocity_ecef_m_s));
+    }
+    if (rig.steer_until_m_s > 0) {         // Hydraulic.
+        constexpr double kTurnRad_s = 1.0; // Estimated.
+        const double most = kTurnRad_s * kStepSeconds;
+        target = s.nose_wheel_rad + std::clamp(target - s.nose_wheel_rad, -most, most);
+    }
+    s.nose_wheel_rad = target;
+}
+
 glm::dvec3 hook_end_m(const HookParameters& hook, const AircraftState& s) {
     return s.position_ecef_m + s.ecef_from_body * hook.tip_body_m;
 }
@@ -156,6 +171,9 @@ void AircraftSimulation::step(const AircraftControls& controls, const Environmen
     const double thrust_n = burn_fuel(state, engine, kStepSeconds);
     state.wheels = {};
     const bool wheeled = configuration_.ground_rig && state.gear_extension == 1.0;
+    if (configuration_.ground_rig) {
+        turn_nose_wheel(*configuration_.ground_rig, state, command.yaw, surface);
+    }
     if (state.on_ground && !wheeled) {
         return; // Retain the contact stop for bodies without deployed wheels.
     }

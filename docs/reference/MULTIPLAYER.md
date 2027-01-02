@@ -66,7 +66,7 @@ is a second router or a provider's before it: the port is closed again and the p
 
 The code contains the host's internet address. It is for friends, not for a public page. Messages are not encrypted.
 
-## Protocol version 2
+## Protocol version 3
 
 UDP over IPv4, least significant byte first, at most 1,200 bytes, port 47800. Every datagram begins with `CI`, the version, and a type.
 Text is a length and printable ASCII.
@@ -85,8 +85,8 @@ Text is a length and printable ASCII.
 | 9 | Bye | nothing | once |
 | 10 | Beacon | token, port u16, players u8, name | each second, in the local network |
 
-**State, 73 bytes with the header:** player u16, step u32, ECEF position 3 x f64, ECEF velocity 3 x f32, body to ECEF quaternion
-**w x y z** 4 x f32, ten levers u8 (elevator, aileron, rudder, trailing and leading flaps, gear, hook, speed brake, throttle, bays),
+**State, 74 bytes with the header:** player u16, step u32, ECEF position 3 x f64, ECEF velocity 3 x f32, body to ECEF quaternion
+**w x y z** 4 x f32, eleven levers u8 (elevator, aileron, rudder, nose wheel, trailing and leading flaps, gear, hook, speed brake, throttle, bays),
 flags u8 (1 on the ground, 2 crashed). A lever has 254 steps over its range, so that the middle is exact. A position outside 6,300 to 6,600 km from the Earth's
 centre, a speed above 2,000 m/s, a quaternion that is not of unit length and anything not finite are refused (N09).
 
@@ -94,7 +94,7 @@ centre, a speed above 2,000 m/s, a quaternion that is not of unit length and any
 - The conditions, time of day and clouds, are those of the player who has been in the game longest.
 - A Hello also says that the player is still there. Silence for 20 s means gone: a slow computer needs that long to load a flight.
 - At most 16 players. Each may say five things at once, then one every two seconds.
-- The host sends `N (N - 1) * 20 * 73` bytes a second (derived): 18 kB/s for 4 players, 82 kB/s for 8, 350 kB/s for 16.
+- The host sends `N (N - 1) * 20 * 74` bytes a second (derived): 18 kB/s for 4 players, 83 kB/s for 8, 355 kB/s for 16.
 
 ## Smoothing
 

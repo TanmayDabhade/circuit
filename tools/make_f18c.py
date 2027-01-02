@@ -419,13 +419,12 @@ def build(detail, report):
     axle = at(0.0, 0.28, 5.48)
     leg = rod(pivot, mix(pivot, axle, 0.60), 0.070, "white", sides)
     leg += rod(mix(pivot, axle, 0.55), axle, 0.045, "metal", sides)
-    leg += rod(add(axle, (-0.24, 0, 0)), add(axle, (0.24, 0, 0)), 0.03, "metal", sides)
+    pair = rod(add(axle, (-0.24, 0, 0)), add(axle, (0.24, 0, 0)), 0.03, "metal", sides)  # It turns with the wheels.
     if detail < 2:
         leg += rod(mix(pivot, axle, 0.50), add(pivot, (0, -0.06, -0.22)), 0.035, "white", sides)
-        leg += rod(add(axle, (0, 0.10, -0.06)), add(axle, (0, 0.62, -0.11)), 0.020, "metal", sides)
+        pair += rod(add(axle, (0, 0.10, -0.06)), add(axle, (0, 0.62, -0.11)), 0.020, "metal", sides)
         leg += rod(add(mix(pivot, axle, 0.42), (0, 0, -0.06)), add(mix(pivot, axle, 0.42), (0, 0, -0.15)), 0.07, "metal", sides)
     made.parts["Gear_Nose"] = leg
-    pair = Shape()
     for x in (-0.16, 0.16):
         pair += af.wheel(add(axle, (x, 0, 0)), (1.0, 0.0, 0.0), 0.28, 0.165, detail)
     made.parts["Wheel_Nose"] = pair

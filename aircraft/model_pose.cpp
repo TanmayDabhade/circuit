@@ -33,7 +33,11 @@ glm::dmat4 bay_rotation(const BayPart& part, double opened) {
 glm::dmat4 gear_rotation(const GearPart& part, const simulation::AircraftState& state) {
     const double share =
         std::clamp((state.gear_extension - part.moves_from) / (part.moves_to - part.moves_from), 0.0, 1.0);
-    const glm::dquat turn = glm::slerp(part.stowed, glm::dquat(1.0, 0.0, 0.0, 0.0), share);
+    glm::dquat turn = glm::slerp(part.stowed, glm::dquat(1.0, 0.0, 0.0, 0.0), share);
+    if (const auto& axis = part.steer_axis; axis && state.nose_wheel_rad != 0.0) {
+        // About an axis that points up a turn to the left is positive.
+        turn = turn * glm::angleAxis(-state.nose_wheel_rad, glm::normalize(*axis));
+    }
     return glm::translate(glm::translate(glm::dmat4(1.0), part.pivot) * glm::mat4_cast(turn), -part.pivot);
 }
 

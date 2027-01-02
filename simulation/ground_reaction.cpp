@@ -1,9 +1,23 @@
 #include "simulation/ground_reaction.h"
 
+#include "simulation/environment_state.h"
+
 #include <algorithm>
+#include <cmath>
 #include <glm/geometric.hpp>
 
 namespace circuit::simulation {
+
+double nose_wheel_limit_rad(const GroundRig& rig, double speed_m_s) {
+    if (rig.steer_until_m_s <= 0)
+        return rig.steer_limit_rad;
+    if (speed_m_s >= rig.steer_until_m_s)
+        return 0;
+    // Estimated: what a turn may pull sideways. With full pedal at speed the nose tire would only skid.
+    constexpr double kSideways_m_s2 = 0.3 * kStandardGravityM_s2;
+    const double wheelbase_m = rig.struts[1].arm_body_m.z - rig.struts[0].arm_body_m.z;
+    return std::min(rig.steer_limit_rad, std::atan2(kSideways_m_s2 * wheelbase_m, speed_m_s * speed_m_s));
+}
 
 GroundReaction resolve_ground_reaction(const GroundRig& rig, AircraftState& state, double mass_kg,
                                        AircraftControls controls, const SurfaceQuery& surface, double dt_s) {
@@ -31,7 +45,7 @@ GroundReaction resolve_ground_reaction(const GroundRig& rig, AircraftState& stat
                      [](const WheelSupport& w) { return w.normal_n > 0; }))
         return {};
     const TireParameters tires{
-        mass_kg,  inertia.y,      rig.steer_limit_rad, rig.rolling_coefficient, rig.cornering_per_rad,
+        mass_kg,  inertia.y,      state.nose_wheel_rad, rig.rolling_coefficient, rig.cornering_per_rad,
         rig.grip, rig.free_caster};
     const auto planar =
         resolve_tires(legs, vertical.wheels, tires,

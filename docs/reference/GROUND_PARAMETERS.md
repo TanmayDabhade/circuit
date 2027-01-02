@@ -54,3 +54,22 @@ origin height as the reference. At configured empty + payload + full fuel weight
 W × main aft distance / wheelbase and the mains split the rest. Add each static load divided by
 its spring rate to the reference height for the unloaded wheel reach. Hold those lengths fixed
 during fuel burn. Mass changes during flight, while mass centre and inertia remain fixed.
+
+## Nose wheel of the jets
+
+| Type | Most, degrees | Held straight from, knots |
+| --- | --- | --- |
+| F-16C | 32 | 70 |
+| F/A-18C | 41 | 63 |
+| F-22A | 45 | 68 |
+| F-35A | 44 | 71 |
+| F-15E | 41 | 73 |
+
+- **70 knots for the F-16C:** pilots of simulators [quote its manual](https://forum.dcs.world/topic/218178-f-16-nose-wheel-steering-issues) so. Others
+  say 50 to 80. The manual itself was not at hand.
+- **The others are estimated:** the same share of their approach speed, because the rudder takes over where it has enough air. No published
+  number was found for them.
+- **Below that speed** the wheel turns only as far as a turn with 0.3 g sideways needs, atan(0.3 g L / v²) with the wheelbase L: all the way up
+  to about 8 knots, 6 to 10 degrees at 20 knots. **Estimated.** With more the tire would skid.
+- Real pilots switch the steering on and off and have two ranges, such as 16 and 75 degrees in the
+  [F/A-18](https://forum.dcs.world/topic/178377-fa-18c-nose-wheel-steering). Here it does so by itself. Brakes and rudder steer at any speed.

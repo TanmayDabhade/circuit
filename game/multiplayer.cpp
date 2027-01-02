@@ -50,6 +50,7 @@ net::State to_net(const simulation::AircraftState& state, double bay_opening, bo
     set(State::kElevator, state.elevator);
     set(State::kAileron, state.aileron);
     set(State::kRudder, state.rudder);
+    set(State::kNoseWheel, state.nose_wheel_rad);
     set(State::kTrailingFlap, state.trailing_edge_flap_rad);
     set(State::kLeadingFlap, state.leading_edge_flap_rad);
     set(State::kGear, state.gear_extension);
@@ -71,6 +72,7 @@ simulation::AircraftState from_net(const net::State& state) {
     result.elevator = get(State::kElevator);
     result.aileron = get(State::kAileron);
     result.rudder = get(State::kRudder);
+    result.nose_wheel_rad = get(State::kNoseWheel);
     result.trailing_edge_flap_rad = get(State::kTrailingFlap);
     result.leading_edge_flap_rad = get(State::kLeadingFlap);
     result.gear_extension = get(State::kGear);

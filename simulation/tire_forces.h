@@ -25,7 +25,7 @@ struct TireResult {
 struct TireParameters {
     double mass_kg{};
     double yaw_inertia_kg_m2{};
-    double max_steer_rad{};
+    double nose_wheel_rad{}; ///< Positive turns right.
     double rolling_coefficient{};
     double cornering_per_rad{}; ///< Lateral stiffness divided by normal load.
     std::array<double, 3> grip{};

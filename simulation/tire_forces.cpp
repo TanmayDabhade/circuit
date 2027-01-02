@@ -27,7 +27,7 @@ TireResult resolve_tires(const std::array<StrutInput, 3>& gear, const std::array
     glm::dvec3 velocity(free_motion.right_m_s, free_motion.forward_m_s, free_motion.yaw_body_rad_s);
     std::array<Contact, 3> contacts{};
     for (std::size_t i = 0; i < gear.size(); ++i) {
-        double steer = i == 0 ? controls.yaw * p.max_steer_rad : 0;
+        double steer = i == 0 ? p.nose_wheel_rad : 0;
         const auto& arm = gear[i].arm_body_m;
         // Point velocity is v + omega x arm. Forward is body -Z.
         const glm::dvec3 right(1, 0, arm.z);
