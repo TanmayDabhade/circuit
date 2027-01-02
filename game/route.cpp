@@ -5,6 +5,7 @@
 #include "simulation/environment_state.h"
 #include "world/airport_layout.h"
 #include "world/approach_guidance.h"
+#include "world/carrier.h"
 
 #include <algorithm>
 #include <cmath>
@@ -41,6 +42,10 @@ const double kSteepestDescent = std::tan(glm::radians(6.0));
 constexpr double kDescentClearanceM = 1'000.0 * kFoot;
 /// Room for the turn onto the route.
 constexpr double kFirstTurnKm = 6.0;
+
+/// The approach to a carrier by instruments (CV NATOPS, Case III): level at 1,200 ft from 10 NM behind it.
+constexpr double kShipHeightM = 1'200.0 * kFoot;
+constexpr double kShipEntryM = 10.0 * kNauticalMileM;
 
 /// Of a turn onto the next leg.
 constexpr double kTurnBankRad = glm::radians(45.0);
@@ -85,6 +90,50 @@ Way survey(const world::TerrainFunction& world, const world::MapPositionKm& from
     return way;
 }
 
+double clear_of(const Way& way) {
+    return rounded_up(way.highest_m + kClearanceM, 500.0);
+}
+
+/// The departure and the player's own points. Returns where the arrival is flown to from.
+world::MapPositionKm begin_route(Route& route, const world::MapPositionKm& from_km,
+                                 const world::Airfield* departure, std::span<const RoutePoint> own) {
+    route.from_km = from_km;
+    world::MapPositionKm at_km = from_km;
+    if (departure != nullptr) {
+        at_km = world::map_from_field(*departure, {0.0, departure->length_m / 2.0 + kDepartureM});
+        route.points.push_back({"DEP", at_km, departure->elevation_m + kDepartureHeightM});
+    }
+    route.own_begin = route.points.size();
+    for (const RoutePoint& point : own) {
+        route.points.push_back(point);
+        at_km = point.position_km;
+    }
+    route.arrival_begins = route.points.size();
+    return at_km;
+}
+
+/// The altitudes before the arrival, when its points are known.
+void finish_route(const world::TerrainFunction& world, Route& route) {
+    const auto before = [&](std::size_t i) {
+        return i == 0 ? route.from_km : route.points[i - 1].position_km;
+    };
+    const RoutePoint& first = route.points[route.arrival_begins];
+    const Way last = survey(world, before(route.arrival_begins), first);
+    route.safe_altitude_m = std::max(first.altitude_m, clear_of(last));
+    route.descent = last.descent;
+    // Over its own points the aircraft is high enough for the legs on both sides, and no higher before the
+    // last leg than the descent there allows.
+    double after_m = std::min(
+        route.safe_altitude_m,
+        first.altitude_m + route.descent * distance_m(before(route.arrival_begins), first.position_km));
+    for (std::size_t i = route.arrival_begins; i-- > route.own_begin;) {
+        RoutePoint& point = route.points[i];
+        const double leg_m = clear_of(survey(world, before(i), point));
+        point.altitude_m = std::max(leg_m, after_m);
+        after_m = leg_m;
+    }
+}
+
 } // namespace
 
 CircuitSide circuit_side(const world::TerrainFunction& world, const world::Airfield& airfield) {
@@ -120,22 +169,17 @@ Arrival suggested_arrival(const world::Airfield& destination, const world::MapPo
 
 Route plan_route(const world::TerrainFunction& world, const world::Airfield& destination, Arrival arrival,
                  const CircuitGuide& circuit, const world::MapPositionKm& from_km,
-                 const world::Airfield* departure) {
+                 const world::Airfield* departure, std::span<const RoutePoint> own) {
     Route route;
     route.destination = destination.ident;
     route.arrival = arrival;
-    route.from_km = from_km;
     const double ground_m = destination.elevation_m;
     const auto add = [&](std::string_view name, const world::FieldPositionM& place, double height_m) {
         route.points.push_back({name, world::map_from_field(destination, place), ground_m + height_m});
     };
-    world::MapPositionKm way_from_km = from_km;
-    const bool same_field = departure != nullptr && departure->ident == destination.ident;
-    if (departure != nullptr && !same_field) {
-        way_from_km = world::map_from_field(*departure, {0.0, departure->length_m / 2.0 + kDepartureM});
-        route.points.push_back({"DEP", way_from_km, departure->elevation_m + kDepartureHeightM});
-    }
-    route.arrival_begins = route.points.size();
+    const bool same_field = departure != nullptr && departure->ident == destination.ident && own.empty();
+    const world::MapPositionKm way_from_km =
+        begin_route(route, from_km, same_field ? nullptr : departure, own);
     const double half_m = destination.length_m / 2.0;
     const double glide = std::tan(glm::radians(world::ApproachGuidance::kGlidePathDeg));
     if (arrival == Arrival::kStraightIn && !same_field) {
@@ -169,10 +213,28 @@ Route plan_route(const world::TerrainFunction& world, const world::Airfield& des
         add("FINAL", {0.0, base_y_m}, circuit.final_height_m());
     }
     add("RWY", {0.0, -half_m}, 0.0);
-    const RoutePoint& first = route.points[route.arrival_begins];
-    const Way way = survey(world, way_from_km, first);
-    route.safe_altitude_m = std::max(first.altitude_m, rounded_up(way.highest_m + kClearanceM, 500.0));
-    route.descent = way.descent;
+    finish_route(world, route);
+    return route;
+}
+
+Route plan_ship_route(const world::TerrainFunction& world, const world::FieldFrame& landing,
+                      const world::MapPositionKm& from_km, const world::Airfield* departure,
+                      std::span<const RoutePoint> own) {
+    Route route;
+    route.destination = kShipIdent;
+    route.arrival = Arrival::kStraightIn;
+    begin_route(route, from_km, departure, own);
+    const auto add = [&](std::string_view name, double behind_m, double altitude_m) {
+        const auto place = simulation::geodetic_from_ecef(landing.position_to_ecef({0.0, 0.0, behind_m}));
+        route.points.push_back({name, world::map_from_geodetic(place), altitude_m});
+    };
+    const double meets_m = (kShipHeightM - world::carrier::kDeckHeightM) /
+                           std::tan(glm::radians(world::carrier::kGlideSlopeDeg));
+    add("IAF", kShipEntryM, kShipHeightM);
+    route.circuit_begins = route.points.size();
+    add("FAF", meets_m, kShipHeightM);
+    add("SHIP", 0.0, world::carrier::kDeckHeightM);
+    finish_route(world, route);
     return route;
 }
 
@@ -230,7 +292,7 @@ void RouteFollower::update(const CircuitGuide& circuit) {
 
 bool RouteFollower::off_track(const world::MapPositionKm& position_km) const {
     constexpr double kNearKm = 15.0; // Where the turns of the arrival begin.
-    if (next_ != route_.arrival_begins || in_circuit_) {
+    if (next_ < route_.own_begin || in_circuit_) {
         return false;
     }
     const world::MapPositionKm& to = route_.points[next_].position_km;

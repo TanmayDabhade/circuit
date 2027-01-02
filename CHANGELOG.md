@@ -25,6 +25,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions fol
   the side it lies on, or straight in when the jet already comes from there, high enough over the hills. Change it with **PATTERN** and
   **STRAIGHT IN**. The route is on the map, on the navigation displays and the head-up display of all five jets, and in the line at
   the top, which goes on to guide the landing there. The tower and the logbook follow to the new airfield.
+- Your own points on the route, up to six: on the map, choose a destination, then **ADD POINTS** and click where to come by. **DEL POINT**
+  takes the last one away. The route stays high enough over the hills between them.
+- The aircraft carrier as destination. Click it on the map and press **SET DEST CVN**: the route leads to 10 miles behind it, level at
+  1,200 ft, then down its glide slope from 3 miles, and follows the ship as it sails. Fly past it, and it leads round again.
 - A round map at the upper left, with the heading up: compass, airfields, other aircraft, the ship and the route, and below it speed,
   altitude and the way to the next point. N changes its range from 5 to 80 miles, or puts it away.
 - Three destroyers and a cruiser sail with the carrier. One follows behind as the plane guard. They are solid, so keep clear of them.

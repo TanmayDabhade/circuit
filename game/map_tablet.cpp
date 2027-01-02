@@ -152,6 +152,8 @@ MapTablet::MapTablet(const world::TerrainFunction& world, const world::Airfield&
 void MapTablet::toggle() {
     open_ = !open_;
     dragging_ = false;
+    adding_ = false;
+    placing_ = false;
     changed_ = true;
     shown_lines_.clear();
 }
@@ -206,11 +208,20 @@ std::vector<MapTablet::Placed> MapTablet::buttons(glm::uvec2 window_px) const {
             from.x += (width + 0.4F) * capital;
         };
         if (is_destination()) {
-            in_row(Button::kPattern, 7.6F);
-            in_row(Button::kStraightIn, 9.4F);
+            if (!ship_) {
+                in_row(Button::kPattern, 7.6F);
+                in_row(Button::kStraightIn, 9.4F);
+            }
             in_row(Button::kClear, 9.0F);
         } else {
             in_row(Button::kFlyThere, 17.0F);
+        }
+        if (route_) { // The player's own points, in a row above.
+            from = {chart.from.x + 0.5F * capital, from.y - 2.7F * capital};
+            in_row(Button::kAddPoints, 9.4F);
+            if (route_->arrival_begins > std::max(route_->own_begin, next_point_)) {
+                in_row(Button::kRemovePoint, 9.4F);
+            }
         }
     }
     return result;
@@ -283,18 +294,35 @@ void MapTablet::press(Button button) {
         follow_ = true;
         break;
     case Button::kFlyThere:
-        choice_ = DestinationChoice{selected_, std::nullopt};
+        choice_ = ship_ ? DestinationChoice{.airfield = {}, .arrival = {}, .ship = true}
+                        : DestinationChoice{.airfield = selected_, .arrival = {}};
         break;
     case Button::kPattern:
-        choice_ = DestinationChoice{selected_, Arrival::kPattern};
+        choice_ = DestinationChoice{.airfield = selected_, .arrival = Arrival::kPattern};
         break;
     case Button::kStraightIn:
-        choice_ = DestinationChoice{selected_, Arrival::kStraightIn};
+        choice_ = DestinationChoice{.airfield = selected_, .arrival = Arrival::kStraightIn};
         break;
     case Button::kClear:
         choice_ = DestinationChoice{};
         break;
+    case Button::kAddPoints:
+        adding_ = !adding_;
+        break;
+    case Button::kRemovePoint:
+        point_choice_ = PointChoice{};
+        break;
     }
+}
+
+const MapContact* MapTablet::ship_contact() const {
+    const auto found = std::ranges::find_if(contacts_, &MapContact::ship);
+    return found == contacts_.end() ? nullptr : &*found;
+}
+
+world::MapPositionKm MapTablet::chosen_km() const {
+    const MapContact* const ship = ship_ ? ship_contact() : nullptr;
+    return ship != nullptr ? ship->position_km : airfield().centre_km;
 }
 
 bool MapTablet::update(const input::InputState& input, glm::uvec2 window_px) {
@@ -314,6 +342,9 @@ bool MapTablet::update(const input::InputState& input, glm::uvec2 window_px) {
     const Rectangle chart = screen(window_px);
     if (!input.orbit_button()) {
         dragging_ = false;
+        if (std::exchange(placing_, false)) {
+            point_choice_ = PointChoice{view(window_px).map_from_px(last_pointer_px_ - chart.from)};
+        }
     }
     const glm::dvec2 moved = pointer - last_pointer_px_;
     last_pointer_px_ = pointer;
@@ -326,9 +357,20 @@ bool MapTablet::update(const input::InputState& input, glm::uvec2 window_px) {
         if (hit != all.end()) {
             press(hit->button);
         } else if (page_ == Page::kArea && chart.contains(pointer)) {
-            if (const auto found = airfield_at(view(window_px), world_->airfields(), pointer - chart.from,
-                                               1.6 * capital_px(window_px))) {
+            const ChartView shown = view(window_px);
+            const auto near_px = [&](const world::MapPositionKm& position) {
+                return glm::distance(shown.px_from_map(position), glm::dvec2(pointer - chart.from));
+            };
+            const MapContact* const ship = ship_offered_ ? ship_contact() : nullptr;
+            if (adding_) {
+                placing_ = true;
+            } else if (ship != nullptr && near_px(ship->position_km) < 1.6 * capital_px(window_px)) {
+                ship_ = true;
+                changed_ = true;
+            } else if (const auto found = airfield_at(view(window_px), world_->airfields(),
+                                                      pointer - chart.from, 1.6 * capital_px(window_px))) {
                 selected_ = *found;
+                ship_ = false;
                 diagram_shift_km_ = {};
                 diagram_closer_ = 1.0;
                 changed_ = true;
@@ -343,6 +385,7 @@ bool MapTablet::update(const input::InputState& input, glm::uvec2 window_px) {
     if (dragging_ && page_ != Page::kData) {
         // The first pixels may be a shaky click.
         dragged_px_ += glm::length(input.mouse_motion());
+        placing_ = placing_ && dragged_px_ <= 4.0F;
         if (dragged_px_ > 4.0F && input.mouse_motion() != glm::vec2(0.0F)) {
             // The motion comes in points of the window, which may be several pixels, so take the pointer's.
             const glm::dvec2 way = moved * view(window_px).km_per_px;
@@ -375,6 +418,7 @@ void MapTablet::show_route(const RouteFollower* route) {
     if (route == nullptr) {
         changed_ = changed_ || route_;
         route_.reset();
+        adding_ = false;
         next_point_ = 0;
         return;
     }
@@ -442,7 +486,7 @@ std::optional<MapTablet::Part> MapTablet::chart(glm::uvec2 window_px) {
             active = page_ == Page::kArea ? follow_ : diagram_closer_ == 1.0;
             break;
         case Button::kFlyThere:
-            name = "SET DEST " + airfield().ident;
+            name = std::format("SET DEST {}", chosen());
             break;
         case Button::kPattern:
             name = "PATTERN";
@@ -454,6 +498,13 @@ std::optional<MapTablet::Part> MapTablet::chart(glm::uvec2 window_px) {
             break;
         case Button::kClear:
             name = "CLEAR DEST";
+            break;
+        case Button::kAddPoints:
+            name = "ADD POINTS";
+            active = adding_;
+            break;
+        case Button::kRemovePoint:
+            name = "DEL POINT";
             break;
         }
         canvas.fill(at.from - all.from, at.to - all.from, active ? kText : kField);
@@ -535,14 +586,14 @@ core::Image MapTablet::data_page(glm::uvec2 size_px, float capital) const {
 }
 
 std::vector<std::string> MapTablet::readout_lines() const {
-    const auto way = bearing_range(own_.position_km, airfield().centre_km);
+    const auto way = bearing_range(own_.position_km, chosen_km());
     std::string time = "--+--";
     if (own_.ground_speed_kt > 40.0) {
         const long minutes = std::lround(way.range_nm / own_.ground_speed_kt * 60.0);
         time = std::format("{:02}+{:02}", minutes / 60, minutes % 60);
     }
     // To the next point of the route there, else straight to it.
-    std::string next = airfield().ident;
+    std::string next(chosen());
     auto next_way = way;
     if (route_ && is_destination() && next_point_ < route_->points.size()) {
         const RoutePoint& point = route_->points[next_point_];

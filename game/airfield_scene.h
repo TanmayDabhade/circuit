@@ -71,7 +71,15 @@ public:
     void set_destination(const world::Airfield& destination, std::optional<Arrival> arrival) {
         navigator_.set_destination(destination, arrival, flight_.simulation().state());
     }
+    /// The same to the ship. Only for an aircraft with a hook.
+    void set_ship_destination();
+    bool has_hook() const { return definition_.configuration.hook.has_value(); }
     void clear_destination() { navigator_.clear_destination(); }
+    /// See Navigator.
+    bool add_route_point(const world::MapPositionKm& position_km) {
+        return navigator_.add_point(position_km, flight_.simulation().state());
+    }
+    bool remove_route_point() { return navigator_.remove_point(flight_.simulation().state()); }
     /// The airfield, the route there and its runway.
     const Navigator& navigator() const { return navigator_; }
 

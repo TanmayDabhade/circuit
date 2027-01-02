@@ -27,6 +27,18 @@ public:
     /// and its tower until the aircraft has taken off.
     void set_destination(const world::Airfield& destination, std::optional<Arrival> arrival,
                          const simulation::AircraftState& state);
+    /// Where the ship is now: the frame of its landing area. Before every update().
+    void move_ship(const world::FieldFrame& landing) { ship_ = landing; }
+    /// Plans a route to the ship. Needs move_ship() before.
+    void set_ship_destination(const simulation::AircraftState& state);
+    bool to_ship() const { return trip_ && trip_->to_ship; }
+
+    /// Adds a place to come by, after those already there and before the arrival. False without a
+    /// destination, off the map or when there are as many as there are names.
+    bool add_point(const world::MapPositionKm& position_km, const simulation::AircraftState& state);
+    /// Takes the last one away that is still ahead. False if there is none.
+    bool remove_point(const simulation::AircraftState& state);
+
     /// Back to the airfield where the flight began or last ended.
     void clear_destination();
     /// The route there. Null without a destination.
@@ -56,21 +68,30 @@ public:
 private:
     struct Trip {
         world::Airfield destination;
+        bool to_ship = false;          ///< And to no airfield.
+        std::optional<Arrival> wanted; ///< Nothing: whichever suits.
         Arrival arrival = Arrival::kPattern;
+        std::vector<RoutePoint> own; ///< The player's points, also those behind.
+        std::size_t own_passed = 0;
+        bool flown = false;
         std::optional<world::Airfield> departure; ///< Of the route, if it begins with a takeoff.
         RouteFollower route{Route{}};
         double planned_mass_kg = 0.0;
+        glm::dvec3 planned_ship_ecef_m{0.0};
     };
 
     TowerTraffic as_traffic(const simulation::AircraftState& state) const;
     CircuitPosition in_circuit(const simulation::AircraftState& state) const;
     void move_to(const world::Airfield& airfield);
+    /// From where the aircraft is, by the points that are ahead.
+    void begin(Trip& trip, const simulation::AircraftState& state);
     void plan(Trip& trip, const simulation::AircraftState& state);
     /// For the present weight.
     Route planned(const Trip& trip, const simulation::AircraftState& state,
                   const world::MapPositionKm& from_km) const;
     /// True when the aircraft has arrived.
     bool follow(Trip& trip, const simulation::AircraftState& state);
+    bool follow_to_ship(Trip& trip, const simulation::AircraftState& state);
 
     const world::TerrainFunction* world_;
     simulation::AircraftConfiguration aircraft_;
@@ -81,6 +102,7 @@ private:
     CircuitGuide guide_;
     Tower tower_;
     std::optional<Trip> trip_;
+    std::optional<world::FieldFrame> ship_;
 };
 
 } // namespace circuit::game

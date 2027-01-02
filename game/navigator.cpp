@@ -4,9 +4,13 @@
 #include "simulation/geodesy.h"
 #include "simulation/propulsion.h"
 #include "world/airport_layout.h"
+#include "world/carrier.h"
 
+#include <algorithm>
 #include <cmath>
+#include <format>
 #include <glm/geometric.hpp>
+#include <span>
 #include <utility>
 #include <vector>
 
@@ -26,6 +30,9 @@ world::MapPositionKm map_position(const simulation::AircraftState& state) {
     return world::map_from_geodetic(simulation::geodetic_from_ecef(state.position_ecef_m));
 }
 
+/// Far enough for the line of approach to be off by less than its own length.
+constexpr double kShipSailedM = 500.0;
+
 } // namespace
 
 Navigator::Navigator(const world::TerrainFunction& world, const simulation::AircraftConfiguration& aircraft,
@@ -42,34 +49,92 @@ void Navigator::move_to(const world::Airfield& airfield) {
 
 Route Navigator::planned(const Trip& trip, const simulation::AircraftState& state,
                          const world::MapPositionKm& from_km) const {
+    const world::Airfield* const departure = trip.departure ? &*trip.departure : nullptr;
+    const auto own = std::span(trip.own).subspan(trip.own_passed);
+    if (trip.to_ship && ship_) {
+        return plan_ship_route(*world_, *ship_, from_km, departure, own);
+    }
     CircuitGuide circuit = guide_of(*world_, aircraft_, trip.destination);
     circuit.update({.mass_kg = simulation::mass_kg(aircraft_, state)}); // For its sizes.
-    return plan_route(*world_, trip.destination, trip.arrival, circuit, from_km,
-                      trip.departure ? &*trip.departure : nullptr);
+    return plan_route(*world_, trip.destination, trip.arrival, circuit, from_km, departure, own);
 }
 
 void Navigator::plan(Trip& trip, const simulation::AircraftState& state) {
+    const Route& before = trip.route.route();
+    if (trip.route.next() > before.own_begin) {
+        trip.own_passed += std::min(trip.route.next(), before.arrival_begins) - before.own_begin;
+    }
     trip.planned_mass_kg = simulation::mass_kg(aircraft_, state);
+    trip.planned_ship_ecef_m = ship_ ? ship_->position_to_ecef(glm::dvec3(0.0)) : glm::dvec3(0.0);
     trip.route = RouteFollower(planned(trip, state, map_position(state)));
-    if (!state.on_ground && airfield_.ident != trip.destination.ident) {
+    if (!trip.to_ship && !state.on_ground && airfield_.ident != trip.destination.ident) {
         move_to(trip.destination);
     }
 }
 
-void Navigator::set_destination(const world::Airfield& destination, std::optional<Arrival> arrival,
-                                const simulation::AircraftState& state) {
+void Navigator::begin(Trip& trip, const simulation::AircraftState& state) {
     constexpr double kAtAirfieldM = 10'000.0;
-    Trip trip;
-    trip.destination = destination;
+    trip.departure.reset();
     if (state.on_ground && glm::length(field_.position_to_local(state.position_ecef_m)) < kAtAirfieldM) {
         trip.departure = airfield_;
     }
     const auto& departure = trip.departure;
-    const world::MapPositionKm from = departure ? departure->centre_km : map_position(state);
-    const bool same_field = departure && departure->ident == destination.ident;
-    trip.arrival = same_field ? Arrival::kPattern : arrival.value_or(suggested_arrival(destination, from));
+    const bool last_ahead = trip.own.size() > trip.own_passed;
+    const world::MapPositionKm from = last_ahead  ? trip.own.back().position_km
+                                      : departure ? departure->centre_km
+                                                  : map_position(state);
+    const bool same_field = !last_ahead && departure && departure->ident == trip.destination.ident;
+    trip.arrival =
+        same_field ? Arrival::kPattern : trip.wanted.value_or(suggested_arrival(trip.destination, from));
     plan(trip, state);
+}
+
+void Navigator::set_destination(const world::Airfield& destination, std::optional<Arrival> arrival,
+                                const simulation::AircraftState& state) {
+    Trip trip;
+    if (trip_ && !trip_->to_ship && trip_->destination.ident == destination.ident) {
+        trip = *trip_; // Only another arrival: the points stay.
+    }
+    trip.destination = destination;
+    trip.wanted = arrival;
+    begin(trip, state);
     trip_ = std::move(trip);
+}
+
+void Navigator::set_ship_destination(const simulation::AircraftState& state) {
+    if (!ship_) {
+        return;
+    }
+    clear_destination();
+    Trip trip;
+    trip.to_ship = true;
+    begin(trip, state);
+    trip_ = std::move(trip);
+}
+
+bool Navigator::add_point(const world::MapPositionKm& position_km, const simulation::AircraftState& state) {
+    const bool on_map = position_km.x >= 0.0 && position_km.y >= 0.0 &&
+                        position_km.x <= world::kMapSizeKm.x && position_km.y <= world::kMapSizeKm.y;
+    if (!trip_ || !on_map || trip_->own.size() >= kOwnPointNames.size()) {
+        return false;
+    }
+    trip_->own.push_back({kOwnPointNames.at(trip_->own.size()), position_km, 0.0});
+    begin(*trip_, state);
+    return true;
+}
+
+bool Navigator::remove_point(const simulation::AircraftState& state) {
+    if (!trip_) {
+        return false;
+    }
+    const Route& route = trip_->route.route();
+    const std::size_t first = std::max(route.own_begin, trip_->route.next());
+    if (first >= route.arrival_begins) {
+        return false;
+    }
+    trip_->own.pop_back();
+    begin(*trip_, state);
+    return true;
 }
 
 void Navigator::clear_destination() {
@@ -82,8 +147,11 @@ void Navigator::clear_destination() {
 void Navigator::restart(const simulation::AircraftState& state) {
     base_ = start_;
     move_to(start_);
-    if (const auto trip = trip_) {
-        set_destination(trip->destination, trip->arrival, state);
+    if (auto& trip = trip_) {
+        trip->route = RouteFollower{Route{}};
+        trip->own_passed = 0;
+        trip->flown = false;
+        begin(*trip, state);
     }
 }
 
@@ -107,16 +175,56 @@ CircuitPosition Navigator::in_circuit(const simulation::AircraftState& state) co
 void Navigator::update(const simulation::AircraftState& state) {
     guide_.update(in_circuit(state));
     tower_.observe(as_traffic(state));
-    if (auto& trip = trip_; trip && follow(*trip, state)) {
+    if (auto& trip = trip_; trip && trip->to_ship) {
+        if (follow_to_ship(*trip, state)) {
+            trip.reset();
+        }
+    } else if (trip && follow(*trip, state)) {
         base_ = airfield_;
         trip.reset();
     }
 }
 
+bool Navigator::follow_to_ship(Trip& trip, const simulation::AircraftState& state) {
+    const auto& ship = ship_;
+    if (!ship) {
+        return false;
+    }
+    const glm::dvec3 from_ship_m = ship->position_to_local(state.position_ecef_m);
+    if (state.on_ground) {
+        constexpr double kStoppedM_s = 30.0; // The ship itself sails at 13.
+        return trip.flown && glm::length(from_ship_m) < world::carrier::kLengthM &&
+               glm::length(state.velocity_ecef_m_s) < kStoppedM_s;
+    }
+    trip.flown = true;
+    const glm::dvec3 ship_ecef_m = ship->position_to_ecef(glm::dvec3(0.0));
+    constexpr double kMissedM = 3'000.0; // Ahead of the ship.
+    if (trip.route.off_track(map_position(state)) || (trip.route.in_circuit() && from_ship_m.z < -kMissedM)) {
+        trip.departure.reset();
+        plan(trip, state);
+    } else if (glm::distance(ship_ecef_m, trip.planned_ship_ecef_m) > kShipSailedM) {
+        trip.planned_ship_ecef_m = ship_ecef_m;
+        trip.route.resize(planned(trip, state, trip.route.route().from_km));
+    }
+    trip.route.update(map_position(state), glm::length(state.velocity_ecef_m_s));
+    if (trip.route.in_circuit()) {
+        // Down the glide slope from where that meets the level part.
+        const Route& route = trip.route.route();
+        const world::MapPositionKm ship_km = route.points.back().position_km;
+        const std::size_t level_until = route.points.size() - 2;
+        const bool descending = glm::distance(map_position(state), ship_km) <
+                                glm::distance(route.points[level_until].position_km, ship_km);
+        trip.route.head_for(descending ? level_until + 1 : level_until);
+    }
+    return false;
+}
+
 bool Navigator::follow(Trip& trip, const simulation::AircraftState& state) {
     if (state.on_ground) {
-        return airfield_.ident == trip.destination.ident && guide_.leg() == CircuitGuide::Leg::kDone;
+        return trip.flown && airfield_.ident == trip.destination.ident &&
+               guide_.leg() == CircuitGuide::Leg::kDone;
     }
+    trip.flown = true;
     if (airfield_.ident != trip.destination.ident) {
         if (as_traffic(state).height_m < kAirborneM) {
             return false;
@@ -148,6 +256,7 @@ bool Navigator::follow(Trip& trip, const simulation::AircraftState& state) {
     } else if (trip.arrival == Arrival::kStraightIn && guide_.leg() == CircuitGuide::Leg::kClimb) {
         // Went around: the next try is a circuit.
         trip.arrival = Arrival::kPattern;
+        trip.wanted = trip.arrival;
         trip.departure = airfield_;
         plan(trip, state);
     }
@@ -162,8 +271,14 @@ std::string Navigator::advice(const simulation::AircraftState& state) const {
         (off_runway || !tower_.route().points.empty() || guide_.leg() == CircuitGuide::Leg::kDone)) {
         return tower_.taxi_prompt(pilot);
     }
-    if (const auto& trip = trip_;
-        trip && !trip->route.in_circuit() && !pilot.on_ground && airfield_.ident == trip->destination.ident) {
+    const auto& trip = trip_;
+    if (const auto& ship = ship_;
+        ship && trip && !pilot.on_ground && trip->to_ship && trip->route.in_circuit()) {
+        return std::format("Ship {:.1f} NM ahead: gear G and hook J down, then follow the needles",
+                           glm::length(ship->position_to_local(state.position_ecef_m)) / 1852.0);
+    }
+    if (trip && !trip->route.in_circuit() && !pilot.on_ground &&
+        (trip->to_ship || airfield_.ident == trip->destination.ident)) {
         if (aircraft_.retractable_gear && state.gear_extension > 0.0) {
             return "Raise the gear with G and keep climbing";
         }

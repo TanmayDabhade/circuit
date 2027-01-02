@@ -42,6 +42,12 @@ struct DestinationChoice {
     /// Of the world's list. Nothing: no destination any more.
     std::optional<std::size_t> airfield;
     std::optional<Arrival> arrival; ///< Nothing: whichever suits.
+    bool ship = false;              ///< The aircraft carrier, and no airfield.
+};
+
+/// A change of the points the player adds to the route.
+struct PointChoice {
+    std::optional<world::MapPositionKm> add; ///< Nothing: the last one goes.
 };
 
 /// The tablet on the pilot's left knee: an area chart, the diagram of the chosen airfield and its data. It
@@ -65,6 +71,10 @@ public:
     void show_route(const RouteFollower* route);
     /// The choice since the last call, if there was one.
     std::optional<DestinationChoice> take_choice() { return std::exchange(choice_, std::nullopt); }
+
+    std::optional<PointChoice> take_point_choice() { return std::exchange(point_choice_, std::nullopt); }
+    /// Whether the ship can be a destination: for an aircraft with a hook.
+    void offer_ship(bool offered) { ship_offered_ = offered; }
 
     struct Part {
         core::Image image;
@@ -99,7 +109,9 @@ private:
         kFlyThere,
         kPattern,
         kStraightIn,
-        kClear
+        kClear,
+        kAddPoints,
+        kRemovePoint
     };
     struct Placed {
         Button button = Button::kArea;
@@ -120,13 +132,22 @@ private:
     bool open_ = false;
     Page page_ = Page::kArea;
     std::size_t selected_ = 0;
-    /// Whether the chosen airfield is where the route leads.
-    bool is_destination() const { return route_ && route_->destination == airfield().ident; }
+    /// Of the chosen airfield, or the ship.
+    std::string_view chosen() const { return ship_ ? kShipIdent : std::string_view(airfield().ident); }
+    world::MapPositionKm chosen_km() const;
+    /// Whether that is where the route leads.
+    bool is_destination() const { return route_ && route_->destination == chosen(); }
+    const MapContact* ship_contact() const;
 
     Ownship own_;
     std::optional<Route> route_;
     std::size_t next_point_ = 0;
     std::optional<DestinationChoice> choice_;
+    std::optional<PointChoice> point_choice_;
+    bool ship_offered_ = false;
+    bool ship_ = false;    ///< Chosen instead of the airfield.
+    bool adding_ = false;  ///< A click on the chart adds a point.
+    bool placing_ = false; ///< The button went down there and has not dragged the chart.
     std::vector<MapContact> contacts_;
     world::MapPositionKm centre_km_{0.0};
     double width_km_ = 120.0;          ///< Of the ground across the chart.
