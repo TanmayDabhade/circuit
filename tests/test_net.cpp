@@ -44,7 +44,10 @@ std::vector<Message> one_of_each() {
     state.levers[State::kTrailingFlap] = 1.5F;
     state.on_ground = true;
     state.crashed = true;
-    const Profile profile{"VIPER 1", Team::kRed, "f16c", "BHAL"};
+    const Profile profile{"VIPER 1", Team::kRed, "f16c", "BHAL", 2};
+    Voice voice{3, 4, 500, 65535, true, -32768, 88, {}};
+    voice.samples.front() = 1;
+    voice.samples.back() = 0xF7;
     return {Hello{kToken, profile, {910, 2}},
             Welcome{300, 15},
             Reject{Refusal::kFull},
@@ -55,7 +58,8 @@ std::vector<Message> one_of_each() {
             Event{77, Event::Kind::kToTeam, 2, Team::kRed, 1, "ICE", "on final"},
             Acknowledge{77},
             Bye{},
-            Beacon{kToken, kDefaultPort, 3, "VIPER 1"}};
+            Beacon{kToken, kDefaultPort, 3, "VIPER 1"},
+            voice};
 }
 
 /// A relay and any number of players, with a network between them that loses, delays and doubles datagrams.
@@ -575,4 +579,64 @@ TEST_CASE("Everybody agrees on how long the game has gone on", "[net]") {
     // Late by the quickest datagram: 20 ms, a step of waiting and a part of the jitter.
     CHECK_THAT(*ice.game_time_s(game.now_s), WithinAbs(40.0, 0.07));
     CHECK_THAT(*goose.game_time_s(game.now_s), WithinAbs(40.0, 0.07));
+}
+
+TEST_CASE("The radio reaches those on its channel and nobody else", "[net][radio]") {
+    Game game;
+    Client& ice = game.join("ICE");     // Port 1000, blue.
+    Client& goose = game.join("GOOSE"); // Blue.
+    Client& bandit = game.join("BANDIT", Team::kRed);
+    game.run(0.5);
+    const auto tune = [&](Client& client, std::uint8_t channel) {
+        Profile profile = client.profile();
+        profile.channel = channel;
+        client.set_profile(profile);
+        game.run(0.2);
+    };
+    const auto speak = [&](std::uint8_t channel) {
+        Voice voice{.channel = channel, .burst = 1};
+        voice.player = goose.id(); // Nobody speaks for somebody else.
+        std::vector<Datagram> out;
+        ice.send(voice, out);
+        game.post({0x0A000001, 1000}, out);
+        game.run(0.1);
+        CHECK(ice.take_voices().empty());
+        const auto friends = goose.take_voices();
+        if (!friends.empty()) {
+            CHECK(friends.front().player == ice.id());
+        }
+        return std::pair{friends.size(), bandit.take_voices().size()};
+    };
+    CHECK(speak(kSquadChannel) == std::pair<std::size_t, std::size_t>{1, 0});
+    tune(ice, 2);
+    tune(bandit, 2); // A private channel is for friends on both sides.
+    CHECK(ice.player(bandit.id())->profile.channel == 2);
+    CHECK(speak(2) == std::pair<std::size_t, std::size_t>{0, 1});
+    CHECK(speak(3) == std::pair<std::size_t, std::size_t>{0, 0});
+    tune(bandit, kRadioOff);
+    CHECK(speak(2) == std::pair<std::size_t, std::size_t>{0, 0});
+}
+
+TEST_CASE("Speech takes its share of the network and no more", "[net][radio]") {
+    Game game;
+    Client& ice = game.join("ICE");
+    Client& goose = game.join("GOOSE");
+    game.run(0.5);
+    std::size_t heard = 0;
+    const auto speak = [&](int datagrams_each_tick) {
+        heard = 0;
+        for (int tick = 0; tick < 100; ++tick) { // 4 s.
+            std::vector<Datagram> out;
+            for (int i = 0; i < datagrams_each_tick; ++i) {
+                ice.send(Voice{}, out);
+            }
+            game.post({0x0A000001, 1000}, out);
+            game.run(kVoiceFrameS);
+            heard += goose.take_voices().size();
+        }
+    };
+    speak(1);
+    CHECK(heard >= 98); // The last may be on its way.
+    speak(10);
+    CHECK(heard <= 30 + 30 * 5); // What it may save up, and 30 a second for 4 s and some.
 }

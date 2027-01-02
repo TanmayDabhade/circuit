@@ -51,7 +51,9 @@ private:
         std::uint16_t last_serial = 0; ///< Of the last Say that was passed on.
         double allowance = 0.0;        ///< How much may be said at once.
         double allowance_s = 0.0;      ///< When that was.
-        std::deque<Event> events;      ///< Sent and not confirmed yet.
+        double voice_allowance = 0.0;  ///< The same for speech, in datagrams.
+        double voice_allowance_s = 0.0;
+        std::deque<Event> events; ///< Sent and not confirmed yet.
         std::uint32_t last_event = 0;
         double events_sent_s = 0.0;
     };
@@ -60,6 +62,7 @@ private:
     void join(const Address& from, const Hello& hello, double now_s, std::vector<Datagram>& out);
     std::string free_name(const Player& player) const;
     void pass_on(Player& from, const Say& say, double now_s, std::vector<Datagram>& out);
+    void pass_on(Player& from, Voice voice, double now_s, std::vector<Datagram>& out) const;
     void tell(Player& player, Event event, double now_s, std::vector<Datagram>& out);
     void tell_others(const Player& about, Event event, double now_s, std::vector<Datagram>& out);
     void leave(std::size_t index, double now_s, std::vector<Datagram>& out);

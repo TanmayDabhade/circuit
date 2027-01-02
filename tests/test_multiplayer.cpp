@@ -247,6 +247,7 @@ TEST_CASE("The overlay always has as many panels, inside the window", "[multipla
     overlay.news.resize(30, {std::string(net::kMaxTextBytes, 'W')});
     overlay.typed = "hello";
     overlay.show_roster = true;
+    overlay.radio.emplace();
     for (int i = 0; i < static_cast<int>(net::kMaxPlayers); ++i) {
         overlay.roster.players.push_back(
             {static_cast<std::uint16_t>(i), {"ICE", Team::kBlue, "f16c", "BHAL"}, 0});
@@ -260,6 +261,40 @@ TEST_CASE("The overlay always has as many panels, inside the window", "[multipla
         CHECK(full[i].left_top_px.x + static_cast<int>(full[i].size_px.x) <= static_cast<int>(window.x));
         CHECK(full[i].left_top_px.y + static_cast<int>(full[i].size_px.y) <= static_cast<int>(window.y));
     }
+}
+
+TEST_CASE("Two players talk over the network of this computer", "[multiplayer][radio]") {
+    Multiplayer host;
+    Multiplayer guest;
+    host.host({"ICE", Team::kBlue, "f16c", "BHAL"}, {600, 1}, {});
+    REQUIRE(host.active());
+    if (host.code().empty()) {
+        SKIP("This computer has no network");
+    }
+    guest.join(host.code(), {"GOOSE", Team::kBlue, "f18c", "BHAL"}, {600, 1});
+    REQUIRE(soon([&] {
+        host.update();
+        guest.update();
+        return guest.joined() && guest.client()->roster().players.size() == 2;
+    }));
+    net::Voice voice{.channel = net::kSquadChannel, .burst = 5, .sequence = 3};
+    voice.samples.fill(0x17);
+    host.talk(std::array{voice});
+    std::vector<net::Voice> heard;
+    REQUIRE(soon([&] {
+        guest.update();
+        heard = guest.take_voices();
+        return !heard.empty();
+    }));
+    voice.player = host.client()->id();
+    CHECK(heard.front() == voice);
+    CHECK(guest.take_voices().empty());
+    // Outside a game nothing happens.
+    Multiplayer alone;
+    alone.talk(std::array{voice});
+    CHECK(alone.take_voices().empty());
+    alone.tune(3);
+    CHECK(alone.channel() == 3);
 }
 
 TEST_CASE("Writing a line", "[multiplayer]") {

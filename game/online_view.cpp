@@ -179,6 +179,9 @@ std::vector<UiPanel> online_panels(const OnlineOverlay& overlay, glm::uvec2 wind
     if (overlay.show_roster) {
         panels[kTags + 1] = describe_roster(overlay, window_px, capital);
     }
+    if (const auto& radio = overlay.radio) {
+        panels[kTags + 2] = radio_panel(*radio, overlay.roster, overlay.own_id, window_px);
+    }
     return panels;
 }
 

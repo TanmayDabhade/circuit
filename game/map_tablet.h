@@ -55,6 +55,8 @@ public:
     void toggle();
     void close() { open_ = false; }
     bool is_open() const { return open_; }
+    /// Where it ends, if it is open.
+    float right_px(glm::uvec2 window_px) const { return whole(window_px).to.x; }
 
     /// Once per frame. True if the mouse is busy with the tablet, so nothing else may use it.
     bool update(const input::InputState& input, glm::uvec2 window_px);

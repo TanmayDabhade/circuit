@@ -74,9 +74,13 @@ glm::vec2 radar_px(const RadarCircle& radar, const world::MapPositionKm& positio
                                           std::atan2(way.x, -way.y) - radar.own.heading_rad);
 }
 
+glm::vec2 radar_size_px(glm::uvec2 window_px) {
+    return glm::ceil(hud_capital_px(window_px) * glm::vec2(kSide, kTop + kSide + kLines));
+}
+
 core::Image radar_glass(glm::uvec2 window_px) {
     const float capital = hud_capital_px(window_px);
-    TextCanvas canvas(glm::uvec2(glm::ceil(capital * glm::vec2(kSide, kTop + kSide + kLines))));
+    TextCanvas canvas{glm::uvec2(radar_size_px(window_px))};
     const glm::vec2 middle = middle_px(capital);
     const float rose = kRose * capital;
     canvas.disc(middle, kSide / 2.0F * capital, kOverlay);

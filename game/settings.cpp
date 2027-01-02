@@ -14,6 +14,8 @@
 namespace circuit::game {
 namespace {
 
+constexpr std::string_view kSystemsChoice = "default";
+
 std::string file_text(const Settings& settings) {
     const std::string_view quality = settings.quality == rendering::GraphicsQuality::kLow    ? "low"
                                      : settings.quality == rendering::GraphicsQuality::kHigh ? "high"
@@ -32,10 +34,13 @@ visor.tinted = {}
 sky.clouds = {}
 # The pilot's head follows the headphones: 0 is off, 1 to 4 how much farther it turns
 head.tracking_gain = {}
+# The microphone for the radio with others; "default" is the one that the system uses
+radio.microphone = {}
 )",
                        settings.window_size.x, settings.window_size.y, settings.fullscreen, quality,
                        settings.volume, settings.tinted_visor, name_of(settings.clouds),
-                       settings.head_tracking_gain);
+                       settings.head_tracking_gain,
+                       settings.microphone.empty() ? kSystemsChoice : settings.microphone);
 }
 
 } // namespace
@@ -118,6 +123,13 @@ core::Result<Settings> load_settings(const std::filesystem::path& path) {
             return core::Error{std::format("{}: head.tracking_gain must be 0 to 4", core::to_utf8(path))};
         }
         settings.head_tracking_gain = gain.value();
+    }
+    if (file.value().contains("radio.microphone")) {
+        const auto name = file.value().text("radio.microphone");
+        if (!name) {
+            return name.error();
+        }
+        settings.microphone = name.value() == kSystemsChoice ? std::string() : name.value();
     }
     return settings;
 }

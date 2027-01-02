@@ -20,6 +20,7 @@ nothing: it trusts each player about their own aircraft and their own landings, 
 | `net::RelayHost` | A relay with a socket, on its own thread ([0010](../decisions/0010-multiplayer.md)) |
 | `net::PortMapping` | Asks the router to let friends in from the internet, on its own thread |
 | `net::NearbyGames` | Games that announce themselves in the local network, on port 47801 |
+| `game::VoiceSender`, `game::VoiceReceiver` | Between sound and datagrams of the radio |
 | `game::Multiplayer` | All of it for the game: host, join, leave, who is where |
 
 The first four open no socket and read no clock. Datagrams and times go in, datagrams come out, so tests play whole games through a
@@ -66,24 +67,25 @@ is a second router or a provider's before it: the port is closed again and the p
 
 The code contains the host's internet address. It is for friends, not for a public page. Messages are not encrypted.
 
-## Protocol version 3
+## Protocol version 4
 
 UDP over IPv4, least significant byte first, at most 1,200 bytes, port 47800. Every datagram begins with `CI`, the version, and a type.
 Text is a length and printable ASCII.
 
 | Type | Message | Body | Sent |
 | --- | --- | --- | --- |
-| 0 | Hello | token u32, name (24), team u8, aircraft (8), airport (8), time of day u16 min, clouds u8 | each second |
+| 0 | Hello | token u32, name (24), team u8, aircraft (8), airport (8), radio channel u8, time of day u16 min, clouds u8 | each second |
 | 1 | Welcome | id u16, slot u8 | answer |
 | 2 | Reject | reason u8: 0 invitation, 1 full, 2 version | answer |
 | 3 | State | below | 20 a second in flight |
-| 4 | Roster | game clock u32 ms, time of day, clouds, count u8, then id, name, team, aircraft, airport, best score u16 of each | each second, and on a change |
+| 4 | Roster | game clock u32 ms, time of day, clouds, count u8, then id, name, team, aircraft, airport, channel, best score u16 of each | each second, and on a change |
 | 5 | Say | serial u16, kind u8, score u16, text (120) | until Heard |
 | 6 | Heard | serial u16 | answer |
 | 7 | Event | number u32, kind u8, player u16, team u8, score u16, name, text | until acknowledged |
 | 8 | Acknowledge | number u32 | answer |
 | 9 | Bye | nothing | once |
 | 10 | Beacon | token, port u16, players u8, name | each second, in the local network |
+| 11 | Voice | player u16, channel u8, burst u16, sequence u16, last u8, predictor i16, step index u8, 160 bytes of sound | 25 a second while the talk key is held |
 
 **State, 74 bytes with the header:** player u16, step u32, ECEF position 3 x f64, ECEF velocity 3 x f32, body to ECEF quaternion
 **w x y z** 4 x f32, eleven levers u8 (elevator, aileron, rudder, nose wheel, trailing and leading flaps, gear, hook, speed brake, throttle, bays),
@@ -95,6 +97,27 @@ centre, a speed above 2,000 m/s, a quaternion that is not of unit length and any
 - A Hello also says that the player is still there. Silence for 20 s means gone: a slow computer needs that long to load a flight.
 - At most 16 players. Each may say five things at once, then one every two seconds.
 - The host sends `N (N - 1) * 20 * 74` bytes a second (derived): 18 kB/s for 4 players, 83 kB/s for 8, 355 kB/s for 16.
+
+## Voice radio
+
+Hold `C` to talk. Channel 0 is the squad: one's own team. Channels 1 to 4 are private ones, which pilots of both teams can use, and 5 is
+off. `L` takes the next one, as does a click on the panel at the left edge, which shows who is on which channel. **A private channel is
+not secret:** everybody can switch to it, but the panel then shows them there.
+
+| | |
+| --- | --- |
+| Sound | 8,000 samples a second, one channel, IMA ADPCM with 4 bits for each. Below 300 Hz nothing is sent |
+| Datagram | 40 ms, 175 bytes with the header. It carries the decoder's state, so a lost one does not harm the next |
+| To whom | The relay looks at the channel in the datagram, which is the one that was chosen when the key went down, and at who is tuned to it now |
+| Limit | 30 datagrams a second for each player, after 30 at once |
+| Delay | 40 ms to fill a datagram, 80 ms before it is played, in case the next comes late, and 60 to 250 ms in the loudspeaker's queue, more if frames take long (derived) |
+| Loss | Up to three lost in a row are covered by the last one, fainter each time. More than eight waiting: the oldest are left out |
+
+While somebody speaks, the host sends `25 * 203` bytes a second to each listener, headers of UDP and IP included: 5 kB/s (derived).
+
+The microphone opens when the key is first pressed in a flight, never before, and closes when the flight ends. What it hears goes out
+only while the key is held. Like everything else here it is not encrypted, and it passes through the host's computer. Nothing is stored.
+Why it is built this way: [0012](../decisions/0012-voice-radio.md).
 
 ## Smoothing
 

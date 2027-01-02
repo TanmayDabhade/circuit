@@ -22,6 +22,8 @@ constexpr double kLeastRadiusM = 6'300'000.0;
 constexpr double kMostRadiusM = 6'600'000.0;
 constexpr float kMostSpeedM_s = 2'000.0F;
 
+constexpr std::uint8_t kMostVoiceStep = 88; ///< Of 89 in IMA ADPCM.
+
 /// Even, so that a stick in the middle is exactly there.
 constexpr float kLeverSteps = 254.0F;
 
@@ -61,6 +63,7 @@ public:
         put(static_cast<std::uint8_t>(profile.team));
         put(profile.aircraft, kMaxIdBytes);
         put(profile.airport, kMaxIdBytes);
+        put(profile.channel);
     }
     void put(const Conditions& conditions) {
         put(conditions.local_time_min);
@@ -115,6 +118,10 @@ public:
         profile.team = get_enum(Team::kRed);
         profile.aircraft = get_text(kMaxIdBytes);
         profile.airport = get_text(kMaxIdBytes);
+        profile.channel = get<std::uint8_t>();
+        if (profile.channel > kRadioOff) {
+            fail();
+        }
         return profile;
     }
     Conditions get_conditions() {
@@ -208,6 +215,18 @@ void write(Writer& out, const Beacon& beacon) {
     out.put(beacon.players);
     out.put(beacon.name, kMaxNameBytes);
 }
+void write(Writer& out, const Voice& voice) {
+    out.put(voice.player);
+    out.put(voice.channel);
+    out.put(voice.burst);
+    out.put(voice.sequence);
+    out.put(static_cast<std::uint8_t>(voice.last ? 1 : 0));
+    out.put(static_cast<std::uint16_t>(voice.predictor));
+    out.put(voice.step_index);
+    for (const std::uint8_t each : voice.samples) {
+        out.put(each);
+    }
+}
 
 void read(Reader& in, Hello& hello) {
     hello.token = in.get<std::uint32_t>();
@@ -294,6 +313,21 @@ void read(Reader& in, Beacon& beacon) {
     beacon.port = in.get<std::uint16_t>();
     beacon.players = in.get<std::uint8_t>();
     beacon.name = in.get_text(kMaxNameBytes);
+}
+void read(Reader& in, Voice& voice) {
+    voice.player = in.get<std::uint16_t>();
+    voice.channel = in.get<std::uint8_t>();
+    voice.burst = in.get<std::uint16_t>();
+    voice.sequence = in.get<std::uint16_t>();
+    voice.last = in.get<std::uint8_t>() != 0;
+    voice.predictor = static_cast<std::int16_t>(in.get<std::uint16_t>());
+    voice.step_index = in.get<std::uint8_t>();
+    for (std::uint8_t& each : voice.samples) {
+        each = in.get<std::uint8_t>();
+    }
+    if (voice.channel >= kRadioOff || voice.step_index > kMostVoiceStep) {
+        in.fail();
+    }
 }
 
 bool has_header(std::span<const std::uint8_t> bytes) {

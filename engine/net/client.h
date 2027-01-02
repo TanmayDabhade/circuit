@@ -37,6 +37,8 @@ public:
     void tick(double now_s, std::vector<Datagram>& out);
     /// The own aircraft, now.
     void send(const State& state, std::vector<Datagram>& out) const;
+    /// A moment of speech. What gets lost stays lost.
+    void send(const Voice& voice, std::vector<Datagram>& out) const;
     /// Arrives even if datagrams get lost.
     void say(Say::Kind kind, std::string_view text, int score = 0);
     void leave(std::vector<Datagram>& out) const;
@@ -62,6 +64,8 @@ public:
     std::optional<double> game_time_s(double now_s) const;
     /// What has happened since the last call, in order.
     std::vector<Event> take_events();
+    /// What was heard on the radio since the last call, as it arrived.
+    std::vector<Voice> take_voices();
 
 private:
     void welcome(const Address& from, const Welcome& welcome);
@@ -84,6 +88,7 @@ private:
     std::uint16_t last_serial_ = 0;
     double said_s_ = 0.0;
     std::vector<Event> events_;
+    std::vector<Voice> voices_;
     std::uint32_t last_event_ = 0;
     bool acknowledge_ = false;
 };

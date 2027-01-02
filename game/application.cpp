@@ -8,6 +8,7 @@
 #include "engine/platform/audio_output.h"
 #include "engine/platform/head_tracker.h"
 #include "engine/platform/platform.h"
+#include "engine/platform/voice_audio.h"
 #include "engine/platform/window.h"
 #include "engine/rendering/renderer.h"
 #include "game/airfield_scene.h"
@@ -30,9 +31,11 @@
 #include "game/panel.h"
 #include "game/panel_layer.h"
 #include "game/radar_circle.h"
+#include "game/radio_panel.h"
 #include "game/step_input.h"
 #include "game/text_entry.h"
 #include "game/visor.h"
+#include "game/voice_link.h"
 #include "world/terrain_function.h"
 
 #include <algorithm>
@@ -62,6 +65,8 @@ constexpr const char* kTitle = "Circuit";
 /// Long enough to read a sentence twice.
 constexpr std::chrono::seconds kAnnouncementTime{8};
 constexpr glm::uvec2 kHeadlessSize{1280, 720};
+/// What is left of the sound of the aircraft while somebody speaks on the radio. Estimated.
+constexpr double kUnderVoice = 0.45;
 /// How often to look for events while there is nothing to draw.
 constexpr std::chrono::milliseconds kHiddenPollInterval{50};
 
@@ -380,7 +385,7 @@ void WindowedGame::save_changes() {
 
 net::Profile WindowedGame::profile() const {
     return {net::cleaned(logbook_->callsign, net::kMaxNameBytes), launch_->team(),
-            launch_->plan().aircraft_id, launch_->plan().airport.ident};
+            launch_->plan().aircraft_id, launch_->plan().airport.ident, multiplayer_.channel()};
 }
 
 net::Conditions WindowedGame::conditions() const {
@@ -432,6 +437,7 @@ core::Result<Next> WindowedGame::launch_screen() {
     launch.set_settings(settings);
     std::optional<HangarScene> hangar;
     std::optional<PanelLayer> panels;
+    bool microphones_offered = false;
     int frames_on_page = 0;
     while (true) {
         const Clock::time_point now = Clock::now();
@@ -442,6 +448,10 @@ core::Result<Next> WindowedGame::launch_screen() {
         head_tracker_.listen(launch.settings().head_tracking_gain > 0.0);
         launch.offer_head_tracking(describe(head_tracker_.state()));
         const LaunchScreen::Page page_before = launch.page();
+        if (page_before == LaunchScreen::Page::kSetup && !microphones_offered) {
+            launch.offer_microphones(platform::Microphone::names()); // Those plugged in by now.
+        }
+        microphones_offered = page_before == LaunchScreen::Page::kSetup;
         if (page_before == LaunchScreen::Page::kOnline) {
             multiplayer_.look_around();
         }
@@ -686,6 +696,7 @@ core::Result<Next> WindowedGame::fly() {
         return effects.error();
     }
     OnlineOverlay overlay;
+    VoiceLink radio(menu.settings().microphone);
     std::string online_status = multiplayer_.status();
     int landings_told = logbook_->landings;
     Clock::time_point next_traffic = Clock::now();
@@ -759,7 +770,14 @@ core::Result<Next> WindowedGame::fly() {
             radar_range_nm = next_radar_range(radar_range_nm);
             next_map = next_readout = now;
         }
-        const bool map_has_mouse = !in_menu && map.update(input, window.pixel_size());
+        // The radio's panel takes a click on one of its lines.
+        const auto clicked_channel = !in_menu && input.clicked() && overlay.radio
+                                         ? channel_at(*overlay.radio, input.pointer_px(), window.pixel_size())
+                                         : std::nullopt;
+        if (clicked_channel) {
+            multiplayer_.tune(*clicked_channel);
+        }
+        const bool map_has_mouse = clicked_channel || (!in_menu && map.update(input, window.pixel_size()));
         if (const auto choice = map.take_choice()) {
             if (choice->airfield) {
                 const world::Airfield& there = world_->airfields().at(*choice->airfield);
@@ -783,6 +801,9 @@ core::Result<Next> WindowedGame::fly() {
                 overlay.to_team = flight_input.pressed(input::Key::kY);
                 window.accept_text(true);
                 step_input.resume(input);
+            }
+            if (flight_input.pressed(input::Key::kL)) {
+                multiplayer_.tune(next_channel(multiplayer_.channel()));
             }
             for (const QuickCall& call : kQuickCalls) {
                 if (flight_input.pressed(call.key)) {
@@ -972,7 +993,16 @@ core::Result<Next> WindowedGame::fly() {
             return shown.error();
         }
         const double volume = paused || scene.flight().crash() ? 0.0 : menu.settings().volume;
-        SoundState heard = sound_state(scene.configuration(), scene.flight().simulation().state(), volume);
+        if (std::string news =
+                radio.update(multiplayer_, multiplayer_.joined() && flight_input.down(input::Key::kC),
+                             menu.settings().volume, std::chrono::duration<double>(elapsed).count());
+            !news.empty()) {
+            announcement = std::move(news);
+            announced_until = now + std::chrono::seconds(2);
+        }
+        // The aircraft makes room for a voice.
+        SoundState heard = sound_state(scene.configuration(), scene.flight().simulation().state(),
+                                       radio.hears() ? kUnderVoice * volume : volume);
         heard.helmet = camera.pilot() != nullptr ? 1.0 : 0.0;
         sound.set(heard);
         if (!in_menu && now >= next_message)
@@ -1092,6 +1122,15 @@ core::Result<Next> WindowedGame::fly() {
         renderer.set_camera(camera.view());
         hud.show_combat(scene, camera.view(), !in_menu && !map.is_open());
         show_others(overlay, others, scene, camera.view(), !in_menu && input.down(input::Key::kTab));
+        overlay.radio.reset();
+        if (multiplayer_.joined() && !in_menu) {
+            const float capital = hud_capital_px(window.pixel_size());
+            // Below the round map, or beside the tablet and high, where it hides only sky.
+            const glm::vec2 at =
+                map.is_open() ? glm::vec2(map.right_px(window.pixel_size()) + capital, 6.0F * capital)
+                              : glm::vec2(capital, 1.5F * capital + radar_size_px(window.pixel_size()).y);
+            overlay.radio = radio.view(multiplayer_, at);
+        }
         online_layer.value().update(online_panels(overlay, window.pixel_size()));
         scene.choose_detail();
         const double elapsed_s = paused ? 0.0 : std::chrono::duration<double>(elapsed).count();
