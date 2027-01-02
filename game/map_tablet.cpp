@@ -3,6 +3,7 @@
 #include "game/hud.h"
 #include "game/panel.h"
 #include "game/text_canvas.h"
+#include "game/theme.h"
 #include "simulation/geodesy.h"
 #include "world/airport_buildings.h"
 #include "world/airport_layout.h"
@@ -22,14 +23,9 @@
 namespace circuit::game {
 namespace {
 
+using namespace theme;
+
 constexpr TextColor kCase{0.09F, 0.10F, 0.11F, 1.0F};
-constexpr TextColor kEdge{0.24F, 0.26F, 0.28F, 1.0F};
-constexpr TextColor kKey{0.17F, 0.19F, 0.21F, 1.0F};
-constexpr TextColor kActive{0.16F, 0.42F, 0.55F, 1.0F};
-constexpr TextColor kText{0.93F, 0.95F, 0.96F, 1.0F};
-constexpr TextColor kFaint{0.62F, 0.67F, 0.71F, 1.0F};
-constexpr TextColor kHeading{0.55F, 0.85F, 0.92F, 1.0F};
-constexpr TextColor kGreen{0.45F, 0.95F, 0.50F, 1.0F};
 
 // All in heights of a capital.
 constexpr float kWidth = 34.0F;
@@ -88,7 +84,7 @@ core::Image contact_image(const MapContact& contact, float capital, glm::ivec2& 
     const std::string height = contact.ship ? "" : slashed(flight_level(contact.altitude_ft));
     const float text = 0.75F * capital;
     const float width =
-        3.4F * capital + std::max(text_width_px(contact.callsign, text), text_width_px(height, text));
+        3.4F * capital + std::max(print_width_px(contact.callsign, text), print_width_px(height, text));
     TextCanvas canvas(glm::uvec2(glm::ceil(glm::vec2(width, 3.4F * capital))));
     const glm::vec2 middle(1.7F * capital);
     anchor_px = glm::ivec2(middle);
@@ -126,8 +122,8 @@ core::Image contact_image(const MapContact& contact, float capital, glm::ivec2& 
     const glm::vec2 from(3.1F * capital, 0.75F * capital);
     canvas.fill(from - 0.25F * capital, {width, from.y + (contact.ship ? 1.0F : 2.1F) * capital},
                 {0.97F, 0.97F, 0.94F, 0.8F});
-    canvas.write(from, text, contact.callsign, color);
-    canvas.write(from + glm::vec2(0.0F, 1.1F * capital), text, height, color);
+    canvas.print(from, text, contact.callsign, color);
+    canvas.print(from + glm::vec2(0.0F, 1.1F * capital), text, height, color);
     return canvas.image();
 }
 
@@ -358,7 +354,7 @@ std::optional<MapTablet::Part> MapTablet::chart(glm::uvec2 window_px) {
     const Rectangle all = whole(window_px);
     const Rectangle place = screen(window_px);
     TextCanvas canvas(glm::uvec2(all.to - all.from));
-    canvas.fill({0.0F, 0.0F}, all.to - all.from, kEdge);
+    canvas.fill({0.0F, 0.0F}, all.to - all.from, kRule);
     canvas.fill(glm::vec2(0.15F * capital), all.to - all.from - 0.15F * capital, kCase);
     const ChartView shown = view(window_px);
     switch (page_) {
@@ -404,10 +400,10 @@ std::optional<MapTablet::Part> MapTablet::chart(glm::uvec2 window_px) {
             active = page_ == Page::kArea ? follow_ : diagram_closer_ == 1.0;
             break;
         }
-        canvas.fill(at.from - all.from, at.to - all.from, active ? kActive : kKey);
+        canvas.fill(at.from - all.from, at.to - all.from, active ? kText : kField);
         const float text = (name.size() == 1 ? 1.1F : 0.85F) * capital;
-        const glm::vec2 size(text_width_px(name, text), text);
-        canvas.write((at.from + at.to - size) / 2.0F - all.from, text, name, kText);
+        const glm::vec2 size(print_width_px(name, text), text);
+        canvas.print((at.from + at.to - size) / 2.0F - all.from, text, name, active ? kInk : kText);
     }
     return Part{canvas.image(), glm::ivec2(all.from)};
 }
@@ -419,19 +415,19 @@ core::Image MapTablet::data_page(glm::uvec2 size_px, float capital) const {
     const float left = 0.9F * capital;
     float top = 1.0F * capital;
     const auto line = [&](std::string_view text, const TextColor& color, float size = 0.85F) {
-        canvas.write({left, top}, size * capital, slashed(text), color);
+        canvas.print({left, top}, size * capital, slashed(text), color);
         top += 1.85F * size * capital;
     };
     const auto row = [&](std::string_view name, std::string_view text) {
-        canvas.write({left, top}, 0.8F * capital, name, kFaint);
-        canvas.write({left + 7.6F * capital, top}, 0.8F * capital, slashed(text), kText);
+        canvas.print({left, top}, 0.8F * capital, name, kQuiet);
+        canvas.print({left + 7.6F * capital, top}, 0.8F * capital, slashed(text), kText);
         top += 1.65F * capital;
     };
     std::string name = field.name;
     std::ranges::transform(name, name.begin(),
                            [](unsigned char c) { return static_cast<char>(std::toupper(c)); });
     line(name, kText, 1.05F);
-    line(std::format("{}   {}", field.ident, name_of(side_of(field))), kHeading, 0.95F);
+    line(std::format("{}   {}", field.ident, name_of(side_of(field))), kText, 0.95F);
     top += 0.4F * capital;
     const long heading = whole_degrees(field.heading_rad);
     const long opposite = heading > 180 ? heading - 180 : heading + 180;
@@ -452,7 +448,7 @@ core::Image MapTablet::data_page(glm::uvec2 size_px, float capital) const {
     row("HANGARS", std::format("{}", hangars));
     row("TWR", "ON CALL, KEY T");
     top += 0.5F * capital;
-    line("NEAREST AIRFIELDS", kHeading, 0.9F);
+    line("NEAREST AIRFIELDS", kText, 0.9F);
     std::vector<std::pair<double, const world::Airfield*>> others;
     others.reserve(world_->airfields().size());
     for (const auto& other : world_->airfields()) {
@@ -468,17 +464,17 @@ core::Image MapTablet::data_page(glm::uvec2 size_px, float capital) const {
         if (side_of(other) == Side::kRed) {
             color = {1.0F, 0.55F, 0.52F, 1.0F};
         }
-        canvas.write({left, top}, 0.8F * capital,
+        canvas.print({left, top}, 0.8F * capital,
                      slashed(std::format("{}  {:03.0f}T/{:.0f} NM", other.ident, std::round(way.bearing_deg),
                                          way.range_nm)),
                      color);
-        canvas.write({left + 18.5F * capital, top}, 0.8F * capital,
+        canvas.print({left + 18.5F * capital, top}, 0.8F * capital,
                      slashed(std::format("RWY {} FT", std::lround(other.length_m * kFeetPerMetre))), color);
         top += 1.65F * capital;
     }
     top += 0.5F * capital;
-    line("RMK: ALL DIRECTIONS TRUE. NO NAVAIDS.", kFaint, 0.7F);
-    line("NOT FOR REAL-WORLD NAVIGATION", kFaint, 0.7F);
+    line("RMK: ALL DIRECTIONS TRUE. NO NAVAIDS.", kQuiet, 0.7F);
+    line("NOT FOR REAL-WORLD NAVIGATION", kQuiet, 0.7F);
     return canvas.image();
 }
 
@@ -516,7 +512,7 @@ std::optional<MapTablet::Part> MapTablet::readout(glm::uvec2 window_px) {
     canvas.fill({0.0F, 0.0F}, to - from, {0.03F, 0.05F, 0.04F, 1.0F});
     float top = 0.45F * capital;
     for (const std::string& line : shown_lines_) {
-        canvas.write({0.6F * capital, top}, 0.85F * capital, line, kGreen);
+        canvas.print({0.6F * capital, top}, 0.85F * capital, line, kGo);
         top += 1.5F * capital;
     }
     return Part{canvas.image(), glm::ivec2(from)};

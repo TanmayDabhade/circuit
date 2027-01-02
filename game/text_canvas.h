@@ -21,18 +21,30 @@ struct TextColor {
     bool operator==(const TextColor&) const = default;
 };
 
-/// A picture to write and draw on, transparent at first. Letters are lines of our own design, sharp at every
-/// size: ASCII, with a box for anything else. Positions are pixels from the top left.
+/// Of the typeface of the menus.
+enum class Weight : std::uint8_t { kRegular, kStrong };
+
+/// A picture to write and draw on, transparent at first. Letters are sharp at every size: ASCII, with a
+/// box or a question mark for anything else. Positions are pixels from the top left.
 class TextCanvas {
 public:
     explicit TextCanvas(glm::uvec2 size_px);
 
     void fill(glm::vec2 from_px, glm::vec2 to_px, const TextColor& color);
+    /// The same with round corners.
+    void fill_round(glm::vec2 from_px, glm::vec2 to_px, float radius_px, const TextColor& color);
     /// Straight, with round ends.
     void line(glm::vec2 from_px, glm::vec2 to_px, float width_px, const TextColor& color);
+    /// In lines of our own design, as the displays of a cockpit do.
     /// `left_top_px` is the corner of the capitals, which are `capital_px` high. Descenders reach a third of
     /// that below them.
     void write(glm::vec2 left_top_px, float capital_px, std::string_view text, const TextColor& color);
+
+    /// In the typeface of the menus, with the same meaning of `left_top_px` and `capital_px`.
+    void print(glm::vec2 left_top_px, float capital_px, std::string_view text, const TextColor& color,
+               Weight weight = Weight::kRegular);
+    /// Any shape whose outline does not cross itself. For a convex one polygon() is a little sharper.
+    void shape(std::span<const glm::vec2> corners_px, const TextColor& color);
 
     /// A convex shape with its corners in either order.
     void polygon(std::span<const glm::vec2> corners_px, const TextColor& color);
@@ -64,5 +76,10 @@ float text_width_px(std::string_view text, float capital_px);
 
 /// Breaks at spaces so that no line is wider than `width_px`, unless a single word is.
 std::vector<std::string> wrapped(std::string_view text, float capital_px, float width_px);
+
+/// The same two for print().
+float print_width_px(std::string_view text, float capital_px, Weight weight = Weight::kRegular);
+std::vector<std::string> wrapped_print(std::string_view text, float capital_px, float width_px,
+                                       Weight weight = Weight::kRegular);
 
 } // namespace circuit::game

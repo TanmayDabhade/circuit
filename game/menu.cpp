@@ -2,7 +2,9 @@
 
 #include "game/hud.h"
 #include "game/key_list.h"
+#include "game/symbols.h"
 #include "game/text_canvas.h"
+#include "game/theme.h"
 
 #include <algorithm>
 #include <array>
@@ -16,15 +18,10 @@
 namespace circuit::game {
 namespace {
 
+using namespace theme;
+
 using input::Key;
 
-constexpr TextColor kGlass{0.03F, 0.06F, 0.09F, 0.85F};
-constexpr TextColor kTitle{0.55F, 0.85F, 0.92F, 1.0F};
-constexpr TextColor kText{0.95F, 0.97F, 1.0F, 1.0F};
-constexpr TextColor kFaint{0.65F, 0.72F, 0.78F, 1.0F};
-constexpr TextColor kSelected{0.16F, 0.42F, 0.55F, 0.9F};
-
-// All in heights of a capital.
 constexpr float kMargin = 1.6F;
 constexpr float kLine = 2.3F;
 constexpr float kWidth = 42.0F;
@@ -289,21 +286,21 @@ core::Image Menu::image(glm::uvec2 window_px) {
     const float left = kMargin * capital;
     const float right = static_cast<float>(size.x) - left;
     TextCanvas canvas(size);
-    canvas.fill({0.0F, 0.0F}, size, kGlass);
-    canvas.write({left, left}, 1.8F * capital, title(), kTitle);
+    canvas.fill_round({0.0F, 0.0F}, size, 0.6F * capital, kGlass);
+    canvas.print({left, left}, 1.8F * capital, title(), kText, Weight::kStrong);
     const float below_title = (kMargin + kHeading) * capital;
     if (page_ == Page::kKeys) {
         float top = below_title;
         for (const auto& [key, meaning] : key_list()) {
-            canvas.write({left, top}, 0.9F * capital, key, kTitle);
-            canvas.write({13.0F * capital, top}, 0.9F * capital, meaning, kText);
+            canvas.print({left, top}, 0.9F * capital, key, kText);
+            canvas.print({13.0F * capital, top}, 0.9F * capital, meaning, kText);
             top += kDenseLine * capital;
         }
     }
     if (page_ == Page::kLoading) {
         float top = below_title;
         for (const std::string& line : loading_lines_) {
-            canvas.write({left, top}, capital, line, &line == &loading_lines_.back() ? kFaint : kText);
+            canvas.print({left, top}, capital, line, &line == &loading_lines_.back() ? kQuiet : kText);
             top += kLine * capital;
         }
         return canvas.image();
@@ -312,21 +309,26 @@ core::Image Menu::image(glm::uvec2 window_px) {
         const Line& line = page.lines[i];
         const bool selected = i == selected_;
         if (selected) {
-            canvas.fill({0.6F * capital, line.top * capital},
-                        {static_cast<float>(size.x) - 0.6F * capital, (line.top + line.height) * capital},
-                        kSelected);
+            canvas.fill_round(
+                {0.6F * capital, line.top * capital},
+                {static_cast<float>(size.x) - 0.6F * capital, (line.top + line.height) * capital},
+                0.4F * capital, kFocus);
         }
         const float text_top = (line.top + (line.height - 1.0F) / 2.0F) * capital;
-        canvas.write({left, text_top}, capital, label(line), kText);
+        canvas.print({left, text_top}, capital, label(line), selected ? kText : kQuiet,
+                     selected ? Weight::kStrong : Weight::kRegular);
         if (std::string chosen = value(line); !chosen.empty()) {
+            const float middle = (line.top + line.height / 2.0F) * capital;
+            const float width = print_width_px(chosen, capital);
             if (selected) {
-                chosen = std::format("<  {}  >", chosen);
+                draw(canvas, Symbol::kBack, {right - width - 2.2F * capital, middle}, capital, kText);
+                draw(canvas, Symbol::kOnward, {right - 0.3F * capital, middle}, capital, kText);
             }
-            canvas.write({right - text_width_px(chosen, capital), text_top}, capital, chosen, kText);
+            canvas.print({right - width - 1.25F * capital, text_top}, capital, chosen, kText);
         }
     }
-    canvas.write({left, (page.height - kMargin / 2.0F - kNote + 0.5F) * capital}, 0.8F * capital,
-                 "Arrow keys and Enter, or the mouse", kFaint);
+    canvas.print({left, (page.height - kMargin / 2.0F - kNote + 0.5F) * capital}, 0.8F * capital,
+                 "Arrow keys and Enter, or the mouse", kQuiet);
     return canvas.image();
 }
 

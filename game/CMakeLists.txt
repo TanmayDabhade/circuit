@@ -57,7 +57,9 @@ add_library(circuit_game_logic STATIC
     solid_builder.cpp
     store_meshes.cpp
     step_input.cpp
+    symbols.cpp
     text_canvas.cpp
+    typeface_data.cpp
     tower.cpp
     visor.cpp
     warnings.cpp)

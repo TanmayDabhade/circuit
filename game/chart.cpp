@@ -56,10 +56,10 @@ glm::vec3 tint(const world::TerrainSample& sample) {
 /// Writes centred, on a light ground so that it can be read on any tint.
 void label(TextCanvas& canvas, glm::vec2 middle, float capital, std::string_view text,
            const TextColor& color) {
-    const float width = text_width_px(text, capital);
+    const float width = print_width_px(text, capital);
     const glm::vec2 from = middle - glm::vec2(width, capital) / 2.0F;
     canvas.fill(from - capital * 0.3F, from + glm::vec2(width, capital) + capital * 0.3F, kLabelPaper);
-    canvas.write(from, capital, text, color);
+    canvas.print(from, capital, text, color);
 }
 
 glm::vec2 direction(double heading_rad) {
@@ -95,7 +95,7 @@ void scale_bar(TextCanvas& canvas, glm::vec2 left, float capital, double px_per_
     for (const float x : {0.0F, width / 2.0F, width}) {
         canvas.line(left + glm::vec2(x, 0.0F), left + glm::vec2(x, -0.4F * capital), 0.12F * capital, kInk);
     }
-    canvas.write(left - glm::vec2(0.0F, 1.4F * capital), 0.75F * capital,
+    canvas.print(left - glm::vec2(0.0F, 1.4F * capital), 0.75F * capital,
                  slashed(std::format("{:g} {}", length, unit)), kInk);
 }
 
@@ -135,7 +135,7 @@ void graticule(TextCanvas& canvas, const ChartView& view, float capital) {
             view.px_from_map(world::map_from_geodetic({glm::radians(latitude_min / 60.0), 0.0, 0.0})).y;
         canvas.line({0.0, y}, {size.x, y}, 0.10F * capital, kLine);
         const std::string text = name(latitude_min, 'N', 'S', 2);
-        label(canvas, {text_width_px(text, 0.65F * capital) / 2.0F + 0.4F * capital, y}, 0.65F * capital,
+        label(canvas, {print_width_px(text, 0.65F * capital) / 2.0F + 0.4F * capital, y}, 0.65F * capital,
               text, kInk);
     }
 }

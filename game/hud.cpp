@@ -1,6 +1,7 @@
 #include "game/hud.h"
 
 #include "game/text_canvas.h"
+#include "game/theme.h"
 
 #include <algorithm>
 #include <cmath>
@@ -13,25 +14,23 @@
 namespace circuit::game {
 namespace {
 
-constexpr TextColor kGlass{0.03F, 0.06F, 0.09F, 0.55F};
-constexpr TextColor kLabel{0.55F, 0.85F, 0.92F, 1.0F};
-constexpr TextColor kValue{0.95F, 0.97F, 1.0F, 1.0F};
+using namespace theme;
+
 constexpr TextColor kUrgentGlass{0.16F, 0.09F, 0.0F, 0.8F};
-constexpr TextColor kUrgent{1.0F, 0.76F, 0.3F, 1.0F};
 
 /// Labels on the left, values at the right edge of a line as wide as `widest`.
 core::Image table(const std::vector<std::pair<std::string_view, std::string>>& rows, std::string_view widest,
                   float capital) {
     const float line = capital * 1.7F;
     const float margin = capital * 0.8F;
-    const float right = margin + text_width_px(widest, capital);
+    const float right = margin + print_width_px(widest, capital);
     TextCanvas canvas(glm::uvec2(glm::ceil(
         glm::vec2(right + margin, 2.0F * margin + static_cast<float>(rows.size()) * line - 0.7F * capital))));
-    canvas.fill({0.0F, 0.0F}, {canvas.image().width, canvas.image().height}, kGlass);
+    canvas.fill_round({0.0F, 0.0F}, {canvas.image().width, canvas.image().height}, 0.4F * capital, kOverlay);
     float top = margin;
     for (const auto& [label, value] : rows) {
-        canvas.write({margin, top}, capital, label, kLabel);
-        canvas.write({right - text_width_px(value, capital), top}, capital, value, kValue);
+        canvas.print({margin, top}, capital, label, kQuiet);
+        canvas.print({right - print_width_px(value, capital), top}, capital, value, kText);
         top += line;
     }
     return canvas.image();
@@ -64,18 +63,19 @@ core::Image message_image(std::string_view message, bool urgent, glm::uvec2 wind
     const float line = capital * 1.8F;
     const float margin = capital * 0.9F;
     const std::vector<std::string> lines =
-        wrapped(message, capital, static_cast<float>(window_px.x) / 2.0F - 2.0F * margin);
+        wrapped_print(message, capital, static_cast<float>(window_px.x) / 2.0F - 2.0F * margin);
     float width = 0.0F;
     for (const std::string& text : lines) {
-        width = std::max(width, text_width_px(text, capital));
+        width = std::max(width, print_width_px(text, capital));
     }
     TextCanvas canvas(glm::uvec2(glm::ceil(glm::vec2(
         width + 2.0F * margin, 2.0F * margin + static_cast<float>(lines.size()) * line - 0.8F * capital))));
-    canvas.fill({0.0F, 0.0F}, {canvas.image().width, canvas.image().height}, urgent ? kUrgentGlass : kGlass);
+    canvas.fill_round({0.0F, 0.0F}, {canvas.image().width, canvas.image().height}, 0.4F * capital,
+                      urgent ? kUrgentGlass : kOverlay);
     float top = margin;
     for (const std::string& text : lines) {
-        canvas.write({margin + (width - text_width_px(text, capital)) / 2.0F, top}, capital, text,
-                     urgent ? kUrgent : kValue);
+        canvas.print({margin + (width - print_width_px(text, capital)) / 2.0F, top}, capital, text,
+                     urgent ? kAmber : kText);
         top += line;
     }
     return canvas.image();
