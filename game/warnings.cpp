@@ -61,7 +61,8 @@ std::string_view describe(Warning warning) {
 }
 
 FlightSituation situation(const simulation::AircraftSimulation& aircraft,
-                          const simulation::SurfaceQuery& ground, bool has_flown) {
+                          const simulation::SurfaceQuery& ground, bool has_flown,
+                          const glm::dvec3& wind_ecef_m_s) {
     const simulation::AircraftState& state = aircraft.state();
     const simulation::AircraftConfiguration& type = aircraft.configuration();
     const simulation::GeodeticPosition position = simulation::geodetic_from_ecef(state.position_ecef_m);
@@ -80,7 +81,7 @@ FlightSituation situation(const simulation::AircraftSimulation& aircraft,
     now.jet = std::holds_alternative<simulation::JetParameters>(type.engine);
     now.angle_of_attack_rad = state.angle_of_attack_rad;
     now.stall_angle_rad = lift.stall_rad;
-    now.speed_m_s = glm::length(state.velocity_ecef_m_s); // The air is still.
+    now.speed_m_s = glm::length(state.velocity_ecef_m_s - wind_ecef_m_s);
     now.stall_speed_m_s =
         std::sqrt(2.0 * simulation::mass_kg(type, state) * simulation::kStandardGravityM_s2 /
                   (density * type.aero.area_m2 * lift.peak));

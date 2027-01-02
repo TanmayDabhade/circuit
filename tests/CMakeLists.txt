@@ -43,6 +43,6 @@ target_sources(circuit_tests PRIVATE test_head_tracking.cpp test_launch_screen.c
 target_sources(circuit_tests PRIVATE test_speed_brake_and_hook.cpp)
 target_sources(circuit_tests PRIVATE test_multiplayer.cpp test_net.cpp test_port_mapping.cpp test_typeface.cpp)
 target_link_libraries(circuit_tests PRIVATE circuit_net)
-target_sources(circuit_tests PRIVATE test_air_effects.cpp)
+target_sources(circuit_tests PRIVATE test_air_effects.cpp test_weather.cpp)
 target_sources(circuit_tests PRIVATE test_thrust_vectoring.cpp)
 target_sources(circuit_tests PRIVATE test_navigation.cpp test_voice_radio.cpp)

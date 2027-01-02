@@ -299,6 +299,7 @@ TEST_CASE("Saved settings come back, and a failure keeps the old file", "[game]"
     settings.microphone = "Kim\xE2\x80\x99s AirPods (2)";
     settings.tinted_visor = true;
     settings.clouds = game::CloudCover::kFew;
+    settings.wind = game::WindStrength::kStrong;
     REQUIRE(game::save_settings(settings, path));
     CHECK(game::load_settings(path).value() == settings);
 

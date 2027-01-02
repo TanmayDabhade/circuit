@@ -16,6 +16,8 @@ struct CircuitPosition {
     double gear_extension = 1.0;
     bool on_ground = true;
     double mass_kg = 0.0; ///< Zero if not known: then the guide uses the speeds of the definition.
+    /// Towards the right of the runway and along it.
+    glm::dvec2 wind_m_s{0.0};
 };
 
 /// The speed of the final approach. A jet is landed at one angle of attack, so the speed follows the weight;
@@ -24,8 +26,9 @@ double approach_speed_m_s(const simulation::AircraftConfiguration& aircraft, dou
 
 /// What to fly now.
 struct CircuitTarget {
-    double heading_rad = 0.0; ///< From the direction of takeoff, clockwise, 0 to 2 pi.
-    double height_m = 0.0;    ///< Above the runway.
+    /// For the nose, from the direction of takeoff, clockwise, 0 to 2 pi. Against the wind in the air.
+    double heading_rad = 0.0;
+    double height_m = 0.0; ///< Above the runway.
     double speed_m_s = 0.0;
 };
 

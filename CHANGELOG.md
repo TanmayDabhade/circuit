@@ -27,6 +27,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions fol
   the top, which goes on to guide the landing there. The tower and the logbook follow to the new airfield.
 - A round map at the upper left, with the heading up: compass, airfields, other aircraft, the ship and the route, and below it speed,
   altitude and the way to the next point. N changes its range from 5 to 80 miles, or puts it away.
+- Weather. Wind from calm to strong with gusts, chosen under Setup (`sky.wind`): the aircraft drifts and is shaken, the clouds drift too,
+  and the guide and the tower reckon with it. Two new skies, overcast and rain: a closed grey ceiling with little light below it and the
+  sun above it, haze, and drops that come at the canopy and can be heard. In games with others the leader's weather is used.
 - Three destroyers and a cruiser sail with the carrier. One follows behind as the plane guard. They are solid, so keep clear of them.
 - Grades for landings on the carrier, on the scale of the Navy: perfect, OK, fair, bolter and no grade, by wire, sink and line. The
   screen and the logbook name the grade; before, a good trap scored like a bad landing.

@@ -1,5 +1,7 @@
 #include "game/route.h"
 
+#include "game/weather.h"
+
 #include "game/chart.h"
 #include "game/circuit_guide.h"
 #include "simulation/environment_state.h"
@@ -255,14 +257,17 @@ double RouteFollower::altitude_m(const world::MapPositionKm& position_km) const 
 }
 
 std::string RouteFollower::prompt(const world::MapPositionKm& position_km, double altitude_m,
-                                  double speed_m_s) const {
+                                  double speed_m_s, const glm::dvec2& wind_m_s, double airspeed_m_s) const {
     constexpr double kSlowDownM = 10.0 * kNauticalMileM;
     constexpr double kLevelM = 150.0;
     const RoutePoint& point = route_.points[next_];
     const BearingRange way = bearing_range(position_km, point.position_km);
     const double wanted_m = this->altitude_m(position_km);
     const long wanted_ft = std::lround(wanted_m / kFoot / 100.0) * 100;
-    const long heading = std::lround(way.bearing_deg) % 360;
+    const long heading = (std::lround(glm::degrees(
+                              heading_for_course(glm::radians(way.bearing_deg), wind_m_s, airspeed_m_s))) +
+                          360) %
+                         360;
     std::string text = std::format("{} via {}: heading {:03}, {:.1f} NM, ", route_.destination, point.name,
                                    heading == 0 ? 360 : heading, way.range_nm);
     const bool near = next_ >= route_.arrival_begins && way.range_nm * kNauticalMileM < kSlowDownM;

@@ -76,6 +76,10 @@ public:
     /// The clouds stay where they are over the ground: the place of the render frame's origin in their
     /// pattern, in metres east and south.
     void set_cloud_origin(const glm::dvec2& east_south_m);
+    /// What closed clouds and rain do to the light where the camera is: `shade` from 0 to 1 is the share of
+    /// the sun that they keep away, to which the eye gets used, and `haze_per_m` how much denser the air is
+    /// than on a clear day. Cheap when nothing changes. Starts anew with set_sun().
+    void set_gloom(double shade, double haze_per_m);
     /// Lets only this share of the light through to the camera, above 0 and up to 1, as dark glasses do. What
     /// shines by itself, such as displays and overlays, stays as bright.
     void set_light_transmission(double share);

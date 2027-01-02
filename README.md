@@ -100,6 +100,16 @@ Gatekeeper blocks a downloaded copy on other Macs until its user allows it in Sy
 No version is published yet. How the owner publishes one, with a download page for players, is in the
 [build guide](docs/engineering/BUILD_GUIDE.md#publishing-a-version).
 
+## Weather
+
+Under **Setup**, choose the clouds (clear, few, scattered, broken, overcast or rain) and the wind (calm, light, moderate or strong) of the
+next flight. The wind blows from 30 degrees to the right of the runway where the flight starts, at 7, 15 or 25 knots, and stronger higher
+up. Gusts come with it, mostly below 10,000 ft, and rain brings rough air of its own. Clouds drift with the wind.
+
+Point the nose a little into the wind to fly straight over the ground: the headings at the top reckon with it, and so do the flight path
+marker in the head-up display and the speed at the left, which is the one through the air. The tower says the wind with each clearance to
+take off or land. Calm is the easiest for learning.
+
 ## Controls
 
 | Input | Action |
@@ -120,7 +130,7 @@ No version is published yet. How the owner publishes one, with a download page f
 | M | Map on and off. Shift+M turns its pages; drag it, zoom with the wheel, click an airfield to choose it, then **SET DEST** to fly there by the suggested route |
 | C, L | With others: hold C to talk on the radio; L changes the channel |
 | N | Range of the round map at the upper left: 5, 10, 20, 40 or 80 miles, or off |
-| V | In the cockpit: visor of the helmet up or down. Down, it takes the reflections and the tint of the canopy away; choose a clear or tinted one under Setup, where the clouds of the next flight are chosen too |
+| V | In the cockpit: visor of the helmet up or down. Down, it takes the reflections and the tint of the canopy away; choose a clear or tinted one under Setup, where the clouds and the wind of the next flight are chosen too |
 | Backspace | Start again, also after a crash |
 | Drag, wheel | Orbit, zoom. In the cockpit: turn the head, look closer |
 | W A S D, Q E | Move the point you look at; Shift moves faster. In the cockpit: lean the head |
@@ -172,7 +182,7 @@ precision, Catch2 for tests. The simulation runs at a fixed 60 Hz and does not k
 - With the gear up, a bar of each main leg still shows below the fuselage. The defect is in the model.
 - The canopy does not move.
 - No rolling wheels. Nobody has judged the sound by ear yet; `sound.volume = 0` in the settings turns it off.
-- Weather is fixed, and the sun does not move during a flight. After dark only airports have lights; there are no moon or stars.
+- The weather does not change during a flight, and the sun does not move. Rain wets neither the runway nor the canopy. After dark only airports have lights; there are no moon or stars.
 - Nobody has seen the application run on Windows, with Vulkan, or on Apple Silicon. CI only compiles it and runs tests
   that need no graphics.
 

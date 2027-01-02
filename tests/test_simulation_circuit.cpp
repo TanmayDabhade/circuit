@@ -2,6 +2,7 @@
 #include "aircraft/stores.h"
 #include "game/circuit_guide.h"
 #include "game/flight_rules.h"
+#include "game/weather.h"
 #include "simulation/aerodynamics.h"
 #include "simulation/aircraft_simulation.h"
 #include "simulation/propulsion.h"
@@ -24,11 +25,12 @@ struct PatternPilot {
     double throttle_bias;
     double final_speed;
     int leg = 0;
-    AircraftControls fly(const AircraftConfiguration& c, const AircraftState& s, double height) {
+    AircraftControls fly(const AircraftConfiguration& c, const AircraftState& s, double height,
+                         const glm::dvec3& wind_ecef_m_s) {
         const double east = s.position_ecef_m.y;
         const double north = s.position_ecef_m.z;
         const auto v = s.velocity_ecef_m_s;
-        const double speed = glm::length(v);
+        const double speed = glm::length(v - wind_ecef_m_s);
         const double course = std::atan2(v.y, v.z);
         const auto right = s.ecef_from_body * glm::dvec3(1, 0, 0);
         const auto up = s.ecef_from_body * glm::dvec3(0, 1, 0);
@@ -132,6 +134,10 @@ TEST_CASE("The approach speed follows the weight of a jet", "[simulation][circui
 }
 
 TEST_CASE("A scripted pilot flies the pattern and stops on the runway", "[simulation][circuit]") {
+    using circuit::game::WindStrength;
+    // Also against a wind with gusts, half of which comes from the side.
+    const auto strength = GENERATE(WindStrength::kCalm, WindStrength::kModerate);
+    CAPTURE(static_cast<int>(strength));
     struct Row {
         const char* id;
         bool heaviest;
@@ -149,6 +155,17 @@ TEST_CASE("A scripted pilot flies the pattern and stops on the runway", "[simula
         AircraftSimulation sim(c, start);
         const double approach = circuit::game::approach_speed_m_s(c, mass_kg(c, start));
         PatternPilot pilot{jet, jet ? 1.3 * approach : 40., jet ? .25 : .8, jet ? approach : 40.};
+        circuit::game::Wind wind(strength, std::numbers::pi / 6);
+        const LocalFrame local(geodetic_from_ecef(start.position_ecef_m));
+        const auto step = [&](const AircraftControls& controls) {
+            const auto& s = sim.state();
+            EnvironmentState air;
+            air.wind_ecef_m_s = local.vector_to_ecef(
+                wind.step(s.position_ecef_m.x - start.position_ecef_m.x, glm::length(s.velocity_ecef_m_s)));
+            sim.step(controls, air, ground);
+            return air.wind_ecef_m_s;
+        };
+        glm::dvec3 felt(0.0);
         AircraftControls u;
         u.throttle = 1;
         u.pitch = 1;
@@ -159,13 +176,13 @@ TEST_CASE("A scripted pilot flies the pattern and stops on the runway", "[simula
             const auto& s = sim.state();
             if (!s.on_ground)
                 flying = true;
-            if (flying && s.on_ground)
+            if (peak > 10 && s.on_ground) // A gust may set a light aircraft down again at first.
                 break;
             const double height = s.position_ecef_m.x - start.position_ecef_m.x;
             peak = std::max(peak, height);
             if (flying)
-                u = pilot.fly(c, s, height);
-            sim.step(u, {}, ground);
+                u = pilot.fly(c, s, height, felt);
+            felt = step(u);
         }
         REQUIRE(flying);
         REQUIRE(pilot.leg == 4);
@@ -190,8 +207,8 @@ TEST_CASE("A scripted pilot flies the pattern and stops on the runway", "[simula
             const auto& a = sim.state();
             lateral = std::max(lateral, std::abs(a.position_ecef_m.y));
             longitudinal = std::max(longitudinal, std::abs(a.position_ecef_m.z));
-            u.yaw = std::clamp(-0.02 * a.position_ecef_m.y - 0.08 * a.velocity_ecef_m_s.y, -.1, .1);
-            sim.step(u, {}, ground);
+            u.yaw = std::clamp(-0.02 * a.position_ecef_m.y - 0.08 * a.velocity_ecef_m_s.y, -.6, .6);
+            step(u);
         }
         CHECK(lateral < strip.width_m / 2);
         CHECK(longitudinal < strip.length_m / 2);

@@ -272,6 +272,10 @@ TEST_CASE("Settings and callsign change on their pages", "[launch]") {
     player.press(Key::kRight);
     CHECK(player.screen.settings().clouds == game::CloudCover::kBroken);
     CHECK(player.shows("BROKEN"));
+    player.press(Key::kDown);
+    player.press(Key::kRight);
+    CHECK(player.screen.settings().wind == game::WindStrength::kModerate);
+    CHECK(player.shows("MODERATE"));
     player.press(Key::k3);
     player.press(Key::kDown);
     player.press(Key::kRight);
@@ -365,7 +369,7 @@ TEST_CASE("Following the head is offered only where it can work", "[launch]") {
     player.frame();
     CHECK(player.shows("HEADPHONES TURN HEAD"));
     CHECK(player.shows("WAITING FOR HEADPHONES"));
-    for (int i = 0; i < 6; ++i) {
+    for (int i = 0; i < 7; ++i) {
         player.press(Key::kDown);
     }
     player.press(Key::kRight);
@@ -386,7 +390,7 @@ TEST_CASE("The microphone of the radio can be chosen", "[launch][radio]") {
     player.frame();
     CHECK(player.shows("MICROPHONE"));
     CHECK(player.shows("SYSTEM'S CHOICE"));
-    for (int i = 0; i < 6; ++i) {
+    for (int i = 0; i < 7; ++i) {
         player.press(Key::kDown);
     }
     player.press(Key::kRight);

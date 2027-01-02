@@ -144,6 +144,26 @@ TEST_CASE("Clouds stand in the sky, shade the ground and go away again", "[rende
     CHECK_FALSE(renderer.set_clouds({0.5}, store.path("no_such_folder")));
 }
 
+TEST_CASE("Below closed clouds it is darker, and everything comes back above them", "[rendering]") {
+    auto renderer = make_renderer();
+    const core::ResourceStore store = resources();
+    REQUIRE(game::AirfieldScene::load(renderer, store, {halden()}));
+    renderer.set_sun({0.0F, 1.0F, 0.0F});
+    renderer.set_camera({glm::rotate(glm::translate(glm::dmat4(1.0), glm::dvec3(0.0, 300.0, 0.0)), -0.9,
+                                     glm::dvec3(1.0, 0.0, 0.0)),
+                         1.0});
+    const auto green = [](const core::Image& image) { return mean_color(image, {0, 0}, kSize).y; };
+    const core::Image sunny = renderer.draw_and_capture().value();
+    renderer.set_gloom(0.97, 0.0);
+    // The exposure follows part of the way, so the picture is darker, but far from black.
+    const float below = green(renderer.draw_and_capture().value());
+    INFO("sunny " << green(sunny) << ", below the clouds " << below);
+    CHECK(below < 0.9F * green(sunny));
+    CHECK(below > 0.1F * green(sunny));
+    renderer.set_gloom(0.0, 0.0);
+    CHECK(differing_pixels(renderer.draw_and_capture().value(), sunny) == 0);
+}
+
 TEST_CASE("Distant ground does not glow against the dark side of the sky at dusk", "[rendering]") {
     auto renderer = make_renderer();
     const core::ResourceStore store = resources();

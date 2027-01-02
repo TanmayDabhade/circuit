@@ -6,6 +6,7 @@
 #include "game/command_line.h"
 #include "game/flight_start.h"
 #include "game/local_time.h"
+#include "game/weather.h"
 #include "world/terrain_function.h"
 
 #include <chrono>
@@ -25,6 +26,7 @@ struct FlightPlan {
     StartPlace start = StartPlace::kRunway;
     std::chrono::minutes local_time = kDefaultLocalTime; ///< Since midnight.
     CloudCover clouds = CloudCover::kClear;
+    WindStrength wind = WindStrength::kCalm;
     std::size_t slot = 0;     ///< The starting place, as in flight_start(); other players have others.
     double ship_time_s = 0.0; ///< How long the ship has been under way. The same for all players.
 };

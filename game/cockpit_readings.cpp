@@ -139,12 +139,12 @@ std::optional<SteerPoint> steering(const CockpitReadings& readings) {
 
 CockpitReadings cockpit_readings(const simulation::AircraftConfiguration& aircraft,
                                  const simulation::AircraftState& state, const HandPositions& hands,
-                                 const aircraft::Loadout& loadout) {
+                                 const aircraft::Loadout& loadout, const glm::dvec3& wind_ecef_m_s) {
     const Instruments basic = instruments(state);
     const double height_m = basic.altitude_ft * 0.3048;
     const auto air = simulation::standard_atmosphere(height_m);
     const double sea_level_density = simulation::standard_atmosphere(0.0).air_density_kg_m3;
-    const double speed = glm::length(state.velocity_ecef_m_s); // There is no wind.
+    const double speed = glm::length(state.velocity_ecef_m_s - wind_ecef_m_s);
 
     CockpitReadings r;
     r.airspeed_kt = speed * std::sqrt(air.air_density_kg_m3 / sea_level_density) * kKnotsPerMeterPerSecond;

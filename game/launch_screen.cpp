@@ -659,6 +659,7 @@ void LaunchScreen::describe_setup(const Layout& at) {
           0.2F * c;
     top = choice_line(setup, top, {Item::kClouds, 0}, "Clouds", capitalised(name_of(settings_.clouds))) +
           0.2F * c;
+    top = choice_line(setup, top, {Item::kWind, 0}, "Wind", capitalised(name_of(settings_.wind))) + 0.2F * c;
     if (!microphones_.empty()) {
         const bool there = std::ranges::find(microphones_, settings_.microphone) != microphones_.end();
         // Our letters have no curly apostrophes, which names of headphones often do.
@@ -680,7 +681,7 @@ void LaunchScreen::describe_setup(const Layout& at) {
         paragraph(capitalised(head_status_));
     }
     top += 0.8F * c;
-    paragraph("Graphics and clouds apply to the next flight. Low and clear are the fastest.");
+    paragraph("Graphics, clouds and wind apply to the next flight. Low and clear are the fastest.");
     button(setup, top + 0.8F * c, {Item::kQuit, 0}, "Quit Circuit", false, Symbol::kLeave);
 
     UiPanel& keys = panel({split + gap, at.header + gap}, {at.window.x - gap, at.footer - gap});
@@ -1024,6 +1025,7 @@ std::optional<LaunchScreen::Action> LaunchScreen::press(Choice choice) {
     case Item::kFullscreen:
     case Item::kVisor:
     case Item::kClouds:
+    case Item::kWind:
     case Item::kHeadTracking:
     case Item::kMicrophone:
         return change(choice, 1);
@@ -1084,6 +1086,10 @@ std::optional<LaunchScreen::Action> LaunchScreen::change(Choice choice, int dire
     case Item::kClouds:
         settings_.clouds = static_cast<CloudCover>(
             next(static_cast<std::size_t>(settings_.clouds), direction, kCloudCoverNames.size()));
+        break;
+    case Item::kWind:
+        settings_.wind = static_cast<WindStrength>(
+            next(static_cast<std::size_t>(settings_.wind), direction, kWindNames.size()));
         break;
     case Item::kMicrophone: {
         // The system's choice, and then each of them.

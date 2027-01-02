@@ -11,6 +11,9 @@ struct Instruments {
     double pitch_rad;
     double bank_rad;
 };
-Instruments instruments(const simulation::AircraftState& state);
-core::Image instrument_panel(const simulation::AircraftState& state);
+/// The speed is through the air, level.
+Instruments instruments(const simulation::AircraftState& state,
+                        const glm::dvec3& wind_ecef_m_s = glm::dvec3(0.0));
+core::Image instrument_panel(const simulation::AircraftState& state,
+                             const glm::dvec3& wind_ecef_m_s = glm::dvec3(0.0));
 } // namespace circuit::game

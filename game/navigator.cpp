@@ -6,6 +6,7 @@
 #include "world/airport_layout.h"
 
 #include <cmath>
+#include <format>
 #include <glm/geometric.hpp>
 #include <utility>
 #include <vector>
@@ -98,10 +99,17 @@ TowerTraffic Navigator::as_traffic(const simulation::AircraftState& state) const
             state.on_ground};
 }
 
+glm::dvec3 Navigator::wind_ecef_m_s(const simulation::AircraftState& state) const {
+    const simulation::GeodeticPosition at = simulation::geodetic_from_ecef(state.position_ecef_m);
+    return simulation::LocalFrame(at).vector_to_ecef(wind_.mean_m_s(at.height_m - airfield_.elevation_m));
+}
+
 CircuitPosition Navigator::in_circuit(const simulation::AircraftState& state) const {
     const TowerTraffic pilot = as_traffic(state);
-    return {pilot.position_m,     pilot.height_m,  glm::length(state.velocity_ecef_m_s),
-            state.gear_extension, state.on_ground, simulation::mass_kg(aircraft_, state)};
+    const glm::dvec3 wind_m_s = field_.vector_to_local(wind_ecef_m_s(state));
+    return {pilot.position_m,         pilot.height_m,  glm::length(state.velocity_ecef_m_s),
+            state.gear_extension,     state.on_ground, simulation::mass_kg(aircraft_, state),
+            {wind_m_s.x, -wind_m_s.z}};
 }
 
 void Navigator::update(const simulation::AircraftState& state) {
@@ -168,7 +176,11 @@ std::string Navigator::advice(const simulation::AircraftState& state) const {
             return "Raise the gear with G and keep climbing";
         }
         const simulation::GeodeticPosition at = simulation::geodetic_from_ecef(state.position_ecef_m);
-        return trip->route.prompt(world::map_from_geodetic(at), at.height_m, guide_.circuit_speed_m_s());
+        const glm::dvec3 wind_m_s = wind_ecef_m_s(state);
+        const glm::dvec3 local_m_s = simulation::LocalFrame(at).vector_to_local(wind_m_s);
+        return trip->route.prompt(world::map_from_geodetic(at), at.height_m, guide_.circuit_speed_m_s(),
+                                  {local_m_s.x, -local_m_s.z},
+                                  glm::length(state.velocity_ecef_m_s - wind_m_s));
     }
     return guide_.prompt();
 }
@@ -180,7 +192,11 @@ TowerReply Navigator::call_tower(const simulation::AircraftState& state,
     for (const simulation::AircraftState& other : others) {
         traffic.push_back(as_traffic(other));
     }
-    return tower_.call(as_traffic(state), traffic);
+    TowerReply reply = tower_.call(as_traffic(state), traffic);
+    if (reply.clearance == Clearance::kTakeoff || reply.clearance == Clearance::kLand) {
+        reply.text = std::format("{}. {}", reply.text, wind_.report());
+    }
+    return reply;
 }
 
 RunwaySight Navigator::runway_sight(const simulation::AircraftState& state) const {

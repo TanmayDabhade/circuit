@@ -39,7 +39,7 @@ circuit_add_material(material_files "${PROJECT_SOURCE_DIR}/shaders/display.mat")
 circuit_add_material(material_files "${PROJECT_SOURCE_DIR}/shaders/clouds.mat")
 circuit_add_material(material_files "${PROJECT_SOURCE_DIR}/shaders/cloud_layer.mat")
 set(mist "${PROJECT_SOURCE_DIR}/shaders/mist.glsl")
-foreach(effect trail flame wing_mist shock_cone)
+foreach(effect trail flame wing_mist shock_cone rain)
     circuit_add_material(material_files "${PROJECT_SOURCE_DIR}/shaders/${effect}.mat" "${mist}")
 endforeach()
 

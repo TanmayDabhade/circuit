@@ -51,6 +51,7 @@ add_library(circuit_game_logic STATIC
     pilot_head.cpp
     radar_circle.cpp
     radio_panel.cpp
+    rain.cpp
     render_anchor.cpp
     route.cpp
     settings.cpp
@@ -71,7 +72,8 @@ add_library(circuit_game_logic STATIC
     visor.cpp
     voice_codec.cpp
     voice_radio.cpp
-    warnings.cpp)
+    warnings.cpp
+    weather.cpp)
 target_link_libraries(circuit_game_logic PUBLIC circuit_aircraft circuit_core circuit_net circuit_simulation circuit_world)
 
 if(CIRCUIT_BUILD_APP)

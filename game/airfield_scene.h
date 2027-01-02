@@ -44,6 +44,8 @@ public:
         const Progress& progress = [](std::string_view) {});
 
     void step(const simulation::AircraftControls& controls, CombatInput input = {});
+    /// With its gusts, in the last step.
+    const glm::dvec3& wind_ecef_m_s() const { return wind_ecef_m_s_; }
     /// The frame that is drawn.
     const simulation::LocalFrame& render_frame() const { return anchor_.frame(); }
     const AirCombat& combat() const { return combat_; }
@@ -155,7 +157,11 @@ private:
     std::vector<std::vector<rendering::GroundMeshId>> escort_meshes_; ///< As world::escorts().
     Landscape landscape_;
     RenderAnchor anchor_;
-    glm::dvec2 cloud_origin_m_{0.0}; ///< How far the anchor has come, east and south.
+    /// How far the anchor has come, east and south, in the pattern of the clouds, which drift with the wind.
+    glm::dvec2 cloud_origin_m_{0.0};
+    double cloud_base_m_ = 0.0;
+    Wind wind_;
+    glm::dvec3 wind_ecef_m_s_{0.0};
     Flight flight_;
     Navigator navigator_;
     simulation::AircraftControls levers_;

@@ -30,8 +30,10 @@ graphics.quality = {}
 sound.volume = {}
 # The visor on the helmet, which V moves: true is grey, false clear
 visor.tinted = {}
-# The sky of the next flight: clear, few, scattered or broken clouds
+# The sky of the next flight: clear, few, scattered, broken or overcast, or rain
 sky.clouds = {}
+# Its wind: calm, light, moderate or strong
+sky.wind = {}
 # The pilot's head follows the headphones: 0 is off, 1 to 4 how much farther it turns
 head.tracking_gain = {}
 # The microphone for the radio with others; "default" is the one that the system uses
@@ -39,7 +41,7 @@ radio.microphone = {}
 )",
                        settings.window_size.x, settings.window_size.y, settings.fullscreen, quality,
                        settings.volume, settings.tinted_visor, name_of(settings.clouds),
-                       settings.head_tracking_gain,
+                       name_of(settings.wind), settings.head_tracking_gain,
                        settings.microphone.empty() ? kSystemsChoice : settings.microphone);
 }
 
@@ -110,9 +112,22 @@ core::Result<Settings> load_settings(const std::filesystem::path& path) {
         const auto found = std::ranges::find(kCloudCoverNames, name.value());
         if (found == kCloudCoverNames.end()) {
             return core::Error{
-                std::format("{}: sky.clouds must be clear, few, scattered or broken", core::to_utf8(path))};
+                std::format("{}: sky.clouds must be clear, few, scattered, broken, overcast or rain",
+                            core::to_utf8(path))};
         }
         settings.clouds = static_cast<CloudCover>(std::distance(kCloudCoverNames.begin(), found));
+    }
+    if (file.value().contains("sky.wind")) {
+        const auto name = file.value().text("sky.wind");
+        if (!name) {
+            return name.error();
+        }
+        const auto found = std::ranges::find(kWindNames, name.value());
+        if (found == kWindNames.end()) {
+            return core::Error{
+                std::format("{}: sky.wind must be calm, light, moderate or strong", core::to_utf8(path))};
+        }
+        settings.wind = static_cast<WindStrength>(std::distance(kWindNames.begin(), found));
     }
     if (file.value().contains("head.tracking_gain")) { // Newer than the first files too.
         const auto gain = file.value().number("head.tracking_gain");

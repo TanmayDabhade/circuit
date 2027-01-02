@@ -18,10 +18,12 @@ struct SoundState {
     double rolling_m_s = 0.0; ///< Wheels on the ground; 0 in the air.
     double volume = 0.0;
     double helmet = 0.0; ///< 1: heard by the pilot, under a helmet with earphones. 0: from outside.
+    double rain = 0.0;   ///< 0 to 1: how much of it falls.
 };
 
 SoundState sound_state(const simulation::AircraftConfiguration& aircraft,
-                       const simulation::AircraftState& state, double volume);
+                       const simulation::AircraftState& state, double volume,
+                       const glm::dvec3& wind_ecef_m_s = glm::dvec3(0.0));
 
 /// Computes engine, wind and wheels from the flight, without recordings. set() belongs to the main thread and
 /// fill() to the audio thread (docs/decisions/0008-sound.md).
@@ -46,7 +48,7 @@ public:
     void fill(std::span<float> samples) noexcept;
 
 private:
-    enum Input { kPower, kBurner, kAirspeed, kRolling, kVolume, kHelmet, kInputs };
+    enum Input { kPower, kBurner, kAirspeed, kRolling, kVolume, kHelmet, kRain, kInputs };
 
     float noise() noexcept;
     float engine_sample() noexcept;
@@ -70,6 +72,8 @@ private:
     float rumble_ = 0.0F;
     float wind_low_ = 0.0F;
     float wind_ = 0.0F;
+    float rain_low_ = 0.0F;
+    float rain_ = 0.0F;
     float wheels_low_ = 0.0F;
     float wheels_ = 0.0F;
     float helmet_low_ = 0.0F;

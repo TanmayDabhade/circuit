@@ -55,7 +55,8 @@ constexpr float kRadioLevel = 0.12F;
 } // namespace
 
 SoundState sound_state(const simulation::AircraftConfiguration& aircraft,
-                       const simulation::AircraftState& state, double volume) {
+                       const simulation::AircraftState& state, double volume,
+                       const glm::dvec3& wind_ecef_m_s) {
     SoundState sound;
     sound.volume = volume;
     const auto* jet = std::get_if<simulation::JetParameters>(&aircraft.engine);
@@ -64,8 +65,8 @@ SoundState sound_state(const simulation::AircraftConfiguration& aircraft,
         sound.engine = burner ? std::min(state.throttle / 0.9, 1.0) : state.throttle;
         sound.burner = burner ? std::max((state.throttle - 0.9) / 0.1, 0.0) : 0.0;
     }
-    sound.airspeed_m_s = glm::length(state.velocity_ecef_m_s); // The air is still.
-    sound.rolling_m_s = state.on_ground ? sound.airspeed_m_s : 0.0;
+    sound.airspeed_m_s = glm::length(state.velocity_ecef_m_s - wind_ecef_m_s);
+    sound.rolling_m_s = state.on_ground ? glm::length(state.velocity_ecef_m_s) : 0.0;
     return sound;
 }
 
@@ -81,6 +82,7 @@ void FlightSound::set(const SoundState& state) {
     put(kRolling, state.rolling_m_s, 100.0);
     put(kVolume, state.volume, 1.0);
     put(kHelmet, state.helmet, 1.0);
+    put(kRain, state.rain, 1.0);
 }
 
 float FlightSound::noise() noexcept {
@@ -126,7 +128,8 @@ float FlightSound::radio_sample() noexcept {
 void FlightSound::fill(std::span<float> samples) noexcept {
     // An engine takes its time; the rest only has to be too slow to click.
     constexpr std::array<float, kInputs> kSpeed = {smoothing(0.8F),  smoothing(0.3F),  smoothing(0.1F),
-                                                   smoothing(0.05F), smoothing(0.05F), smoothing(0.05F)};
+                                                   smoothing(0.05F), smoothing(0.05F), smoothing(0.05F),
+                                                   smoothing(0.5F)};
     std::array<float, kInputs> wanted{};
     for (std::size_t i = 0; i < kInputs; ++i) {
         wanted[i] = wanted_[i].load(std::memory_order_relaxed);
@@ -155,7 +158,14 @@ void FlightSound::fill(std::span<float> samples) noexcept {
         const float roll = now_[kRolling] / 80.0F;
         const float wheels =
             2.5F * std::min(roll, 1.0F) * low_pass(noise(), 60.0F + 120.0F * roll, wheels_low_, wheels_);
-        float sum = engine_sample() + wind + wheels;
+        // Drops on metal and glass: a high, even patter, louder the faster they are met. Estimated.
+        float patter = 0.0F;
+        if (now_[kRain] > 1e-3F) {
+            const float drops = noise();
+            patter = now_[kRain] * (0.10F + 0.35F * std::min(air, 1.0F)) *
+                     (drops - low_pass(drops, 1800.0F, rain_low_, rain_));
+        }
+        float sum = engine_sample() + wind + wheels + patter;
         if (chirp_left_ > 0) {
             advance(chirp_phase_, 960.F);
             sum += 0.14F * tone(chirp_phase_) * tone(0.5F * static_cast<float>(--chirp_left_) / kChirp);

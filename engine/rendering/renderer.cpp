@@ -213,6 +213,8 @@ constexpr std::uint8_t kGroundLayer = 2;
 
 constexpr float kHazeDensity = 5e-5F; ///< A clear day: about 95% opaque at 60 km near the ground.
 constexpr float kHazeFalloff = 1.0F / 1200.0F;
+/// How much farther the eye opens under closed clouds. Less than they take, so that it is a dark day.
+constexpr float kUsedToShade = 1.6F;
 
 /// How many times smaller than the window the picture of the clouds is, each way.
 unsigned cloud_scale(GraphicsQuality quality) {
@@ -300,10 +302,16 @@ struct Renderer::Impl {
     float shutter_s = kShutterS; ///< With sensitivity, the exposure for the light of the sky.
     float sensitivity = kDaySensitivity;
     float light_transmission = 1.0F;
+    float sun_lux = 0.0F; ///< Without clouds.
+    float shade = 0.0F;   ///< Of closed clouds.
+    float haze_per_m = 0.0F;
     std::optional<glm::vec3> to_sun; ///< What the sky was computed for.
     FilamentPtr<Texture> haze;
+    FilamentPtr<Texture> grey_haze; ///< Below closed clouds.
     FilamentPtr<filament::Skybox> skybox;
     FilamentPtr<filament::IndirectLight> indirect_light;
+    FilamentPtr<filament::Skybox> grey_skybox; ///< These two below closed clouds.
+    FilamentPtr<filament::IndirectLight> grey_light;
     FilamentPtr<filament::Scene> scene;
     FilamentPtr<filament::View> view;
 
@@ -314,7 +322,8 @@ struct Renderer::Impl {
     std::optional<Clouds> clouds;
     glm::vec3 sunlight_lux{0.0F};
     glm::vec3 mean_sky_cd_m2{0.0F};
-    float haze_cd_m2 = 0.0F; ///< What 1 in the texture of the haze stands for.
+    glm::vec3 grey_sky_cd_m2{0.0F}; ///< The same below closed clouds.
+    float haze_cd_m2 = 0.0F;        ///< What 1 in the texture of the haze stands for.
     std::map<std::size_t, GroundMesh> ground_meshes;
     std::size_t next_ground_mesh = 0;
     std::vector<Effect> effects;
@@ -348,10 +357,15 @@ struct Renderer::Impl {
     void update_bones();
     /// After a change of the sun.
     void light_clouds();
+    /// The haze in front of everything, and of the clouds too.
+    void fill_air();
     /// Gives a material the light that falls on mist, if it asks for it.
     void light_mist(filament::MaterialInstance& material) const;
     void render_views();
-    void expose() { camera->setExposure(kAperture, shutter_s * light_transmission, sensitivity); }
+    void expose() {
+        camera->setExposure(kAperture, shutter_s * light_transmission * (1.0F + kUsedToShade * shade),
+                            sensitivity);
+    }
     bool begin_frame() { return renderer->beginFrame(swap_chain.get()); }
 };
 
@@ -745,14 +759,47 @@ void Renderer::set_sun(const glm::vec3& to_sun) {
     haze->setImage(engine, 0, 0, 0, 0, kHazeFaceSize, kHazeFaceSize, 6,
                    buffer_from<Texture::PixelBufferDescriptor>(std::move(haze_texels), Texture::Format::RGBA,
                                                                Texture::Type::HALF));
-    filament::FogOptions fog;
-    fog.enabled = true;
-    fog.density = kHazeDensity;
-    fog.heightFalloff = kHazeFalloff;
-    fog.skyColor = haze.get();
-    fog.cutOffDistance = 5e6F; // Excludes the sky, which already contains its own haze.
-    r.view->setFogOptions(fog);
-    r.haze = std::move(haze); // Only now is the previous one unused.
+    // Below closed clouds all directions are alike, and a little darker than the horizon of a clear day.
+    glm::vec3 around(0.0F);
+    for (const glm::vec3& level :
+         {glm::vec3(1.0F, kHazeElevation, 0.0F), glm::vec3(-1.0F, kHazeElevation, 0.0F),
+          glm::vec3(0.0F, kHazeElevation, 1.0F), glm::vec3(0.0F, kHazeElevation, -1.0F)}) {
+        around += 0.25F * sky.luminance(glm::normalize(level)) / sky_intensity;
+    }
+    const glm::vec3 grey =
+        0.40F * glm::mix(glm::vec3(glm::dot(around, glm::vec3(0.2126F, 0.7152F, 0.0722F))), around, 0.25F);
+    FilamentPtr<Texture> grey_haze = own(engine, Texture::Builder()
+                                                     .width(1)
+                                                     .height(1)
+                                                     .sampler(Texture::Sampler::SAMPLER_CUBEMAP)
+                                                     .format(Texture::InternalFormat::RGBA16F)
+                                                     .build(engine));
+    grey_haze->setImage(engine, 0, 0, 0, 0, 1, 1, 6,
+                        buffer_from<Texture::PixelBufferDescriptor>(
+                            std::vector<fm::half4>(6, fm::half4(fm::half(grey.x), fm::half(grey.y),
+                                                                fm::half(grey.z), fm::half(1.0F))),
+                            Texture::Format::RGBA, Texture::Type::HALF));
+    auto grey_skybox =
+        own(engine,
+            filament::Skybox::Builder().environment(grey_haze.get()).intensity(sky_intensity).build(engine));
+    // For a sky that is the same everywhere one harmonic is enough. A closed sky is three times as bright
+    // overhead as at the horizon (the CIE's standard overcast sky), and level ground sees 7/3 of the latter.
+    constexpr float kOverhead = 7.0F / 3.0F;
+    // It goes into the numbers and not the intensity, by which Filament multiplies the haze too.
+    const fm::float3 everywhere = kOverhead * fm::float3(grey.x, grey.y, grey.z);
+    auto grey_light = own(engine, filament::IndirectLight::Builder()
+                                      .reflections(grey_haze.get())
+                                      .radiance(1, &everywhere)
+                                      .intensity(sky_intensity)
+                                      .build(engine));
+    r.grey_sky_cd_m2 = kOverhead * sky_intensity * grey;
+    std::swap(r.grey_skybox, grey_skybox);
+    std::swap(r.grey_light, grey_light);
+    std::swap(r.haze, haze); // The previous ones go at the end, when nothing uses them any more.
+    std::swap(r.grey_haze, grey_haze);
+    r.shade = r.haze_per_m = 0.0F;
+    r.expose();
+    r.fill_air();
 
     const glm::vec3 illuminance = sky.sun_illuminance();
     r.sunlight_lux = illuminance;
@@ -768,6 +815,8 @@ void Renderer::set_sun(const glm::vec3& to_sun) {
     // Zero after sunset. The light stays in the scene, dark, and then needs some colour.
     const float brightest = std::max({illuminance.x, illuminance.y, illuminance.z});
     const glm::vec3 color = brightest > 0.0F ? illuminance / brightest : glm::vec3(1.0F);
+
+    r.sun_lux = brightest;
 
     const bool low = r.quality == GraphicsQuality::kLow;
     const bool high = r.quality == GraphicsQuality::kHigh;
@@ -940,8 +989,8 @@ void Renderer::Impl::light_mist(filament::MaterialInstance& material) const {
     }
     const auto to = [](const glm::vec3& v) { return fm::float3(v.x, v.y, v.z); };
     material.setParameter("toSun", to(to_sun.value_or(glm::vec3(0.0F, 1.0F, 0.0F))));
-    material.setParameter("sunlight", to(sunlight_lux));
-    material.setParameter("skylight", to(mean_sky_cd_m2));
+    material.setParameter("sunlight", to(sunlight_lux * (1.0F - shade)));
+    material.setParameter("skylight", to(glm::mix(mean_sky_cd_m2, grey_sky_cd_m2, shade)));
 }
 
 void Renderer::Impl::light_clouds() {
@@ -956,10 +1005,50 @@ void Renderer::Impl::light_clouds() {
     march.setParameter("toSun", to(to_sun.value_or(glm::vec3(0.0F, 1.0F, 0.0F))));
     march.setParameter("sunlight", to(sunlight_lux));
     march.setParameter("skylight", to(mean_sky_cd_m2));
-    march.setParameter("haze", haze.get(),
-                       filament::TextureSampler(filament::TextureSampler::MagFilter::LINEAR));
     march.setParameter("hazeLuminance", haze_cd_m2);
-    march.setParameter("fog", fm::float2(kHazeDensity, kHazeFalloff));
+    fill_air();
+}
+
+void Renderer::Impl::fill_air() {
+    if (!haze) {
+        return;
+    }
+    // The change comes in the middle of the clouds, where one sees neither.
+    const bool below = shade > 0.5F;
+    Texture* const color = below ? grey_haze.get() : haze.get();
+    scene->setSkybox(below ? grey_skybox.get() : skybox.get());
+    scene->setIndirectLight(below ? grey_light.get() : indirect_light.get());
+    filament::FogOptions fog;
+    fog.enabled = true;
+    fog.density = kHazeDensity + haze_per_m;
+    fog.heightFalloff = kHazeFalloff;
+    fog.skyColor = color;
+    fog.cutOffDistance = 5e6F; // Excludes the sky, which already contains its own haze.
+    view->setFogOptions(fog);
+    if (clouds) {
+        filament::MaterialInstance& march = *clouds->march.instance;
+        march.setParameter("haze", color,
+                           filament::TextureSampler(filament::TextureSampler::MagFilter::LINEAR));
+        march.setParameter("fog", fm::float2(fog.density, kHazeFalloff));
+    }
+}
+
+void Renderer::set_gloom(double shade, double haze_per_m) {
+    Impl& r = *impl_;
+    const auto new_shade = static_cast<float>(shade);
+    const auto new_haze = static_cast<float>(haze_per_m);
+    if (!r.haze || (new_shade == r.shade && new_haze == r.haze_per_m)) {
+        return;
+    }
+    r.shade = new_shade;
+    r.haze_per_m = new_haze;
+    filament::LightManager& lights = r.engine->getLightManager();
+    lights.setIntensity(lights.getInstance(r.sun_entity.get()), r.sun_lux * (1.0F - new_shade));
+    r.expose();
+    r.fill_air();
+    for (const LoadedMaterial& material : r.materials) {
+        r.light_mist(*material.instance);
+    }
 }
 
 void Renderer::set_light_transmission(double share) {

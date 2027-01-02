@@ -80,7 +80,9 @@ public:
     /// The altitude to be at now: level, then down to the next point.
     double altitude_m(const world::MapPositionKm& position_km) const;
     /// What to do, in one line, before the circuit begins. `speed_m_s` is the one to have at the circuit.
-    std::string prompt(const world::MapPositionKm& position_km, double altitude_m, double speed_m_s) const;
+    /// `wind_m_s` blows towards the east and the north, at the speed through the air of `airspeed_m_s`.
+    std::string prompt(const world::MapPositionKm& position_km, double altitude_m, double speed_m_s,
+                       const glm::dvec2& wind_m_s = glm::dvec2(0.0), double airspeed_m_s = 0.0) const;
 
 private:
     Route route_;

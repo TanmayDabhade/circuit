@@ -1,5 +1,7 @@
 #include "game/circuit_guide.h"
 
+#include "game/weather.h"
+
 #include "simulation/environment_state.h"
 #include "world/approach_guidance.h"
 
@@ -139,6 +141,10 @@ CircuitTarget CircuitGuide::target() const {
     CircuitTarget aim = target_on_the_left();
     if (right_) {
         aim.heading_rad = wrapped(-aim.heading_rad);
+    }
+    if (!now_.on_ground) {
+        // The speed of the moment is over the ground, close enough to the one through the air for this.
+        aim.heading_rad = wrapped(heading_for_course(aim.heading_rad, now_.wind_m_s, now_.speed_m_s));
     }
     return aim;
 }
