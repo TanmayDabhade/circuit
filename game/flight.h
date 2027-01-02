@@ -30,7 +30,7 @@ public:
     /// Advances one simulation step in standard air. After a crash nothing moves until restart().
     /// `deck` is where the landing area of the ship is, if there is one; landings on it are measured there.
     void step(const simulation::AircraftControls& controls, const simulation::SurfaceQuery& ground,
-              const world::FieldFrame* deck = nullptr);
+              const world::FieldFrame* deck = nullptr, const glm::dvec3& wind_ecef_m_s = glm::dvec3(0.0));
 
     /// Back to the start. The next flight does not depend on the last.
     void restart();

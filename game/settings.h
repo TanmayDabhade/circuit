@@ -3,6 +3,7 @@
 #include "engine/core/result.h"
 #include "engine/rendering/graphics_quality.h"
 #include "game/cloud_cover.h"
+#include "game/weather.h"
 
 #include <filesystem>
 #include <glm/vec2.hpp>
@@ -18,6 +19,7 @@ struct Settings {
     double volume = 0.7;       ///< 0 is silent, 1 full.
     bool tinted_visor = false; ///< Otherwise it is clear.
     CloudCover clouds = CloudCover::kScattered;
+    WindStrength wind = WindStrength::kLight;
     /// How much farther the pilot's head turns than the player's, by the sensors in the headphones; 0 is off.
     double head_tracking_gain = 0.0;
     std::string microphone; ///< As the system names it. Empty for the system's choice.

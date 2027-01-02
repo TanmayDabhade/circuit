@@ -11,7 +11,7 @@ namespace circuit::rendering {
 
 /// A layer of cumulus clouds. Heights are above sea level.
 struct CloudLayer {
-    double cover = 0.0; ///< Share of the sky over an endless layer, 0 to 1. At 0 there are none.
+    double cover = 0.0; ///< Share of the sky over an endless layer. At 0 there are none, above 1 no gaps.
     double base_m = 1400.0;
     double top_m = 2900.0; ///< Of the tallest.
 };

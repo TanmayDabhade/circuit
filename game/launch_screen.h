@@ -107,6 +107,7 @@ private:
         kFullscreen,
         kVisor,
         kClouds,
+        kWind,
         kHeadTracking,
         kMicrophone,
         kName,

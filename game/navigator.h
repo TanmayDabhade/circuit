@@ -4,6 +4,7 @@
 #include "game/cockpit_readings.h"
 #include "game/route.h"
 #include "game/tower.h"
+#include "game/weather.h"
 #include "simulation/aircraft_configuration.h"
 #include "simulation/aircraft_state.h"
 #include "world/field_frame.h"
@@ -35,6 +36,9 @@ public:
     /// With other stores.
     void update_aircraft(const simulation::AircraftConfiguration& aircraft) { aircraft_ = aircraft; }
 
+    /// The wind that the hints and the tower reckon with.
+    void set_wind(const Wind& wind) { wind_ = wind; }
+
     /// After every step of the simulation.
     void update(const simulation::AircraftState& state);
     /// The aircraft is back at its start. The destination stays.
@@ -62,6 +66,8 @@ private:
         double planned_mass_kg = 0.0;
     };
 
+    /// Without gusts, where the aircraft is.
+    glm::dvec3 wind_ecef_m_s(const simulation::AircraftState& state) const;
     TowerTraffic as_traffic(const simulation::AircraftState& state) const;
     CircuitPosition in_circuit(const simulation::AircraftState& state) const;
     void move_to(const world::Airfield& airfield);
@@ -81,6 +87,7 @@ private:
     CircuitGuide guide_;
     Tower tower_;
     std::optional<Trip> trip_;
+    Wind wind_;
 };
 
 } // namespace circuit::game

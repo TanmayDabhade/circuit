@@ -21,12 +21,13 @@ double saturation_pressure_pa(double temperature_k) {
 }
 
 double relative_humidity(double height_m, const rendering::CloudLayer& clouds) {
-    const double ground = 0.50 + 0.30 * clouds.cover;
+    const double cover = std::min(clouds.cover, 0.8);
+    const double ground = 0.50 + 0.30 * cover;
     const double aloft = 0.40;
     if (clouds.cover <= 0.0) {
         return std::lerp(ground, aloft, std::clamp(height_m / 4000.0, 0.0, 1.0));
     }
-    const double base = 0.75 + 0.2 * clouds.cover;
+    const double base = 0.75 + 0.2 * cover;
     if (height_m < clouds.base_m) {
         return std::lerp(ground, base, std::clamp(height_m / clouds.base_m, 0.0, 1.0));
     }

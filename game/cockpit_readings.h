@@ -108,6 +108,7 @@ std::optional<SteerPoint> steering(const CockpitReadings& readings);
 
 CockpitReadings cockpit_readings(const simulation::AircraftConfiguration& aircraft,
                                  const simulation::AircraftState& state, const HandPositions& hands,
-                                 const aircraft::Loadout& loadout = {});
+                                 const aircraft::Loadout& loadout = {},
+                                 const glm::dvec3& wind_ecef_m_s = glm::dvec3(0.0));
 
 } // namespace circuit::game

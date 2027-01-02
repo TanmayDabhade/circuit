@@ -9,7 +9,7 @@
 #include <utility>
 
 namespace circuit::game {
-Instruments instruments(const simulation::AircraftState& s) {
+Instruments instruments(const simulation::AircraftState& s, const glm::dvec3& wind_ecef_m_s) {
     const auto p = simulation::geodetic_from_ecef(s.position_ecef_m);
     const simulation::LocalFrame frame(p);
     const auto rotation = frame.local_from_ecef() * s.ecef_from_body;
@@ -18,7 +18,8 @@ Instruments instruments(const simulation::AircraftState& s) {
     const auto up = rotation * glm::dvec3(0, 1, 0);
     const auto heading = static_cast<int>(std::round(glm::degrees(std::atan2(nose.x, -nose.z))));
     const auto velocity = frame.vector_to_local(s.velocity_ecef_m_s);
-    return {std::hypot(velocity.x, velocity.z) * 3600 / 1852,
+    const auto through_air = velocity - frame.vector_to_local(wind_ecef_m_s);
+    return {std::hypot(through_air.x, through_air.z) * 3600 / 1852,
             p.height_m / 0.3048,
             velocity.y * 60 / 0.3048,
             (heading + 360) % 360,
@@ -62,8 +63,8 @@ struct Canvas {
     }
 };
 } // namespace
-core::Image instrument_panel(const simulation::AircraftState& s) {
-    const auto d = instruments(s);
+core::Image instrument_panel(const simulation::AircraftState& s, const glm::dvec3& wind_ecef_m_s) {
+    const auto d = instruments(s, wind_ecef_m_s);
     Canvas c;
     c.box(0, 0, kWidth, kHeight, 0x09121c);
     c.label(16, 12, "CIRCUIT   FLIGHT", 2, kCyan);

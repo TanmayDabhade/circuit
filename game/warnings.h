@@ -47,7 +47,8 @@ struct FlightSituation {
 };
 
 FlightSituation situation(const simulation::AircraftSimulation& aircraft,
-                          const simulation::SurfaceQuery& ground, bool has_flown);
+                          const simulation::SurfaceQuery& ground, bool has_flown,
+                          const glm::dvec3& wind_ecef_m_s = glm::dvec3(0.0));
 
 /// The most urgent warning, if any. Nothing warns on the ground.
 std::optional<Warning> warning(const FlightSituation& now);

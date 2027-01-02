@@ -42,7 +42,8 @@ Source: [`game/src`](https://github.com/TanmayDabhade/flightsim/tree/42b3ad228dd
 | Runway and markings | `marks.rs`, `pavement.rs` | Done | `world/airfield`, one runway. Written anew |
 | Flat ground and surface query | `terrain.rs`, `sim.rs` `surface` | Done | `FlatAirfieldSurface` |
 | Sky, sun, haze | `sky.rs` | Done | `SkyModel`; time of day from `--time`, still during a flight; no moon or stars |
-| Clouds | `clouds.rs` | Done | `engine/rendering/clouds`, `shaders/clouds.mat`; written anew, see decision 0009. They do not move, and bring no rain or turbulence |
+| Clouds | `clouds.rs` | Done | `engine/rendering/clouds`, `shaders/clouds.mat`; written anew, see decision 0009. They drift with the wind; overcast skies and rain: `game/cloud_cover`, `game/rain` |
+| Wind and gusts | none | Written anew | `game/weather`: power law and Dryden gusts (MIL-F-8785C), into `EnvironmentState::wind_ecef_m_s` |
 | Flames, mist, contrails, smoke | none | Written anew | `game/air_effects`, `game/effects_layer`; `docs/reference/AIR_EFFECTS.md`. Only seen; the flame lights nothing at night |
 | Terrain | `terrain.rs` | Partial | Generated world only; see "Generated world" below |
 | Moving render origin | `origin.rs` | Done | `RenderAnchor`; the frame moves after 200 m. Pictures before and after a move are compared, also 1,000 km away |

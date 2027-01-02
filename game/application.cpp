@@ -169,8 +169,8 @@ void update_cockpit(Cockpit& cockpit, const AirfieldScene& scene, const HandPosi
                     const FlightCameras& camera, double local_time_h, double elapsed_s) {
     const AircraftPose& pose = scene.aircraft_pose();
     cockpit.set_visible(scene.in_full_detail());
-    CockpitReadings readings =
-        cockpit_readings(scene.configuration(), scene.displayed_state(), hands, scene.loadout());
+    CockpitReadings readings = cockpit_readings(scene.configuration(), scene.displayed_state(), hands,
+                                                scene.loadout(), scene.wind_ecef_m_s());
     readings.armed = scene.combat().armed();
     readings.runway = scene.runway_sight();
     scene.navigator().show_route(scene.displayed_state(), readings);
@@ -179,6 +179,12 @@ void update_cockpit(Cockpit& cockpit, const AirfieldScene& scene, const HandPosi
                    readings, local_time_h,
                    camera.pilot() != nullptr ? std::optional(camera.pilot()->body_from_eye()) : std::nullopt,
                    elapsed_s);
+}
+
+/// Above the sea.
+double camera_height_m(const AirfieldScene& scene, const rendering::CameraView& camera) {
+    const glm::dvec3 eye_m(camera.render_from_camera[3]);
+    return simulation::geodetic_from_ecef(scene.render_frame().position_to_ecef(eye_m)).height_m;
 }
 
 core::Result<void> run_headless(const CommandLine& options, const FlightPlan& plan,
@@ -219,6 +225,8 @@ core::Result<void> run_headless(const CommandLine& options, const FlightPlan& pl
         }
         camera.update(no_keys, simulation::kStepSeconds, scene.value().aircraft_pose());
         renderer.value().set_camera(camera.view());
+        const Gloom sky = gloom(plan.clouds, camera_height_m(scene.value(), camera.view()));
+        renderer.value().set_gloom(sky.shade, sky.haze_per_m);
         scene.value().choose_detail();
         update_cockpit(cockpit.value(), scene.value(), HandPositions::at(commands), camera,
                        hours(plan.local_time), simulation::kStepSeconds);
@@ -244,6 +252,9 @@ constexpr std::array<QuickCall, 4> kQuickCalls{{{input::Key::kF5, "Ready"},
                                                 {input::Key::kF6, "Taking off"},
                                                 {input::Key::kF7, "On final"},
                                                 {input::Key::kF8, "Good flight!"}}};
+
+/// The sky of a game with others is one number: the clouds, and this many times the wind.
+constexpr unsigned kCloudKinds = 16;
 
 /// Where the player goes next.
 enum class Next { kLaunchScreen, kFlight, kQuit };
@@ -287,8 +298,9 @@ private:
     /// Flames, mist, trails and smoke.
     void show_effects(EffectsLayer& effects, const AirfieldScene& scene, const OtherAircraft& other_aircraft,
                       std::span<const OtherPilot> others, const rendering::CameraView& camera,
-                      double elapsed_s) {
+                      bool in_cockpit, double rain, double elapsed_s) {
         simulation::AircraftState own = scene.displayed_state();
+        own.velocity_ecef_m_s -= scene.wind_ecef_m_s(); // The air makes them.
         if (own.fuel_kg <= 0.0) {
             own.throttle = 0.0; // The lever alone lights nothing.
         }
@@ -302,10 +314,14 @@ private:
             missile_ecef_m = scene.combat().missile;
         }
         const simulation::LocalFrame& frame = scene.render_frame();
-        const double height_m =
-            simulation::geodetic_from_ecef(frame.position_to_ecef(glm::dvec3(camera.render_from_camera[3])))
-                .height_m;
-        effects.update(elapsed_s, jets, missile_ecef_m, frame, height_m);
+        effects.update(elapsed_s, jets, missile_ecef_m, frame, camera_height_m(scene, camera));
+        constexpr double kOutsideCanopyM = 2.5;
+        constexpr double kOutsideM = 0.5;
+        const glm::dvec3 eye_ecef_m = frame.position_to_ecef(glm::dvec3(camera.render_from_camera[3]));
+        effects.update_rain(elapsed_s, rain,
+                            simulation::LocalFrame(simulation::geodetic_from_ecef(eye_ecef_m))
+                                .vector_to_local(scene.wind_ecef_m_s()),
+                            eye_ecef_m, frame, in_cockpit ? kOutsideCanopyM : kOutsideM);
     }
 
     void show_others(OnlineOverlay& overlay, std::span<const OtherPilot> others, const AirfieldScene& scene,
@@ -390,7 +406,8 @@ net::Profile WindowedGame::profile() const {
 
 net::Conditions WindowedGame::conditions() const {
     return {static_cast<std::uint16_t>(launch_->plan().local_time.count()),
-            static_cast<std::uint8_t>(menu_.settings().clouds)};
+            static_cast<std::uint8_t>(static_cast<unsigned>(menu_.settings().clouds) +
+                                      kCloudKinds * static_cast<unsigned>(menu_.settings().wind))};
 }
 
 void WindowedGame::update_multiplayer() {
@@ -404,6 +421,7 @@ void WindowedGame::update_multiplayer() {
 FlightPlan WindowedGame::shared_plan() {
     FlightPlan plan = launch_->plan();
     plan.clouds = menu_.settings().clouds;
+    plan.wind = menu_.settings().wind;
     // After --join with a flight on the command line there was no time yet.
     const auto until = Clock::now() + std::chrono::seconds(5);
     while (multiplayer_.active() && multiplayer_.client()->roster().players.empty() && Clock::now() < until) {
@@ -419,8 +437,11 @@ FlightPlan WindowedGame::shared_plan() {
     if (!client->leads()) {
         const net::Conditions& shared = client->roster().conditions;
         plan.local_time = std::chrono::minutes(shared.local_time_min);
-        if (shared.clouds < kCloudCoverNames.size()) {
-            plan.clouds = static_cast<CloudCover>(shared.clouds);
+        const unsigned clouds = shared.clouds % kCloudKinds;
+        const unsigned wind = shared.clouds / kCloudKinds;
+        if (clouds < kCloudCoverNames.size() && wind < kWindNames.size()) {
+            plan.clouds = static_cast<CloudCover>(clouds);
+            plan.wind = static_cast<WindStrength>(wind);
         }
     }
     return plan;
@@ -562,7 +583,10 @@ core::Result<Next> WindowedGame::fly() {
     platform::Window& window = *window_;
     Menu& menu = menu_;
     input::InputState& input = input_;
-    const FlightPlan plan = shared_plan();
+    FlightPlan plan = shared_plan();
+    if (options.record || options.replay) {
+        plan.wind = WindStrength::kCalm; // Recordings do not say what the wind was.
+    }
 
     const Clock::time_point load_began = Clock::now();
     auto created_renderer = create_renderer(menu.settings().quality);
@@ -673,6 +697,7 @@ core::Result<Next> WindowedGame::fly() {
     std::string announcement; ///< Shown until announced_until.
     Clock::time_point announced_until = Clock::now();
     Visor visor;
+    Gloom sky; ///< In the last frame.
     auto head_state = platform::HeadTracker::State::kOff;
     Clock::time_point next_message = Clock::now();
     Clock::time_point next_readout = Clock::now();
@@ -1002,7 +1027,8 @@ core::Result<Next> WindowedGame::fly() {
         }
         // The aircraft makes room for a voice.
         SoundState heard = sound_state(scene.configuration(), scene.flight().simulation().state(),
-                                       radio.hears() ? kUnderVoice * volume : volume);
+                                       radio.hears() ? kUnderVoice * volume : volume, scene.wind_ecef_m_s());
+        heard.rain = sky.rain;
         heard.helmet = camera.pilot() != nullptr ? 1.0 : 0.0;
         sound.set(heard);
         if (!in_menu && now >= next_message)
@@ -1049,7 +1075,7 @@ core::Result<Next> WindowedGame::fly() {
             return drawn.error();
         }
         if (show_panel && now >= next_panel) {
-            show_panel = window.show_panel(instrument_panel(scene.displayed_state()));
+            show_panel = window.show_panel(instrument_panel(scene.displayed_state(), scene.wind_ecef_m_s()));
             next_panel = now + std::chrono::milliseconds(50);
         }
         const bool map_due = now >= next_map;
@@ -1081,7 +1107,7 @@ core::Result<Next> WindowedGame::fly() {
         map.show_route(scene.navigator().route());
         if (now >= next_readout) {
             next_readout = now + std::chrono::milliseconds(100);
-            hud.show_readout(instruments(scene.displayed_state()));
+            hud.show_readout(instruments(scene.displayed_state(), scene.wind_ecef_m_s()));
             if (radar_window_px != window.pixel_size()) {
                 radar_window_px = window.pixel_size();
                 radar_background = radar_glass(radar_window_px);
@@ -1120,6 +1146,8 @@ core::Result<Next> WindowedGame::fly() {
         scene.set_canopy_glass(!visor.hides_canopy());
         renderer.set_light_transmission(visor.transmission());
         renderer.set_camera(camera.view());
+        sky = gloom(plan.clouds, camera_height_m(scene, camera.view()));
+        renderer.set_gloom(sky.shade, sky.haze_per_m);
         hud.show_combat(scene, camera.view(), !in_menu && !map.is_open());
         show_others(overlay, others, scene, camera.view(), !in_menu && input.down(input::Key::kTab));
         overlay.radio.reset();
@@ -1134,7 +1162,8 @@ core::Result<Next> WindowedGame::fly() {
         online_layer.value().update(online_panels(overlay, window.pixel_size()));
         scene.choose_detail();
         const double elapsed_s = paused ? 0.0 : std::chrono::duration<double>(elapsed).count();
-        show_effects(effects.value(), scene, other_aircraft, others, camera.view(), elapsed_s);
+        show_effects(effects.value(), scene, other_aircraft, others, camera.view(), camera.pilot() != nullptr,
+                     sky.rain, elapsed_s);
         hands.follow(commands, elapsed_s);
         local_time_h += elapsed_s / 3600.0;
         update_cockpit(cockpit, scene, hands, camera, local_time_h, elapsed_s);
@@ -1228,6 +1257,7 @@ core::Result<void> run_application(const CommandLine& options, const Settings& s
         return plan.error();
     }
     plan.value().clouds = settings.clouds;
+    plan.value().wind = settings.wind;
     return options.headless
                ? run_headless(options, plan.value(), options.quality.value_or(settings.quality), resources)
                : run_windowed(options, settings, plan.value(), world.value(), resources, user_directory,

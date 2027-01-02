@@ -28,11 +28,11 @@ core::Result<Flight> Flight::create(const simulation::AircraftConfiguration& air
 }
 
 void Flight::step(const simulation::AircraftControls& controls, const simulation::SurfaceQuery& ground,
-                  const world::FieldFrame* deck) {
+                  const world::FieldFrame* deck, const glm::dvec3& wind_ecef_m_s) {
     if (crash_) {
         return;
     }
-    step_in_standard_air(simulation_, controls, ground);
+    step_in_standard_air(simulation_, controls, ground, wind_ecef_m_s);
     crash_ = judge_step(ground, deck);
     if (crash_) {
         // Everything stops at once, in both states of the snapshot, so nothing drifts on (defect P08).

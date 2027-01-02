@@ -19,6 +19,7 @@
 #include <glm/geometric.hpp>
 #include <glm/gtc/quaternion.hpp>
 #include <glm/trigonometric.hpp>
+#include <numbers>
 #include <tuple>
 #include <utility>
 
@@ -82,11 +83,23 @@ core::Result<AirfieldScene> AirfieldScene::load(rendering::Renderer& renderer,
     const auto ship_steps = static_cast<std::uint64_t>(plan.ship_time_s * simulation::kStepsPerSecond);
     const world::CarrierPose ship =
         world::CarrierTrack::off_sterling().pose(static_cast<double>(ship_steps) * simulation::kStepSeconds);
-    const auto start =
-        flight_start(plan.start, definition.value().configuration, plan.airport, field,
-                     world::CarrierSurface(world::TerrainSurface(*terrain), ship), &ship, plan.slot);
+    auto start = flight_start(plan.start, definition.value().configuration, plan.airport, field,
+                              world::CarrierSurface(world::TerrainSurface(*terrain), ship), &ship, plan.slot);
     if (!start) {
         return start.error();
+    }
+    // Runways are used against the wind, but it seldom blows right along them: half of it comes from the
+    // side.
+    constexpr double kOffRunwayRad = std::numbers::pi / 6.0;
+    constexpr double kRoughInRainM_s = 1.5; // Light to moderate. Estimated.
+    const Wind wind(plan.wind, plan.airport.heading_rad + kOffRunwayRad,
+                    plan.clouds == CloudCover::kRain && plan.wind != WindStrength::kCalm ? kRoughInRainM_s
+                                                                                         : 0.0);
+    if (!start.value().state.on_ground) { // It flies in this air already.
+        const simulation::GeodeticPosition at =
+            simulation::geodetic_from_ecef(start.value().state.position_ecef_m);
+        start.value().state.velocity_ecef_m_s +=
+            simulation::LocalFrame(at).vector_to_ecef(wind.mean_m_s(at.height_m - plan.airport.elevation_m));
     }
     auto flight = Flight::create(definition.value().configuration, start.value(), field);
     if (!flight) {
@@ -98,6 +111,9 @@ core::Result<AirfieldScene> AirfieldScene::load(rendering::Renderer& renderer,
     scene.ship_steps_ = scene.first_ship_steps_ = ship_steps;
     scene.start_place_ = plan.start;
     scene.slot_ = plan.slot;
+    scene.wind_ = wind;
+    scene.cloud_base_m_ = cloud_layer(plan.clouds).base_m;
+    scene.navigator_.set_wind(wind);
     scene.ground_.move_to(ship);
     scene.shown_ship_ = ship;
     scene.aircraft_sha256_ = core::sha256_hex(aircraft_bytes.value());
@@ -282,8 +298,14 @@ void AirfieldScene::step(const simulation::AircraftControls& controls, CombatInp
         ++ship_steps_;
     }
     const world::FieldFrame deck = ground_.carrier().landing_area();
-    flight_.step(controls, ground_, &deck);
     const simulation::AircraftState& state = flight_.simulation().state();
+    const simulation::GeodeticPosition at = simulation::geodetic_from_ecef(state.position_ecef_m);
+    const double below_m = std::max(ground_.sample(at).height_m, 0.0);
+    wind_ecef_m_s_ = simulation::LocalFrame(at).vector_to_ecef(
+        wind_.step(at.height_m - below_m, glm::length(state.velocity_ecef_m_s - wind_ecef_m_s_)));
+    flight_.step(controls, ground_, &deck, wind_ecef_m_s_);
+    const glm::dvec3 drift_m = wind_.mean_m_s(cloud_base_m_) * simulation::kStepSeconds;
+    cloud_origin_m_ -= glm::dvec2(drift_m.x, drift_m.z);
     if (state.catapult == simulation::CatapultPhase::kStroke) {
         launched_ = true;
     } else if (launched_ && state.on_ground && !on_carrier() &&
@@ -353,11 +375,13 @@ void AirfieldScene::set_ship_time(double seconds) {
 }
 
 bool AirfieldScene::pull_up() const {
-    return warning(situation(flight_.simulation(), ground_, flight_.has_flown())) == Warning::kPullUp;
+    return warning(situation(flight_.simulation(), ground_, flight_.has_flown(), wind_ecef_m_s_)) ==
+           Warning::kPullUp;
 }
 
 AirfieldScene::Advice AirfieldScene::advice() const {
-    if (const auto urgent = warning(situation(flight_.simulation(), ground_, flight_.has_flown()))) {
+    if (const auto urgent =
+            warning(situation(flight_.simulation(), ground_, flight_.has_flown(), wind_ecef_m_s_))) {
         return {std::string(describe(*urgent)), true};
     }
     if (combat_.armed())
@@ -415,6 +439,8 @@ AirfieldScene::Advice AirfieldScene::advice() const {
 
 void AirfieldScene::restart() {
     combat_ = {};
+    wind_.restart();
+    wind_ecef_m_s_ = glm::dvec3(0.0);
     bays_open_ = false;
     bay_opening_ = 0;
     if (missile_) {

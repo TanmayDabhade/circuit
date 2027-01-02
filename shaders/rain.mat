@@ -1,0 +1,32 @@
+// Streaks of falling drops. They show the light of the sky, a little of it. Made by game/rain.cpp.
+material {
+    name : rain,
+    apiLevel : 2,
+    shadingModel : unlit,
+    blending : transparent,
+    culling : none,
+    depthWrite : false,
+    requires : [ custom0 ],
+    variables : [ streak ], // Along and across it from -1 to 1, and how strong it is.
+    parameters : [
+        { type : float3, name : toSun },
+        { type : float3, name : sunlight },
+        { type : float3, name : skylight }
+    ]
+}
+
+vertex {
+    void materialVertex(inout MaterialVertexInputs material) {
+        material.streak = getCustom0();
+    }
+}
+
+fragment {
+    void material(inout MaterialInputs material) {
+        prepareMaterial(material);
+        vec3 at = variable_streak.xyz;
+        float alpha = 0.60 * at.z * (1.0 - at.x * at.x) * (1.0 - 0.5 * at.y * at.y);
+        vec3 light = materialParams.skylight * 1.6 * getExposure();
+        material.baseColor = vec4(light * alpha, alpha);
+    }
+}
