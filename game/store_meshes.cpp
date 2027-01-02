@@ -411,13 +411,14 @@ void add_conformal_tanks(SolidBuilder& builder) {
 }
 
 /// A BRU-61: two pairs of small bombs, one behind the other.
-void add_small_bombs(SolidBuilder& builder, const Shape& shape, const glm::dvec3& end) {
+void add_small_bombs(SolidBuilder& builder, const Shape& shape, const glm::dvec3& end, int remaining) {
     builder.set_frame(glm::translate(glm::dmat4(1.0), end));
     builder.box({-0.09, -0.12, -1.75}, {0.09, 0.02, 1.75}, kSteel);
     const double behind = shape.length / 2.0 + 0.02;
     for (const double z : {-behind, behind}) {
         for (const double x : {-0.125, 0.125}) {
-            add_store(builder, shape, at(end + glm::dvec3(x, -0.12 - shape.radius, z), shape));
+            if (remaining-- > 0)
+                add_store(builder, shape, at(end + glm::dvec3(x, -0.12 - shape.radius, z), shape));
         }
     }
 }
@@ -427,7 +428,8 @@ void add_row(SolidBuilder& builder, const Shape& shape, const glm::dvec3& end, c
              int remaining) {
     if (fit.rack == "BRU-61") {
         for (const double z : {-1.80, 1.80}) {
-            add_small_bombs(builder, shape, end + glm::dvec3(0.0, 0.0, z));
+            add_small_bombs(builder, shape, end + glm::dvec3(0.0, 0.0, z), remaining);
+            remaining -= 4;
         }
         return;
     }
@@ -445,12 +447,25 @@ void add_row(SolidBuilder& builder, const Shape& shape, const glm::dvec3& end, c
             const glm::dvec3 upper = hook + glm::dvec3(side * 0.05, 0.50, 0.0);
             builder.set_frame(glm::translate(glm::dmat4(1.0), upper));
             builder.box({-0.10, -0.05, -0.45}, {0.10, 0.05, 0.45}, kGhost);
-            add_store(builder, shape, at(upper + glm::dvec3(side * (0.10 + shape.radius), 0.0, 0.0), shape));
+            if (i + in_row >= fit.count - remaining)
+                add_store(builder, shape,
+                          at(upper + glm::dvec3(side * (0.10 + shape.radius), 0.0, 0.0), shape));
         }
     }
 }
 
 } // namespace
+
+core::MeshData range_marker_mesh() {
+    SolidBuilder builder;
+    constexpr Paint kOrange{1, .14, .015, .45};
+    for (int i = 0; i < 5; ++i) {
+        const double r = 14. - i * 3.;
+        const double y = .08 * i;
+        builder.box({-r, y - .08, -r}, {r, y, r}, i % 2 == 0 ? kOrange : kWhite);
+    }
+    return builder.take();
+}
 
 core::MeshData missile_mesh(const aircraft::StoreType& type) {
     SolidBuilder builder;
@@ -509,7 +524,7 @@ core::MeshData store_mesh(const aircraft::Loadout& loadout) {
                 }
             }
         } else if (fit.rack == "BRU-61") {
-            add_small_bombs(builder, shape, end);
+            add_small_bombs(builder, shape, end, remaining);
         } else if (fit.count == 1) {
             const bool launcher = !fit.rack.empty();
             const double gap = launcher ? 0.10 : 0.03;
@@ -518,7 +533,8 @@ core::MeshData store_mesh(const aircraft::Loadout& loadout) {
             // The tanks of the wing reach farther back, and the ones between the wheels hang behind the nose
             // gear.
             const glm::dvec3 middle = end - glm::dvec3(0.0, gap + shape.radius, 0.0);
-            add_store(builder, shape, at(middle, shape));
+            if (remaining > 0)
+                add_store(builder, shape, at(middle, shape));
         } else {
             // A triple rack: one below, one on each shoulder. With two bombs the inner shoulder stays empty,
             // away from the wheels and the tank. BRU-57 carries two side by side.
@@ -539,6 +555,7 @@ core::MeshData store_mesh(const aircraft::Loadout& loadout) {
             } else {
                 places = {{-reach * 0.95, -0.17}, {reach * 0.95, -0.17}};
             }
+            places.resize(static_cast<std::size_t>(remaining));
             for (const glm::dvec2& offset : places) {
                 add_store(builder, shape, at(end + glm::dvec3(offset, 0.0), shape));
             }

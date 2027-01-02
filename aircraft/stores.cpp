@@ -625,6 +625,14 @@ bool Loadout::release_missile(Station station) {
     return true;
 }
 
+bool Loadout::release_bomb(Station station) {
+    const auto* type = at(station).type;
+    if (!type || !type->guided_bomb() || remaining(station) <= 0)
+        return false;
+    ++released_.at(static_cast<std::size_t>(station));
+    return true;
+}
+
 int Loadout::count(std::string_view type_name) const {
     int total = 0;
     for (std::size_t i = 0; i < station_count(); ++i) {

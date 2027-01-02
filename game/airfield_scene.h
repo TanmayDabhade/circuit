@@ -172,6 +172,7 @@ private:
     std::filesystem::path opponent_file_;
     std::optional<rendering::ModelId> opponent_;
     std::optional<rendering::GroundMeshId> missile_;
+    std::optional<rendering::GroundMeshId> range_marker_;
     rendering::MaterialId paint_{};
     aircraft::Loadout loadout_;
     std::optional<rendering::GroundMeshId> stores_;

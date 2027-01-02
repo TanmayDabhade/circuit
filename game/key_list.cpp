@@ -16,7 +16,7 @@ constexpr std::array<std::pair<std::string_view, std::string_view>, 24> kKeys{{
     {"K", "Speed brake out or in"},
     {"J", "Arresting hook down or up"},
     {"O", "Weapon bays open or shut"},
-    {"U, I, Space", "Air combat, cycle missile, fire"},
+    {"U, I, Space", "Arm, cycle weapon, release"},
     {"T", "Call the tower"},
     {"M, Shift M", "Map, and its next page"},
     {"1 to 0", "Views; 9 is the cockpit"},
