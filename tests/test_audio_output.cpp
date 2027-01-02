@@ -65,7 +65,9 @@ TEST_CASE("The microphone records and the loudspeaker plays what it is given", "
         CHECK(loudspeaker.value().queued() == 0);
         loudspeaker.value().play(std::vector<float>(1'600, 0.5F));
         CHECK(loudspeaker.value().queued() > 0);
-        CHECK(wait([&] { return loudspeaker.value().queued() == 0; }));
+        // SDL keeps the last few back until it knows what follows: changing the rate to the device's takes
+        // samples on both sides. Its filter reaches six ahead, and the place to fill may be between two.
+        CHECK(wait([&] { return loudspeaker.value().queued() <= 7; }));
     }
     SDL_Quit();
     REQUIRE(SDL_SetHint(SDL_HINT_AUDIO_DRIVER, "no-such-driver"));
