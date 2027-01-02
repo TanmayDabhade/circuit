@@ -8,7 +8,7 @@ What `game/moist_air`, `game/air_trail` and `game/air_effects` compute and `shad
 | Flame of the afterburner | Last tenth of the throttle, where the simulation adds wet thrust. Below it only the nozzle glows | `nozzle.*` in `aircraft.cfg` |
 | Vortices | The pressure in their cores is low enough for water to condense | Wing tips; also the strakes of the F-16C and F/A-18C |
 | Mist over the wings | The same over the upper side, which needs a harder turn | `wing.*` in `aircraft.cfg` |
-| Cone of mist | From Mach 0.95 in moist air, and always above Mach 1.05 | Around the wings, leaning back with the Mach number |
+| Cone of mist | Mach 0.95 to 1.11 in moist air, for about four seconds | Around the wings |
 | Contrails | Criterion of Schmidt and Appleman: from about 9,900 m (32,000 ft) at -49 C | Each nozzle |
 | Smoke | Behind a training missile in flight, with the flame of its motor | `AirCombat::missile`, which is only read |
 
@@ -39,9 +39,9 @@ The pressure on the upper side is taken as 0.55 of the lift, and the core of a v
 
 ## Cone
 
-In real air the cone shows near the speed of sound in moist air and is gone soon after. Here it stays for as long as the jet is supersonic,
-at 45 % or more even in dry air, because the owner wants to see it. Its rear edge lies no further forward than the cone of Mach allows,
-so it grows longer above Mach 1.45 (F/A-18C) to 2.0 (F-22A).
+The cone shows while the jet passes the speed of sound in moist air and is gone once the whole flow is supersonic. It also fades after three
+to five seconds if the speed stays there, because in photographs and films it lasts a moment: **estimated**. It comes back when the jet
+leaves that range and returns, also while slowing down. High up the air is too dry for it.
 
 ## Contrails
 

@@ -28,9 +28,17 @@ double share_of_mist(const MoistAir& air, double pressure_drop) {
     return std::clamp(condensed_kg_m3(air, pressure_drop) / kThickMist_kg_m3, 0.0, 1.0);
 }
 
-/// The least that shows of the cone in supersonic flight, however dry the air. In real air it would be gone
-/// there; the owner wants to see it for as long as the jet is supersonic.
-constexpr double kSupersonicCone = 0.45;
+/// 1 where the flow over the aircraft is partly faster than sound and ends in a shock.
+double transonic(double mach) {
+    return glm::smoothstep(0.93, 0.98, mach) * (1.0 - glm::smoothstep(1.05, 1.12, mach));
+}
+
+/// What is left of the cone this long after it formed. It lasts a moment, also if the speed stays there.
+double cone_left(double since_s) {
+    constexpr double kWholeS = 3.0;
+    constexpr double kGoneS = 5.0;
+    return 1.0 - glm::smoothstep(kWholeS, kGoneS, since_s);
+}
 
 /// Both sides of the aircraft, or the one in the middle.
 std::vector<glm::dvec3> mirrored(const glm::dvec3& right_m) {
@@ -125,7 +133,7 @@ void add_wing_mist(rendering::EffectMesh& mesh, const Placed& placed, const airc
 
 /// Thin shells, one in another, for shaders/shock_cone.mat.
 void add_shock_cone(rendering::EffectMesh& mesh, const Placed& placed, const aircraft::WingOutline& wing,
-                    double amount, double mach, double time_s) {
+                    double amount, double time_s) {
     constexpr int kAround = 56;
     constexpr int kAlong = 10;
     constexpr int kShells = 12;
@@ -133,9 +141,7 @@ void add_shock_cone(rendering::EffectMesh& mesh, const Placed& placed, const air
     const double from_z = wing.root_front_m.z + 0.05 * chord_m;
     const double narrow_m = wing.root_front_m.x + 0.2;
     const double wide_m = 0.85 * wing.tip_front_m.x;
-    // The faster, the further it leans back: no steeper than the cone of Mach, whose slope is sqrt(M^2 - 1).
-    const double to_z = std::max(wing.root_back_m.z - 0.10 * chord_m,
-                                 from_z + (wide_m - narrow_m) * std::sqrt(std::max(mach * mach - 1.0, 0.0)));
+    const double to_z = wing.root_back_m.z - 0.10 * chord_m;
     const double middle_y = wing.root_front_m.y;
     for (int shell = 0; shell < kShells; ++shell) {
         const double inner = 1.0 - 0.033 * shell;
@@ -208,11 +214,9 @@ AirShow air_show(const AircraftState& state, const simulation::AircraftConfigura
     // Around the thickest part the flow is faster by a third of the speed of sound, then a shock stops it.
     // Estimated.
     const double mach = speed_m_s / sound_m_s;
-    show.mach = mach;
-    const double local = mach + 0.35 * glm::smoothstep(0.93, 0.98, mach);
+    const double local = mach + 0.35 * transonic(mach);
     const double cooled = (1.0 + 0.2 * mach * mach) / (1.0 + 0.2 * local * local);
-    show.shock_cone = std::max(share_of_mist(air, 1.0 - std::pow(cooled, 3.5)),
-                               kSupersonicCone * glm::smoothstep(1.0, 1.05, mach));
+    show.shock_cone = share_of_mist(air, 1.0 - std::pow(cooled, 3.5));
     return show;
 }
 
@@ -238,9 +242,8 @@ void AirEffects::update(double elapsed_s, std::span<const Jet> jets,
         follow(wake.show.flame, next.flame, 0.20);
         follow(wake.show.glow, next.glow, 0.5);
         follow(wake.show.wing_mist, next.wing_mist, 0.10);
-        // It does not flicker while the speed swings about that of sound.
-        follow(wake.show.shock_cone, next.shock_cone, next.shock_cone < wake.show.shock_cone ? 0.8 : 0.15);
-        wake.show.mach = next.mach;
+        wake.cone_s = next.shock_cone > 0.0 ? wake.cone_s + elapsed_s : 0.0;
+        follow(wake.show.shock_cone, next.shock_cone * cone_left(wake.cone_s), 0.15);
         wake.show.vortex = next.vortex;
         wake.show.contrail = next.contrail;
 
@@ -324,7 +327,7 @@ AirEffects::Meshes AirEffects::meshes(std::span<const Jet> jets, const simulatio
             add_wing_mist(result.wing_mist, placed, *wing, show.wing_mist, now_s_);
         }
         if (const auto& wing = jet.model->wing; wing && show.shock_cone > kSeen) {
-            add_shock_cone(result.shock_cones, placed, *wing, show.shock_cone, show.mach, now_s_);
+            add_shock_cone(result.shock_cones, placed, *wing, show.shock_cone, now_s_);
         }
     }
     for (const auto& [id, wake] : wakes_) {
