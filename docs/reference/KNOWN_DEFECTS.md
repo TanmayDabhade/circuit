@@ -12,9 +12,9 @@ it with a comment and a test that names it.
 | N04 | medium | `add_en`: longitude delta enormous | `geodesy` handles the poles; offsets are not ported |
 | N05 | medium | `throttle_for`: zero times infinite drag yields NaN | Open, v0.0.3 |
 | N06 | medium | `step_air`: fallback lift parallel to flow | Open, v0.0.3 |
-| N07 | high | `collide`: remote can lag 24 m before additional latency, threshold 11 m | With multiplayer |
+| N07 | high | `collide`: remote can lag 24 m before additional latency, threshold 11 m | Left out: aircraft of different players do not collide |
 | N08 | medium | `step`: 6 m between samples can miss narrow footprint or misclassify edge | Open, v0.0.4 |
-| N09 | medium | `decode`: finite values can be outside f32 range | With multiplayer |
+| N09 | medium | `decode`: finite values can be outside f32 range | Prevented by `net::decode`, which limits position and speed |
 | P01 | high | `task_text`: cue near 138.91 kt equivalent | Open, v0.0.3 |
 | P02 | medium | `step_systems`: blowback at about 244 kt equivalent | Open, v0.0.3 |
 | P03 | medium | `fuel_flow`: 4.539 kg/s | Resolved in D5: incremental thrust |
@@ -24,7 +24,7 @@ it with a comment and a test that names it.
 | P07 | medium | `approach_throttle_holds_the_glide_path`: only checks open interval | Open, v0.0.3 |
 | P08 | medium | `crash`: ECEF v and speed zero but fs.v and vs can remain nonzero | Open, v0.0.4 |
 | P09 | medium | `step_air`: alpha may overshoot nominal maximum | Open, v0.0.3 |
-| N10 | high | `reset`: same position from modulo 4 or 6, repeat parking when stand count exhausted | With multiplayer |
+| N10 | high | `reset`: same position from modulo 4 or 6, repeat parking when stand count exhausted | The relay gives every player a starting place of their own (`Welcome::slot`) |
 | P10 | medium | `performance_matches_the_real_aircraft`: 51.63 kt at game weight lies in 46–54 band. Same coefficients at 1310 kg imply 53.95 kt versus published 58 KCAS. | Open, v0.0.3 |
 
 Also: drag falls after the stall; engines have no idle thrust and no spool-up; gear speed limits exist in the data but nothing uses them; one
