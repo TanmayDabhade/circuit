@@ -117,7 +117,7 @@ TEST_CASE("Mist over the wings comes with hard turns in moist air", "[air]") {
     CHECK(at(4.0, CloudCover::kScattered).vortex > at(4.0, CloudCover::kScattered).wing_mist);
 }
 
-TEST_CASE("The cone of mist belongs to the speed of sound", "[air]") {
+TEST_CASE("The cone of mist comes at the speed of sound and stays above it", "[air]") {
     const auto f18 = jet("f18c");
     const auto at = [&](double mach, double height_m) {
         const MoistAir air = game::moist_air(height_m, game::cloud_layer(CloudCover::kScattered));
@@ -129,8 +129,39 @@ TEST_CASE("The cone of mist belongs to the speed of sound", "[air]") {
     };
     CHECK(at(0.85, 300.0) == 0.0);
     CHECK(at(1.0, 300.0) > 0.5);
-    CHECK(at(1.3, 300.0) == 0.0);
     CHECK(at(1.0, 11'000.0) < 0.05); // There is no water to speak of.
+    for (double mach = 1.06; mach < 2.1; mach += 0.05) {
+        for (const double height_m : {300.0, 5000.0, 11'000.0, 15'000.0}) {
+            INFO("Mach " << mach << " at " << height_m << " m");
+            CHECK(at(mach, height_m) > 0.4);
+        }
+    }
+}
+
+TEST_CASE("The flame follows a nozzle that steers", "[air]") {
+    // Direction of the flame's long axis in body axes, and the middle of its box.
+    const auto flame = [](const char* id, double elevator) {
+        const auto type = jet(id);
+        auto state = flying(type, 500.0, 200.0, 1.167, 1.0, 20'000.0);
+        state.ecef_from_body = kFrame.ecef_from_local();
+        state.throttle = 1.0;
+        state.elevator = elevator;
+        const std::vector<AirEffects::Jet> jets{{1, &state, &type.configuration, &type.model}};
+        AirEffects effects;
+        effects.update(5.0, jets, std::nullopt, {});
+        const auto mesh = effects.meshes(jets, kFrame).flames;
+        REQUIRE(sound(mesh));
+        REQUIRE(mesh.vertices.size() >= 8);
+        // Corners 0 and 4 differ only along the flame.
+        return glm::normalize(glm::dvec3(mesh.vertices[4].position_m - mesh.vertices[0].position_m));
+    };
+    // 20 degrees at full stick, [2] in docs/reference/F22A.md. Pulling blows the jet up and so pushes the
+    // tail down. The margin is that of float at 1 km.
+    const double sine = std::sin(20.0 * std::numbers::pi / 180.0);
+    CHECK(flame("f22a", 1.0).y == Catch::Approx(sine).margin(1e-3));
+    CHECK(flame("f22a", -0.5).y == Catch::Approx(-std::sin(10.0 * std::numbers::pi / 180.0)).margin(1e-3));
+    CHECK(flame("f22a", 0.0).z == Catch::Approx(1.0).margin(1e-3));
+    CHECK(flame("f15e", 1.0).z == Catch::Approx(1.0).margin(1e-3));
 }
 
 TEST_CASE("The afterburner is the last tenth of the throttle", "[air]") {

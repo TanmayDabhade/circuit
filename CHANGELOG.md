@@ -130,6 +130,8 @@ Version 0.0.1 is not tagged or released. It waits for validation on Windows.
 
 ### Changed
 
+- The cone of mist stays while a jet is supersonic and leans back with speed. Before, it was gone above Mach 1.14 and high up.
+- The flame and the glow of the F-22A turn with its nozzles.
 - A new look for the launch screen, the pause menu, the map tablet and the messages in flight: a real typeface (Barlow) in place of letters
   made of lines, symbols on the pages and buttons, switches, and fewer colours, each with one meaning. The displays in the cockpits
   keep their letters.

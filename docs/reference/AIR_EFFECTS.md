@@ -8,7 +8,7 @@ What `game/moist_air`, `game/air_trail` and `game/air_effects` compute and `shad
 | Flame of the afterburner | Last tenth of the throttle, where the simulation adds wet thrust. Below it only the nozzle glows | `nozzle.*` in `aircraft.cfg` |
 | Vortices | The pressure in their cores is low enough for water to condense | Wing tips; also the strakes of the F-16C and F/A-18C |
 | Mist over the wings | The same over the upper side, which needs a harder turn | `wing.*` in `aircraft.cfg` |
-| Cone of mist | Mach 0.95 to 1.12 in moist air | Around the wings |
+| Cone of mist | From Mach 0.95 in moist air, and always above Mach 1.05 | Around the wings, leaning back with the Mach number |
 | Contrails | Criterion of Schmidt and Appleman: from about 9,900 m (32,000 ft) at -49 C | Each nozzle |
 | Smoke | Behind a training missile in flight, with the flame of its motor | `AirCombat::missile`, which is only read |
 
@@ -37,6 +37,12 @@ Derived from the program, for an F-16C of 11 t and an F-15E of 20 t.
 
 The pressure on the upper side is taken as 0.55 of the lift, and the core of a vortex as 3 % of the span wide. Both are **estimated**.
 
+## Cone
+
+In real air the cone shows near the speed of sound in moist air and is gone soon after. Here it stays for as long as the jet is supersonic,
+at 45 % or more even in dry air, because the owner wants to see it. Its rear edge lies no further forward than the cone of Mach allows,
+so it grows longer above Mach 1.45 (F/A-18C) to 2.0 (F-22A).
+
 ## Contrails
 
 The exhaust mixes with the air along a straight line of vapour pressure over temperature. Its slope is 1.25 x 1004 x p / (0.622 x 43.2e6
@@ -46,7 +52,8 @@ moist enough for ice it can stay for hours.
 
 ## Flame
 
-Bright diamonds stand where the pressure of the jet swings about that outside [4]. Here they are 1.2 nozzle diameters apart. Colours, length
+Bright diamonds stand where the pressure of the jet swings about that outside [4]. Here they are 1.2 nozzle diameters apart. On the
+F-22A the flame turns with the flaps of the nozzle (`nozzle.surface`), up to 20 degrees up or down with the stick. Colours, length
 (7.5 nozzle diameters) and brightness are **estimated** from the look of photographs. By day one sees through it.
 
 ## Drawing
