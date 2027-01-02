@@ -46,6 +46,7 @@ Start airborne with a strike preset, for example `--aircraft f16c --loadout lgb 
 Tap **Space** once for a marked training drop, or arm with **U** and cycle loaded stations with **I**.
 A mixed load starts on a GBU. **A/G** shows the selected bomb and count. Look for the orange and
 white square, the HUD cross and **RANGE** on the map. Bay doors open automatically when needed.
+“Bombs away” confirms release. A white ring follows the bomb to impact.
 
 For GBU-12 and GBU-24 keep the marker ahead through **HOLD MARK**. Turning away loses the mark.
 GBU-31, -32, -38, -39 and -54 finish the animation independently. The game supplies a virtual

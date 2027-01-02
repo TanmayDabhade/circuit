@@ -53,7 +53,9 @@ void HudLayer::show_combat(const AirfieldScene& scene, const rendering::CameraVi
         const glm::vec2 centre(36, 36);
         const TextColor amber{1, .72F, .16F, 1};
         const TextColor green{.27F, 1, .52F, 1};
-        if (projectile) {
+        if (projectile && combat.ground_target()) {
+            tile.circle(centre, 5, 2, {1, 1, 1, 1});
+        } else if (projectile) {
             tile.disc(centre, 7, {1, .4F, .05F, .55F});
             tile.disc(centre, 3, {1, 1, .8F, 1});
         } else if (combat.flash() > 0) {

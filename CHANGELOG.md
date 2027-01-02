@@ -39,6 +39,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions fol
   navigation pod. Choose it on the launch screen or with `--aircraft f15e`.
 - A tap of Space in flight starts a training pass and requests one shot through lock and bay opening.
 - Guided bomb training with marked targets, bay release, individual rack depletion and hit feedback.
+  A spoken release call and white tracking ring distinguish a drop from a powered missile launch.
 - Air combat training for all five jets with missile selection, lock and release cues, and live stores counts.
 - The F-35A Lightning II can be flown. Its model is made in code (`tools/make_f35a.py`). Its cockpit has one 20 x 8 in touch display with
   four pages, few switches and no head-up display: the symbols are in the visor of the helmet and turn with the head. Its bays open on

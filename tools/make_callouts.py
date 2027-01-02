@@ -7,6 +7,7 @@ LINES = {
     "pull_up": "Pull up! Pull up!",
     "lock": "Radar lock!",
     "tone": "Got tone.",
+    "drop": "Bombs away.",
     "taxi": "Taxi to the holding position.",
     "hold": "Hold position.",
     "takeoff": "Cleared for takeoff.",
@@ -18,7 +19,7 @@ LINES = {
 if __name__ == "__main__":
     OUT.mkdir(exist_ok=True)
     for name, line in LINES.items():
-        tower = name not in {"pull_up", "lock", "tone"}
+        tower = name not in {"pull_up", "lock", "tone", "drop"}
         voice = "rms" if tower else "slt"
         filters = "highpass=f=340,lowpass=f=3100" if tower else "highpass=f=150"
         subprocess.run([

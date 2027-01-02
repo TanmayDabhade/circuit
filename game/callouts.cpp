@@ -8,8 +8,8 @@
 namespace circuit::game {
 core::Result<void> Callouts::load(const std::filesystem::path& directory) {
     static_assert(FlightSound::kSampleRate == 48000);
-    constexpr std::array kNames{"pull_up.pcm", "lock.pcm", "tone.pcm",    "taxi.pcm", "hold.pcm",
-                                "takeoff.pcm", "land.pcm", "traffic.pcm", "stand.pcm"};
+    constexpr std::array kNames{"pull_up.pcm", "lock.pcm", "tone.pcm",    "taxi.pcm",  "hold.pcm",
+                                "takeoff.pcm", "land.pcm", "traffic.pcm", "stand.pcm", "drop.pcm"};
     static_assert(kNames.size() == kNone);
     for (std::size_t i = 0; i < kNames.size(); ++i) {
         const auto path = directory / kNames[i];
@@ -47,6 +47,8 @@ void Callouts::update(double volume, bool tone, bool tracked, bool pull_up) {
 }
 
 void Callouts::mix(std::span<float> samples) noexcept {
+    // Discard a release under mute or a higher-priority warning instead of announcing it late.
+    const bool drop = dropped_.exchange(false);
     const float volume = volume_.load();
     const bool tone = tone_.load(), tracked = tracked_.load(), danger = pull_up_.load();
     if (volume == 0.F) {
@@ -71,6 +73,8 @@ void Callouts::mix(std::span<float> samples) noexcept {
         else if (playing_ != kLock) {
             if (const auto reply = radio_.exchange(kNone); reply != kNone)
                 start(reply);
+            else if (drop && (playing_ == kNone || playing_ == kTone))
+                start(kDrop);
             else if (tone && !had_tone_ && playing_ == kNone)
                 start(kTone);
         }
