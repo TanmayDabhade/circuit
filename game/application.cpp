@@ -176,7 +176,7 @@ void update_cockpit(Cockpit& cockpit, const AirfieldScene& scene, const HandPosi
     scene.navigator().show_route(scene.displayed_state(), readings);
     readings.bay_opening = scene.bay_opening();
     cockpit.update(glm::translate(glm::dmat4(1.0), pose.position_m) * glm::mat4_cast(pose.render_from_body),
-                   readings, local_time_h,
+                   scene.canopy_motion(), readings, local_time_h,
                    camera.pilot() != nullptr ? std::optional(camera.pilot()->body_from_eye()) : std::nullopt,
                    elapsed_s);
 }
@@ -842,6 +842,13 @@ core::Result<Next> WindowedGame::fly() {
             announced_until = now + std::chrono::seconds(2);
             next_message = now;
         }
+        if (flight_input.pressed(input::Key::kP)) {
+            announcement = !scene.toggle_canopy()  ? "The canopy opens only on the ground, at taxi speed"
+                           : scene.canopy().open() ? "Canopy opens"
+                                                   : "Canopy shuts";
+            announced_until = now + std::chrono::seconds(2);
+            next_message = now;
+        }
         if (flight_input.pressed(input::Key::kF)) {
             window.toggle_fullscreen();
         }
@@ -1003,7 +1010,8 @@ core::Result<Next> WindowedGame::fly() {
         // The aircraft makes room for a voice.
         SoundState heard = sound_state(scene.configuration(), scene.flight().simulation().state(),
                                        radio.hears() ? kUnderVoice * volume : volume);
-        heard.helmet = camera.pilot() != nullptr ? 1.0 : 0.0;
+        // An open canopy lets a good part of the noise outside come in; how much is by ear.
+        heard.helmet = camera.pilot() != nullptr ? 1.0 - 0.4 * scene.canopy().opening() : 0.0;
         sound.set(heard);
         if (!in_menu && now >= next_message)
             pull_up = scene.pull_up();
@@ -1039,6 +1047,7 @@ core::Result<Next> WindowedGame::fly() {
             continue;
         }
         scene.move_bays(paused ? 0.0 : std::chrono::duration<double>(elapsed).count());
+        scene.move_canopy(paused ? 0.0 : std::chrono::duration<double>(elapsed).count());
         if (const auto moved = scene.present(frame.interpolation)) {
             camera.carry(*moved);
         }

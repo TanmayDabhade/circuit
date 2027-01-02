@@ -37,7 +37,8 @@ core::Result<Cockpit> Cockpit::load(rendering::Renderer& renderer, const core::R
         return {};
     };
     const core::MeshData structure = design.structure();
-    cockpit.light_.emplace(std::array<const core::MeshData*, 1>{&structure});
+    const core::MeshData canopy = design.canopy != nullptr ? design.canopy() : core::MeshData{};
+    cockpit.light_.emplace(std::array<const core::MeshData*, 2>{&structure, &canopy});
     auto [solid, flat] = separated(structure);
     for (core::MeshData* const mesh : {&solid, &flat}) {
         *mesh = divided(*mesh, kLightEdgeM);
@@ -48,6 +49,20 @@ core::Result<Cockpit> Cockpit::load(rendering::Renderer& renderer, const core::R
     }
     if (const auto added = add(flat, cockpit.paint_, cockpit.flat_); !added) {
         return added.error();
+    }
+    if (design.canopy != nullptr) {
+        auto [frame, letters] = separated(canopy);
+        for (core::MeshData* const mesh : {&frame, &letters}) {
+            if (mesh->indices.empty()) {
+                continue;
+            }
+            *mesh = divided(*mesh, kLightEdgeM);
+            cockpit.light_->shade(*mesh);
+            if (const auto added = add(*mesh, cockpit.paint_, cockpit.canopy_.emplace_back(), mesh == &frame);
+                !added) {
+                return added.error();
+            }
+        }
     }
     for (const CockpitPart part : design.parts) {
         core::MeshData mesh = design.part(part);
@@ -142,9 +157,13 @@ void Cockpit::set_visible(bool visible) {
         renderer_->set_ground_visible(id, visible);
     }
     renderer_->set_ground_visible(screen_faces_, visible);
+    for (const rendering::GroundMeshId id : canopy_) {
+        renderer_->set_ground_visible(id, visible);
+    }
 }
 
-void Cockpit::update(const glm::dmat4& render_from_body, const CockpitReadings& readings, double local_time_h,
+void Cockpit::update(const glm::dmat4& render_from_body, const glm::dmat4& canopy_motion,
+                     const CockpitReadings& readings, double local_time_h,
                      const std::optional<glm::dmat4>& body_from_eye, double elapsed_s) {
     for (std::size_t i = 0; i < parts_.size(); ++i) {
         const PartPose pose = design_->part_pose(design_->parts[i], readings, local_time_h);
@@ -162,6 +181,9 @@ void Cockpit::update(const glm::dmat4& render_from_body, const CockpitReadings& 
     for (const rendering::GroundMeshId mesh :
          {structure_, flat_, switches_->at(0), switches_->at(1), screen_faces_}) {
         renderer_->set_ground_transform(mesh, render_from_body);
+    }
+    for (const rendering::GroundMeshId mesh : canopy_) {
+        renderer_->set_ground_transform(mesh, render_from_body * canopy_motion);
     }
     if (!body_from_eye) {
         return; // Nobody reads them from outside.

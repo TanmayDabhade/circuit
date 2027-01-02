@@ -6,6 +6,7 @@
 #include "aircraft/stores.h"
 #include "engine/core/file.h"
 #include "engine/core/sha256.h"
+#include "game/canopy.h"
 #include "game/cockpit_design.h"
 #include "game/cockpit_displays.h"
 #include "game/detail_level.h"
@@ -215,6 +216,9 @@ TEST_CASE("Each cockpit is built inside its fuselage", "[fleet]") {
         std::vector<core::MeshData> meshes{design.structure(),
                                            game::cockpit_switches(design, game::untouched(design)),
                                            design.display_faces()};
+        if (design.canopy != nullptr) {
+            meshes.push_back(design.canopy());
+        }
         for (const CockpitPart part : design.parts) {
             meshes.push_back(design.part(part));
         }
@@ -463,4 +467,47 @@ TEST_CASE("The symbols in the helmet lie on the world wherever the pilot looks",
         CHECK(ink(with_runway, edge) > 128);
         r.runway.reset();
     }
+}
+
+TEST_CASE("Every jet's canopy opens upwards, clear of the cockpit", "[fleet][canopy]") {
+    for (const Known& known : kFleet) {
+        CAPTURE(known.id);
+        const auto model = aircraft::load_aircraft_definition(std::filesystem::path(CIRCUIT_SOURCE_DIR) /
+                                                              "assets/aircraft" / known.id / "aircraft.cfg")
+                               .value()
+                               .model;
+        REQUIRE(model.canopy);
+        const glm::dmat4 body = aircraft::body_from_model(model);
+        const auto moved = [&](const glm::dvec3& at, double opening) {
+            return glm::dvec3(body * aircraft::bay_rotation(*model.canopy, opening) * glm::inverse(body) *
+                              glm::dvec4(at, 1.0));
+        };
+        // Half a metre above the eyes there is glass in all of them.
+        const glm::dvec3 above = game::cockpit_design(known.id).eye_body_m + glm::dvec3(0.0, 0.5, 0.0);
+        CHECK(glm::distance(moved(above, 0.0), above) < 1e-9);
+        CHECK(moved(above, 1.0).y > above.y + 0.25);
+        CHECK(moved(above, 0.5).y > above.y + 0.12);
+        CHECK_THAT(moved(above, 1.0).x, WithinAbs(above.x, 1e-9));
+    }
+}
+
+TEST_CASE("The canopy opens on the ground only, and shuts when the aircraft gets fast", "[canopy]") {
+    game::Canopy canopy;
+    simulation::AircraftState state;
+    state.on_ground = false;
+    CHECK_FALSE(canopy.toggle(state));
+    state.on_ground = true;
+    state.velocity_ecef_m_s = {0.0, 60.0, 0.0};
+    CHECK_FALSE(canopy.toggle(state));
+    state.velocity_ecef_m_s = {0.0, 10.0, 0.0};
+    REQUIRE(canopy.toggle(state));
+    canopy.move(state, game::Canopy::kTravelTimeS / 2.0);
+    CHECK_THAT(canopy.opening(), WithinAbs(0.5, 1e-9));
+    canopy.move(state, game::Canopy::kTravelTimeS);
+    CHECK(canopy.opening() == 1.0);
+    state.velocity_ecef_m_s = {0.0, 31.0, 0.0}; // On the way to takeoff.
+    canopy.move(state, 1.0);
+    CHECK_FALSE(canopy.open());
+    canopy.move(state, game::Canopy::kTravelTimeS);
+    CHECK(canopy.opening() == 0.0);
 }

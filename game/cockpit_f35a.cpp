@@ -260,6 +260,12 @@ core::MeshData structure() {
     return moved(solid.take(), kToF35);
 }
 
+core::MeshData canopy() {
+    SolidBuilder solid;
+    add_f35_canopy(solid);
+    return moved(solid.take(), kToF35);
+}
+
 core::MeshData part(CockpitPart part) {
     return moved(f35_part(part), kToF35);
 }
@@ -293,6 +299,7 @@ const CockpitDesign& f35a_cockpit() {
             .body_from_gear_hinge = kToF35 * f35_gear_hinge(),
             .parts = kParts,
             .structure = structure,
+            .canopy = canopy,
             .part = part,
             .part_pose = pose,
             .display_faces = [] { return glass_faces(kDisplays, kSheetPx, f35_body_from_surface); },

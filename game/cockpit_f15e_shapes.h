@@ -31,6 +31,8 @@ inline constexpr std::array<RoundInstrument, 8> kF15Dials{{{{-233.0, -275.0}, 22
 
 /// Everything but what stands on the panels. `glass` is the head-up display, around the same eye.
 void add_f15_structure(SolidBuilder& solid, const HudGlass& glass);
+/// The bow and the frame, which open with the canopy.
+void add_f15_canopy(SolidBuilder& solid);
 
 glm::dmat4 f15_gear_hinge();
 core::MeshData f15_part(CockpitPart part);

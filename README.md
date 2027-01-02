@@ -127,6 +127,7 @@ No version is published yet. How the owner publishes one, with a download page f
 | Click in the cockpit | Work a switch, a key or a knob; the gear handle moves the gear |
 | 1 to 7 | Quarter, left, right, front, rear, top, runway view |
 | 8, 9, 0 | Chase (default), cockpit, fly-by view |
+| P | Open or shut the canopy, on the ground at taxi speed |
 | O | Open or shut the weapon bays, on aircraft that have them |
 | H or left stick click | Toggle the movable instrument panel |
 | R | Reset the camera, or the head in the cockpit |
@@ -170,7 +171,6 @@ precision, Catch2 for tests. The simulation runs at a fixed 60 Hz and does not k
   they can take off from the 1,200 m and 1,500 m strips.
 - The generated world is bare: no towns, trees or roads yet.
 - With the gear up, a bar of each main leg still shows below the fuselage. The defect is in the model.
-- The canopy does not move.
 - No rolling wheels. Nobody has judged the sound by ear yet; `sound.volume = 0` in the settings turns it off.
 - Weather is fixed, and the sun does not move during a flight. After dark only airports have lights; there are no moon or stars.
 - Nobody has seen the application run on Windows, with Vulkan, or on Apple Silicon. CI only compiles it and runs tests

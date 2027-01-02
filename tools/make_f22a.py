@@ -493,11 +493,11 @@ def build(detail, report):
             row.append(at(w * math.copysign(abs(x) ** 0.92, x), base + (top - base) * math.sin(angle) ** 0.85, s))
         rows.append(row)
     glass.rings(rows, "glass")
-    made.parts["Canopy"] = glass
     rail = [at(w * 1.02, edge_y(w, s) + 0.004, s) for w, s in hole]
     if detail < 2:
         frame += af.tube(rail, 0.018, "frame", 6 if detail == 0 else 4, closed=True)
-    fixed.triangles += frame.triangles
+    glass += frame  # In one piece, which opens with its frame.
+    made.parts["Canopy"] = glass
 
     # Lights on the wing tips.
     for side, paint in ((1, "green"), (-1, "red")):

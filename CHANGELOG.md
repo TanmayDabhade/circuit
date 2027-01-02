@@ -6,6 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions fol
 
 ### Added
 
+- `P` opens and shuts the canopy of all five jets, on the ground at taxi speed. It shuts by itself when the aircraft gets fast. That of the
+  F-35A is hinged in front. With the canopy open more of the noise outside comes in.
 - A download page for players, which offers the package for the computer it is opened on, and a workflow with which the owner publishes
   a version: Actions, Release, Run workflow. One Mac package now serves Apple silicon and Intel. Nothing is published yet.
 - The licence lets players download, install and play the versions that the owner publishes.

@@ -29,6 +29,8 @@ inline constexpr std::array<RoundInstrument, 5> kF18Standby{{{{154.0, -274.0}, 2
 
 /// Everything but what stands on the panels. `glass` is the head-up display, around the same eye.
 void add_f18_structure(SolidBuilder& solid, const HudGlass& glass);
+/// The bow and the frame, which open with the canopy.
+void add_f18_canopy(SolidBuilder& solid);
 
 glm::dmat4 f18_gear_hinge();
 core::MeshData f18_part(CockpitPart part);

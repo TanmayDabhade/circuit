@@ -38,7 +38,7 @@ struct GearPart {
         steer_axis; ///< Up along the axis about which the nose wheel steers, if it does.
 };
 
-/// A door of a weapon bay. The model file shows it shut.
+/// A door of a weapon bay, or the canopy. The model file shows it shut.
 struct BayPart {
     std::string node;
     glm::dvec3 pivot{0.0};
@@ -72,7 +72,8 @@ struct ModelDefinition {
     glm::dvec3 origin_m{0.0};
     std::vector<ControlSurface> surfaces;
     std::vector<GearPart> gear;
-    std::vector<BayPart> bays; ///< Of aircraft that carry weapons inside.
+    std::vector<BayPart> bays;     ///< Of aircraft that carry weapons inside.
+    std::optional<BayPart> canopy; ///< If it opens.
     std::optional<Nozzle> nozzle;
     std::optional<WingOutline> wing;
 };

@@ -27,8 +27,9 @@ public:
     core::Result<void> show_arm(bool armed);
     /// Once per drawn frame. `body_from_eye` is the pilot's eye, looking to -z, or nothing if the view is
     /// from outside, where the head-up display cannot be read. `elapsed_s` moves the switches and paces the
-    /// displays.
-    void update(const glm::dmat4& render_from_body, const CockpitReadings& readings, double local_time_h,
+    /// displays. `canopy_motion` is how far that has opened, in body axes.
+    void update(const glm::dmat4& render_from_body, const glm::dmat4& canopy_motion,
+                const CockpitReadings& readings, double local_time_h,
                 const std::optional<glm::dmat4>& body_from_eye, double elapsed_s);
 
     /// Presses or turns a switch. It stays down until release().
@@ -50,7 +51,8 @@ private:
     rendering::MaterialId screens_{};
     rendering::MaterialId glass_{};
     rendering::GroundMeshId structure_{};
-    rendering::GroundMeshId flat_{}; ///< What casts no shadow, of the structure.
+    std::vector<rendering::GroundMeshId> canopy_; ///< What opens with it, also in two halves.
+    rendering::GroundMeshId flat_{};              ///< What casts no shadow, of the structure.
     /// The switches, and their lettering, which casts no shadow.
     std::optional<std::array<rendering::GroundMeshId, 2>> switches_;
     std::vector<rendering::GroundMeshId> parts_; ///< In the order of the design.
