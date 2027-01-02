@@ -263,6 +263,11 @@ private:
     core::Result<Next> launch_screen();
     core::Result<Next> fly();
     void save_changes();
+    void host() {
+        multiplayer_.host(
+            profile(), conditions(),
+            {.routers = net::PortMapping::usual(net::home_ip()), .address = options_->public_address});
+    }
     /// What the player chose, for the others.
     net::Profile profile() const;
     net::Conditions conditions() const;
@@ -307,7 +312,7 @@ core::Result<void> WindowedGame::run() {
     Next next = options_->skip_menu ? Next::kFlight : Next::kLaunchScreen;
     launch_->set_team(options_->team);
     if (options_->host) {
-        multiplayer_.host(profile(), conditions());
+        host();
     } else if (options_->join) {
         launch_->set_invitation(*options_->join);
         multiplayer_.join(*options_->join, profile(), conditions());
@@ -419,7 +424,7 @@ core::Result<Next> WindowedGame::launch_screen() {
         window_->accept_text(launch.wants_text());
         menu_.set_settings(launch.settings());
         if (action == LaunchScreen::Action::kHost) {
-            multiplayer_.host(profile(), conditions());
+            host();
         } else if (action == LaunchScreen::Action::kJoin) {
             multiplayer_.join(launch.invitation(), profile(), conditions());
         } else if (action == LaunchScreen::Action::kJoinHere) {

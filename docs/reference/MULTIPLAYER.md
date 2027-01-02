@@ -18,6 +18,7 @@ nothing: it trusts each player about their own aircraft and their own landings, 
 
 | `net::UdpSocket` | Datagrams of the operating system |
 | `net::RelayHost` | A relay with a socket, on its own thread ([0010](../decisions/0010-multiplayer.md)) |
+| `net::PortMapping` | Asks the router to let friends in from the internet, on its own thread |
 | `net::NearbyGames` | Games that announce themselves in the local network, on port 47801 |
 | `game::Multiplayer` | All of it for the game: host, join, leave, who is where |
 
@@ -51,6 +52,17 @@ Options: `--host`, `--join INVITATION`, `--team blue|red`.
 A code of 20 letters and digits, or 29 if the host can be reached from the internet, in groups of five. It holds a random number of
 32 bits without which the relay lets nobody in, the host's addresses, and a checksum that catches mistakes. The digits are Crockford's
 base 32, without I, L, O and U.
+
+`net::PortMapping` asks the host's router to pass port 47800 on, when a game is hosted and never before:
+
+1. UPnP: a search by multicast, the router's description over HTTP, then `AddPortMapping` on its WANIPConnection or WANPPPConnection
+   service and `GetExternalIPAddress`. Up to four ports are tried. Answers count only if they come from, and lead to, the same address
+   at home.
+2. Else NAT-PMP (RFC 6886), at the first and the last address of the network.
+
+The port is asked for one hour, renewed after half of it, and closed when the game ends. An address that is not public means that there
+is a second router or a provider's before it: the port is closed again and the page says that the game stays in its own network. With
+`--public-address` nobody is asked and the address is put into the invitation.
 
 The code contains the host's internet address. It is for friends, not for a public page. Messages are not encrypted.
 

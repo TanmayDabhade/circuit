@@ -100,13 +100,15 @@ core::Result<CommandLine> parse_command_line(std::span<const std::string_view> a
                    option == "--view" || option == "--screenshot" || option == "--controls" ||
                    option == "--record" || option == "--replay" || option == "--start" ||
                    option == "--time" || option == "--airport" || option == "--loadout" ||
-                   option == "--aircraft" || option == "--join" || option == "--team") {
+                   option == "--aircraft" || option == "--join" || option == "--team" ||
+                   option == "--public-address") {
             if (i + 1 == arguments.size()) {
                 return core::Error{std::format("{} needs a value", option)};
             }
             const std::string_view value = arguments[++i];
-            line.skip_menu = line.skip_menu || (option != "--size" && option != "--quality" &&
-                                                option != "--join" && option != "--team");
+            line.skip_menu =
+                line.skip_menu || (option != "--size" && option != "--quality" && option != "--join" &&
+                                   option != "--team" && option != "--public-address");
             bool valid = true;
             if (option == "--frames") {
                 valid = (line.frames = parse_positive(value)).has_value();
@@ -131,6 +133,8 @@ core::Result<CommandLine> parse_command_line(std::span<const std::string_view> a
                 line.aircraft = value;
             } else if (option == "--join") {
                 line.join = value;
+            } else if (option == "--public-address") {
+                valid = (line.public_address = net::address_from_text(value)).has_value();
             } else if (option == "--team") {
                 valid = value == "blue" || value == "red";
                 line.team = value == "red" ? net::Team::kRed : net::Team::kBlue;
@@ -178,7 +182,8 @@ core::Result<CommandLine> parse_command_line(std::span<const std::string_view> a
 std::string_view command_line_help() {
     return R"(Usage: Circuit [options]
 
-Without options, or with only --quality, --size, --host, --join and --team, Circuit begins with its launch screen.
+Without options, or with only --quality, --size and the options for playing with
+others, Circuit begins with its launch screen.
 
   --quality low|balanced|high   Graphics preset (default: settings file)
   --size WIDTHxHEIGHT           Window size in points, or image size with --headless
@@ -200,6 +205,8 @@ Without options, or with only --quality, --size, --host, --join and --team, Circ
                                 at 18:00, and it is dark by 19:15
   --host                        Open a game that friends can join. The ONLINE page shows the invitation
   --join INVITATION             Join the game of a friend
+  --public-address IP[:PORT]    Put this address into the invitation, if the router cannot open a port by
+                                itself and you forwarded UDP port 47800 to this computer
   --team blue|red               Whose side to be on (default blue)
   --screenshot FILE.png         Save the final frame; use with --frames or --headless
   --frames N                    Exit after N frames

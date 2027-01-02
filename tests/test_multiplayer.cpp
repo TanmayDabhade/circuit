@@ -77,7 +77,7 @@ TEST_CASE("Datagrams go from one socket to another", "[multiplayer]") {
 
 TEST_CASE("Two players meet over the network of this computer", "[multiplayer]") {
     Multiplayer host;
-    host.host({"ICE", Team::kBlue, "f16c", "BHAL"}, {600, 1});
+    host.host({"ICE", Team::kBlue, "f16c", "BHAL"}, {600, 1}, {});
     REQUIRE(host.active());
     CHECK(host.hosting());
     REQUIRE(soon([&] {
@@ -270,4 +270,15 @@ TEST_CASE("Writing a line", "[multiplayer]") {
     CHECK(line == "Hal o12");
     game::type_into(line, "\b\b\b\b\b\b\b\b\b", 7);
     CHECK(line.empty());
+}
+
+TEST_CASE("A port forwarded by hand gets into the invitation") {
+    game::Multiplayer host;
+    const net::Address outside{0xCB007107, 50001}; // 203.0.113.7, kept for documentation by RFC 5737.
+    host.host({"ICE", net::Team::kBlue, "f16c", "BHAL"}, {600, 1}, {.routers = {}, .address = outside});
+    const auto invitation = net::invitation_from_code(host.code());
+    REQUIRE(invitation);
+    CHECK(invitation->public_ip == outside.ip);
+    CHECK(invitation->public_port == outside.port);
+    CHECK_FALSE(host.router());
 }

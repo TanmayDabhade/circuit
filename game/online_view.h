@@ -22,6 +22,7 @@ struct OnlineView {
     bool trouble = false;
     std::string status;
     std::string code;
+    std::string reach; ///< Who can join with the code, for the host.
     std::uint16_t own_id = 0;
     net::Roster roster;
     std::vector<Multiplayer::News> news;

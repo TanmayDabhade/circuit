@@ -3,6 +3,7 @@
 #include "engine/core/result.h"
 #include "engine/net/client.h"
 #include "engine/net/nearby_games.h"
+#include "engine/net/port_mapping.h"
 #include "engine/net/relay_host.h"
 #include "engine/net/udp_socket.h"
 #include "simulation/aircraft_state.h"
@@ -64,8 +65,15 @@ public:
     Multiplayer& operator=(const Multiplayer&) = delete;
     ~Multiplayer() { leave(); }
 
+    /// How friends outside this network get to a game that is hosted here.
+    struct FromOutside {
+        std::optional<net::PortMapping::Routers> routers; ///< Whom to ask for a port; nobody if empty.
+        std::optional<net::Address> address;              ///< Known already, with a port forwarded by hand.
+    };
     /// Opens a game and joins it.
-    void host(const net::Profile& profile, const net::Conditions& conditions);
+    void host(const net::Profile& profile, const net::Conditions& conditions, FromOutside from_outside);
+    /// What the router does for a game hosted here. Nothing if it was not asked.
+    std::optional<net::PortMapping::State> router() const;
     /// With an invitation as it was pasted.
     void join(std::string_view code, const net::Profile& profile, const net::Conditions& conditions);
     /// One of nearby().
@@ -109,6 +117,7 @@ private:
 
     std::optional<net::UdpSocket> socket_;
     std::unique_ptr<net::RelayHost> relay_;
+    std::unique_ptr<net::PortMapping> mapping_;
     std::unique_ptr<net::Client> client_; ///< Null outside a game.
     std::string code_;
     std::string problem_; ///< Instead of a client.
