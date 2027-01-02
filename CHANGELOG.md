@@ -6,6 +6,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions fol
 
 ### Added
 
+- A download page for players, which offers the package for the computer it is opened on, and a workflow with which the owner publishes
+  a version: Actions, Release, Run workflow. One Mac package now serves Apple silicon and Intel. Nothing is published yet.
+- The licence lets players download, install and play the versions that the owner publishes.
 - Multiplayer. On the new ONLINE page, one player hosts a game and sends the invitation, a short code, to friends, who paste it and join.
   Games in the same network are listed without one. Everybody chooses the blue or the red team. In flight there are the others'
   aircraft with moving gear and flaps, their names, their places on the map, messages (Enter to all, Y to the team, F5 to F8 for quick

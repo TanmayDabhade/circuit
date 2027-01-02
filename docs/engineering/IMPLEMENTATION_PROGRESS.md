@@ -25,6 +25,7 @@ Status: Pending, In progress, Completed, Blocked, Requires manual verification.
 | 8 Packaging | Launch by double-click in Finder | Requires manual verification | Not tried |
 | 8 Packaging | Developer ID signature and notarization | Pending | Needs the owner's Apple account |
 | 8 Packaging | Windows package | Requires manual verification | Rules written; produced only by CI |
+| 8 Packaging | Release workflow and download page | Requires manual verification | Workflow and page written; the page tried in Chromium as Mac, Windows, Linux and phone; nothing published yet |
 | 9 Validation | Tests, sanitizers, lint, format, damaged installs | Completed | See the last section |
 | 10 Documentation | README, roadmap, tracker, decisions | Completed | docs/ |
 | 11 Cloud development | Linux headless build, tests, format, lint | Completed | Ubuntu 24.04 container, GCC 13.3, from a clean clone with tools/setup_cloud.sh |

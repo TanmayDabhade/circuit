@@ -35,6 +35,7 @@ claims against code and run commands rather than trusting an earlier summary.
 | `assets/` | Runtime data and its credits | |
 | `tests/` | Unit, rendering, window and installation tests | |
 | `cmake/`, `tools/` | Build modules and developer scripts | |
+| `website/` | The download page; `tools/make_website.py` fills it in | |
 
 Create a new top-level directory only together with working code that needs it.
 

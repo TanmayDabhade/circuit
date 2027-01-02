@@ -4,7 +4,9 @@ cmake_minimum_required(VERSION 3.25)
 set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
 set(CMAKE_OSX_DEPLOYMENT_TARGET "13.3" CACHE STRING "Oldest supported macOS")
 
-project(Circuit VERSION 0.0.1 DESCRIPTION "Native desktop flight simulator" LANGUAGES C CXX)
+set(CIRCUIT_VERSION "0.0.1" CACHE STRING "Version of the packages; the release workflow sets it")
+
+project(Circuit VERSION "${CIRCUIT_VERSION}" DESCRIPTION "Native desktop flight simulator" LANGUAGES C CXX)
 
 option(CIRCUIT_BUILD_APP "Build the graphical application (needs SDL3 and Filament)" ON)
 option(CIRCUIT_BUILD_TESTS "Build the test suite" ON)

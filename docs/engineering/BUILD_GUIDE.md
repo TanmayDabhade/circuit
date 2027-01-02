@@ -73,6 +73,7 @@ Needs a compiler and standard library with `<format>`. Tested with GCC 13.3 on U
 | `CIRCUIT_BUILD_TESTS` | ON | |
 | `CIRCUIT_WARNINGS_AS_ERRORS` | OFF (ON in headless presets) | |
 | `CIRCUIT_SANITIZE` | OFF | |
+| `CIRCUIT_VERSION` | 0.0.1 | Version of the program and its packages; the release workflow sets it |
 | `CIRCUIT_DEPS_DIR` | `.deps` | Share one download cache between worktrees |
 
 ## Data files
@@ -87,6 +88,28 @@ application verifies all of them at startup. A development build therefore has t
   downloaded copy until the project has a Developer ID signature and notarization. One package per architecture.
 - **Windows:** a `Circuit/` folder with `Circuit.exe`, `assets/`, `shaders/`, `licenses/`. SDL, Filament and the C++ runtime are linked
   statically, so there are no DLLs to ship. Unsigned, so SmartScreen will warn.
+
+## Publishing a version
+
+Only the project owner does this. Once, before the first version: on GitHub, Settings, Pages, Source: **GitHub Actions**.
+
+Then for each version: Actions, **Release**, Run workflow, on `main`, with a new number such as `0.1.0`. The workflow
+([0011](../decisions/0011-downloads.md)):
+
+1. checks the number, the branch and the Pages setting;
+2. builds and tests on Apple silicon, Intel and Windows, and checks each package as a player would get it;
+3. joins the two Mac packages into one (`tools/join_macos_packages.sh`) and checks that again;
+4. creates the tag and the release with `Circuit-<version>-macos.zip`, `Circuit-<version>-windows-x64.zip` and their checksums;
+5. publishes the page in `website/`, filled in by `tools/make_website.py`, at https://tanmaydabhade.github.io/circuit/.
+
+If a step before the fourth fails, nothing is published. If only the page fails, rerun the failed job. A pull request that changes
+any of these files runs steps 2 and 3 and publishes nothing; the page is then in the artifact `github-pages`.
+
+The first run on a branch compiles Filament for Intel Macs, which takes long. To see the page without GitHub, give the script any two files:
+
+```sh
+tools/make_website.py 0.1.0 mac.zip windows.zip /tmp/page && open /tmp/page/index.html
+```
 
 ## Environment in which v0.0.1 was verified
 
