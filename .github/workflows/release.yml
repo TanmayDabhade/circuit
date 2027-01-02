@@ -54,6 +54,7 @@ jobs:
   build:
     needs: check
     strategy:
+      fail-fast: false # Lets the Intel Mac put its Filament into the cache.
       matrix:
         include:
           - { os: macos-15, preset: macos-release, package: macos-arm64 }
@@ -69,7 +70,8 @@ jobs:
         run: |
           CIRCUIT_JOBS="$(sysctl -n hw.ncpu)" tools/bootstrap_filament_macos.sh
           rm -rf .deps/build/filament-* .deps/src/filament-* .deps/downloads/filament-src-*
-      - run: cmake --preset ${{ matrix.preset }} -DCIRCUIT_VERSION=${{ env.VERSION }}
+      # In quotes, or PowerShell splits it at the first dot.
+      - run: cmake --preset ${{ matrix.preset }} "-DCIRCUIT_VERSION=${{ env.VERSION }}"
       - run: cmake --build --preset ${{ matrix.preset }}
       - run: ctest --preset ${{ matrix.preset }} -LE "graphics|window"
       - run: cpack --preset ${{ matrix.preset }}
