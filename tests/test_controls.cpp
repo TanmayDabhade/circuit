@@ -54,7 +54,9 @@ struct Desk {
         return result;
     }
     game::ControlsPage::Result press(Key menu_key, std::string_view name) {
-        input.set_key(menu_key, true);
+        if (menu_key != Key::kCount) { // Most keys mean nothing to the menus.
+            input.set_key(menu_key, true);
+        }
         return press(key(name), menu_key);
     }
     game::ControlsPage::Result press(Button button, Key menu_key = Key::kCount) {
