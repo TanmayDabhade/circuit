@@ -294,18 +294,27 @@ void AirfieldScene::step(const simulation::AircraftControls& controls, CombatInp
     if (flight_.crash())
         combat_ = {};
     else if (input.arm || combat_.armed()) {
-        if (input.arm && !opponent_ && !state.on_ground) {
+        const bool flying = combat_.flying();
+        combat_.step(input, state, loadout_, bay_opening_ >= 1.0 && bays_open_, ground_);
+        if (combat_.target_visible() && !combat_.ground_target() && !opponent_) {
             const auto model = renderer_->load_model(opponent_file_);
             if (model) {
                 opponent_ = model.value();
                 renderer_->set_model_visible(*opponent_, false);
             } else {
-                input.arm = false;
+                combat_ = {};
                 core::log_warning("Target aircraft: {}", model.error().message);
             }
         }
-        const bool flying = combat_.flying();
-        combat_.step(input, state, loadout_, bay_opening_ >= 1.0 && bays_open_, ground_);
+        if (combat_.ground_target() && combat_.target_visible() && !range_marker_) {
+            const auto added = renderer_->add_ground_mesh(range_marker_mesh(), paint_, false);
+            if (added) {
+                range_marker_ = added.value();
+            } else {
+                combat_ = {};
+                core::log_warning("Range marker: {}", added.error().message);
+            }
+        }
         if (combat_.needs_bay(loadout_))
             bays_open_ = true;
         if (!flying && combat_.flying()) {
@@ -527,9 +536,17 @@ void AirfieldScene::move_bays(double elapsed_s) {
 
 void AirfieldScene::pose_combat() {
     const auto& frame = anchor_.frame();
+    const bool ground = combat_.ground_target();
+    if (range_marker_) {
+        renderer_->set_ground_visible(*range_marker_, ground && combat_.target_visible());
+        if (ground && combat_.target_visible())
+            renderer_->set_ground_transform(*range_marker_,
+                                            glm::translate(glm::dmat4(1), combat_position(combat_.target)) *
+                                                glm::mat4_cast(frame.local_from_ecef() * combat_.attitude));
+    }
     if (opponent_) {
-        renderer_->set_model_visible(*opponent_, combat_.target_visible());
-        if (combat_.target_visible()) {
+        renderer_->set_model_visible(*opponent_, !ground && combat_.target_visible());
+        if (!ground && combat_.target_visible()) {
             const auto pose = glm::translate(glm::dmat4(1), combat_position(combat_.target)) *
                               glm::mat4_cast(frame.local_from_ecef() * combat_.attitude);
             renderer_->set_model_transform(*opponent_, pose * aircraft::body_from_model(definition_.model));

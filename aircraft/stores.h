@@ -44,6 +44,7 @@ struct StoreType {
     double mass_kg = 0.0; ///< Without fuel.
     double fuel_kg = 0.0;
     double drag_area_m2 = 0.0; ///< Drag divided by dynamic pressure.
+    bool guided_bomb() const { return role == StoreRole::kAirToGround && name.starts_with("GBU-"); }
 };
 
 /// One or more stores with what holds them: a choice for a station.
@@ -119,6 +120,7 @@ public:
         return at(station).count - released_.at(static_cast<std::size_t>(station));
     }
     bool release_missile(Station station);
+    bool release_bomb(Station station);
     int count(std::string_view type_name) const;
     double mass_kg() const; ///< With racks, without fuel.
     double fuel_kg() const; ///< In external tanks.

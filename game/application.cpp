@@ -847,7 +847,7 @@ core::Result<Next> WindowedGame::fly() {
             scene.step(commands, combat);
             if (!locked && scene.combat().locked())
                 sound.acquired();
-            if (!away && scene.combat().flying())
+            if (!away && scene.combat().flying() && !scene.combat().ground_target())
                 sound.launched();
             if (away != scene.combat().flying() || combat.fire) {
                 next_message = now;
@@ -921,7 +921,8 @@ core::Result<Next> WindowedGame::fly() {
         sound.set(heard);
         if (!in_menu && now >= next_message)
             pull_up = scene.pull_up();
-        calls.update(volume, scene.combat().locked(), scene.combat().tracked(), pull_up);
+        calls.update(volume, scene.combat().locked() && !scene.combat().ground_target(),
+                     scene.combat().tracked(), pull_up);
 
         if (const auto shown = cockpit.show_arm(scene.combat().armed()); !shown) {
             return shown.error();
@@ -978,8 +979,8 @@ core::Result<Next> WindowedGame::fly() {
                 opponent.position_ecef_m = scene.combat().target;
                 opponent.ecef_from_body = scene.combat().attitude;
                 const auto point = ownship(opponent);
-                contacts.push_back(
-                    {"BANDIT", point.position_km, point.heading_rad, point.altitude_ft, Side::kRed});
+                contacts.push_back({scene.combat().ground_target() ? "RANGE" : "BANDIT", point.position_km,
+                                    point.heading_rad, point.altitude_ft, Side::kRed});
             }
             for (const OtherPilot& other : others) {
                 const Ownship there = ownship(other.state);

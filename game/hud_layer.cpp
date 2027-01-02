@@ -69,6 +69,10 @@ void HudLayer::show_combat(const AirfieldScene& scene, const rendering::CameraVi
                     tile.line(corner, corner - glm::vec2(10 * dx, 0), 2, color);
                     tile.line(corner, corner - glm::vec2(0, 10 * dy), 2, color);
                 }
+            if (combat.ground_target()) {
+                tile.line(centre - glm::vec2(10, 0), centre + glm::vec2(10, 0), 2, color);
+                tile.line(centre - glm::vec2(0, 10), centre + glm::vec2(0, 10), 2, color);
+            }
             if (combat.locked())
                 tile.circle(centre, 29, 2, green);
         }
