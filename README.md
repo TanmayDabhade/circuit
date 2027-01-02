@@ -117,7 +117,7 @@ No version is published yet. How the owner publishes one, with a download page f
 | Gamepad views | West chase, east cockpit, right stick click fly-by. Left/right shoulder brake the corresponding wheel |
 | Joystick | Stick, twist for the rudder, lever for the throttle; buttons 1 brakes, 2 gear, 3 and 4 flaps |
 | T | Call the tower: taxi, takeoff, landing. In the air it says where the runway is |
-| M | Map on and off. Shift+M turns its pages; drag it, zoom with the wheel, click an airfield to choose it, then **SET DEST** to fly there by the suggested route |
+| M | Map on and off. Shift+M turns its pages; drag it, zoom with the wheel, click an airfield to choose it, then **SET DEST** to fly there by the suggested route. **ADD POINTS** then adds a place to come by with every click, **DEL POINT** takes the last one away. With a hook, the ship (CVN) can be the destination too |
 | C, L | With others: hold C to talk on the radio; L changes the channel |
 | N | Range of the round map at the upper left: 5, 10, 20, 40 or 80 miles, or off |
 | V | In the cockpit: visor of the helmet up or down. Down, it takes the reflections and the tint of the canopy away; choose a clear or tinted one under Setup, where the clouds of the next flight are chosen too |

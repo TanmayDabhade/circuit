@@ -255,7 +255,15 @@ bool AirfieldScene::near_carrier() const {
     const auto away_m = [&](const world::FieldFrame& from) {
         return glm::length(from.position_to_local(displayed_.position_ecef_m));
     };
-    return !displayed_.on_ground && away_m(shown_ship_.ship) < away_m(navigator_.field());
+    const bool led_there = navigator_.to_ship() && navigator_.route()->in_circuit();
+    return !displayed_.on_ground && (led_there || away_m(shown_ship_.ship) < away_m(navigator_.field()));
+}
+
+void AirfieldScene::set_ship_destination() {
+    if (has_hook()) {
+        navigator_.move_ship(ground_.carrier().landing_area());
+        navigator_.set_ship_destination(flight_.simulation().state());
+    }
 }
 
 void AirfieldScene::refresh_stores() {
@@ -331,6 +339,7 @@ void AirfieldScene::step(const simulation::AircraftControls& controls, CombatInp
         missile_.reset();
     }
     if (!flight_.crash()) {
+        navigator_.move_ship(deck);
         navigator_.update(state);
     }
     flight_.set_runway(navigator_.field());
@@ -443,6 +452,7 @@ void AirfieldScene::restart() {
         }
     }
     launched_ = false;
+    navigator_.move_ship(ground_.carrier().landing_area());
     navigator_.restart(flight_.simulation().state());
     flight_.set_runway(navigator_.field());
     present(1.0);

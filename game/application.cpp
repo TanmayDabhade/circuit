@@ -679,6 +679,7 @@ core::Result<Next> WindowedGame::fly() {
     bool show_panel = false;
     LogbookKeeper keeper(*logbook_, plan.airport.ident);
     MapTablet map(*world_, plan.airport);
+    map.offer_ship(scene.has_hook());
     Clock::time_point next_map = Clock::now();
     std::vector<MapContact> contacts;
     double radar_range_nm = 20.0;
@@ -779,7 +780,10 @@ core::Result<Next> WindowedGame::fly() {
         }
         const bool map_has_mouse = clicked_channel || (!in_menu && map.update(input, window.pixel_size()));
         if (const auto choice = map.take_choice()) {
-            if (choice->airfield) {
+            if (choice->ship) {
+                scene.set_ship_destination();
+                announcement = "Destination the aircraft carrier";
+            } else if (choice->airfield) {
                 const world::Airfield& there = world_->airfields().at(*choice->airfield);
                 scene.set_destination(there, choice->arrival);
                 announcement = std::format("Destination {}", there.name);
@@ -788,6 +792,15 @@ core::Result<Next> WindowedGame::fly() {
                 announcement = "No destination";
             }
             announced_until = now + std::chrono::seconds(2);
+            next_message = next_map = next_readout = now;
+        }
+        if (const auto choice = map.take_point_choice()) {
+            const bool done = choice->add ? scene.add_route_point(*choice->add) : scene.remove_route_point();
+            if (!done) {
+                announcement = choice->add ? std::format("No more than {} points", kOwnPointNames.size())
+                                           : "No point of yours is ahead";
+                announced_until = now + std::chrono::seconds(2);
+            }
             next_message = next_map = next_readout = now;
         }
         // With others the flight goes on behind the menu.

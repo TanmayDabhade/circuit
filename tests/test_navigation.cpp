@@ -7,6 +7,7 @@
 #include "halden.h"
 #include "world/airport_layout.h"
 #include "world/approach_guidance.h"
+#include "world/carrier.h"
 
 #include <algorithm>
 #include <catch_amalgamated.hpp>
@@ -79,7 +80,7 @@ struct Point {
         double heading = heading_rad;
         double altitude = altitude_m;
         double speed = speed_m_s;
-        if (route != nullptr && !route->in_circuit()) {
+        if (route != nullptr && (!route->in_circuit() || navigator.to_ship())) {
             const glm::dvec2 way = route->route().points[route->next()].position_km - position_km;
             heading = std::atan2(way.x, -way.y);
             altitude = route->altitude_m(position_km);
@@ -254,6 +255,226 @@ TEST_CASE("A flight to another airfield goes from tower to tower", "[game][route
     CHECK(navigator.airfield().ident == "BSTR");
     navigator.restart(now.state());
     CHECK(navigator.airfield().ident == "BHAL");
+}
+
+TEST_CASE("The player's own points are flown by in their order, clear of the ground", "[game][route]") {
+    const world::Airfield& start = airfield("BHAL");
+    const world::Airfield& goal = airfield("BSTR");
+    Navigator navigator(terrain(), viper(), start);
+    Point point;
+    point.position_km = start.centre_km;
+    point.altitude_m = start.elevation_m;
+    point.heading_rad = start.heading_rad;
+    point.on_ground = true;
+    CHECK_FALSE(navigator.add_point(start.centre_km, point.state())); // There is no destination.
+    navigator.set_destination(goal, std::nullopt, point.state());
+    const std::vector<world::MapPositionKm> places{start.centre_km + glm::dvec2(-60.0, -20.0),
+                                                   start.centre_km + glm::dvec2(-50.0, 50.0),
+                                                   start.centre_km + glm::dvec2(20.0, 80.0)};
+    for (const auto& place : places) {
+        REQUIRE(navigator.add_point(place, point.state()));
+    }
+    CHECK_FALSE(navigator.add_point({-1.0, 10.0}, point.state())); // Off the map.
+    const game::Route planned = navigator.route()->route();
+    REQUIRE(planned.arrival_begins == 4);
+    CHECK(planned.points[0].name == "DEP");
+    for (std::size_t i = 0; i < places.size(); ++i) {
+        CHECK(planned.points[i + 1].name == game::kOwnPointNames.at(i));
+        CHECK(planned.points[i + 1].position_km == places[i]);
+    }
+    // Another arrival keeps the points, another airfield does not.
+    navigator.set_destination(goal, Arrival::kStraightIn, point.state());
+    CHECK(navigator.route()->route().arrival_begins == 4);
+
+    point.on_ground = false;
+    point.altitude_m += 300.0;
+    point.speed_m_s = 150.0;
+    std::vector<double> nearest_km(places.size(), 1e9);
+    std::size_t flown_by = 0;
+    double least_clearance_m = 1e9;
+    constexpr double kStep = 0.25;
+    double seconds = 0.0;
+    for (; seconds < 7200.0 && !navigator.route()->in_circuit(); seconds += kStep) {
+        point.fly(navigator, kStep);
+        navigator.update(point.state());
+        REQUIRE(navigator.route() != nullptr);
+        for (std::size_t i = 0; i < places.size(); ++i) {
+            nearest_km[i] = std::min(nearest_km[i], glm::distance(point.position_km, places[i]));
+        }
+        if (flown_by < places.size() && nearest_km[flown_by] < 6.0) { // The widest turn begins there.
+            ++flown_by;
+        }
+        if (seconds > 60.0) {
+            least_clearance_m =
+                std::min(least_clearance_m, point.altitude_m - terrain().at(point.position_km).height_m);
+        }
+    }
+    CHECK(seconds < 7200.0);
+    CHECK(flown_by == places.size());
+    CHECK(least_clearance_m > 300.0); // 1,000 ft, the least above hills that a descent is planned with.
+    CHECK_FALSE(navigator.remove_point(point.state())); // None is ahead.
+
+    // From the start again all of them are ahead, and the last goes first.
+    point = {};
+    point.position_km = start.centre_km;
+    point.altitude_m = start.elevation_m;
+    point.on_ground = true;
+    navigator.restart(point.state());
+    CHECK(navigator.route()->route().arrival_begins == 4);
+    CHECK(navigator.remove_point(point.state()));
+    CHECK(navigator.route()->route().arrival_begins == 3);
+    CHECK(navigator.route()->route().points[2].name == "WP2");
+    while (navigator.add_point(places[0], point.state())) {
+    }
+    CHECK(navigator.route()->route().arrival_begins == 1 + game::kOwnPointNames.size());
+    navigator.set_destination(airfield("BHAL"), std::nullopt, point.state());
+    CHECK(navigator.route()->route().own_begin == navigator.route()->route().arrival_begins);
+    // With a point on the way, a flight back to the same airfield is more than its circuit.
+    REQUIRE(navigator.add_point(places[1], point.state()));
+    CHECK_FALSE(navigator.route()->in_circuit());
+    CHECK(navigator.route()->route().points[1].position_km == places[1]);
+}
+
+TEST_CASE("A route leads to the ship from behind and down its glide slope", "[game][route][carrier]") {
+    const auto track = world::CarrierTrack::off_sterling();
+    const world::Airfield& start = airfield("BSTR");
+    Navigator navigator(terrain(), viper(), start);
+    Point point;
+    point.position_km = start.centre_km;
+    point.altitude_m = start.elevation_m + 300.0;
+    point.heading_rad = start.heading_rad;
+    point.speed_m_s = 150.0;
+    navigator.move_ship(track.pose(0.0).landing_area());
+    navigator.set_ship_destination(point.state());
+    REQUIRE(navigator.to_ship());
+    CHECK(navigator.route()->route().destination == game::kShipIdent);
+
+    constexpr double kStep = 0.25;
+    double seconds = 0.0;
+    std::vector<std::string_view> names;
+    glm::dvec3 from_ship_m(1e9);
+    for (; seconds < 3600.0 && glm::length(from_ship_m) > 300.0; seconds += kStep) {
+        const world::FieldFrame landing = track.pose(seconds).landing_area();
+        navigator.move_ship(landing);
+        point.fly(navigator, kStep);
+        navigator.update(point.state());
+        REQUIRE(navigator.route() != nullptr);
+        from_ship_m = landing.position_to_local(point.state().position_ecef_m);
+        const auto& route = navigator.route()->route();
+        if (const auto name = route.points[navigator.route()->next()].name;
+            names.empty() || names.back() != name) {
+            names.push_back(name);
+        }
+        if (names.back() == "SHIP" && glm::length(from_ship_m) > 1000.0) {
+            // Behind it, within the 20 degrees where its needles are received.
+            CHECK(from_ship_m.z > 0.0);
+            CHECK(std::abs(from_ship_m.x) < std::tan(glm::radians(20.0)) * from_ship_m.z);
+        }
+    }
+    CHECK(seconds < 3600.0);
+    CHECK(names == std::vector<std::string_view>{"IAF", "FAF", "SHIP"});
+    CHECK_THAT(navigator.advice(point.state()), ContainsSubstring("hook J down"));
+
+    // 1,200 ft until 3 NM, as in CV NATOPS.
+    const auto& points = navigator.route()->route().points;
+    CHECK_THAT(points[1].altitude_m / kFoot, WithinAbs(1200.0, 0.01));
+    CHECK_THAT(glm::distance(points[1].position_km, points[2].position_km) / 1.852, WithinAbs(3.0, 0.1));
+
+    // Flying past it leads round again.
+    for (int i = 0; i < 400; ++i) {
+        point.position_km += 0.05 * glm::dvec2(std::sin(point.heading_rad), -std::cos(point.heading_rad));
+        navigator.update(point.state());
+    }
+    CHECK_FALSE(navigator.route()->in_circuit());
+    // Standing on deck ends it.
+    Point deck;
+    deck.on_ground = true;
+    const auto place = simulation::geodetic_from_ecef(track.pose(seconds).deck_to_ecef({0.0, 100.0}));
+    deck.position_km = world::map_from_geodetic(place);
+    deck.altitude_m = place.height_m;
+    deck.speed_m_s = world::carrier::kSpeedM_s;
+    navigator.update(deck.state());
+    CHECK(navigator.route() == nullptr);
+    CHECK(navigator.airfield().ident == "BSTR");
+}
+
+TEST_CASE("Points and the ship are chosen on the tablet", "[map][route][carrier]") {
+    constexpr glm::uvec2 kWindow{1280, 800};
+    game::MapTablet tablet(terrain(), halden());
+    input::InputState input;
+    tablet.toggle();
+    game::Ownship own;
+    own.position_km = halden().centre_km;
+    const glm::dvec2 ship_off_km(-20.0, 10.0);
+    game::MapContact ship{.callsign = "CVN", .position_km = own.position_km + ship_off_km};
+    ship.ship = true;
+    tablet.show(own, {ship});
+    const auto part = tablet.chart(kWindow);
+    REQUIRE(part);
+    const float capital = static_cast<float>(part->image.width) / 34.0F;
+    const auto frame = [&](glm::vec2 at, bool down) {
+        input.set_pointer(at);
+        input.set_orbit_button(down);
+        tablet.update(input, kWindow);
+        input.begin_frame();
+    };
+    const auto click = [&](glm::vec2 at) {
+        frame(at, true);
+        frame(at, false);
+    };
+    const glm::vec2 left_bottom(part->left_top_px.x,
+                                part->left_top_px.y + static_cast<int>(part->image.height));
+    const glm::vec2 first_row = left_bottom + glm::vec2(3.0F, -11.4F) * capital;
+    const glm::vec2 second_row = first_row - glm::vec2(0.0F, 2.7F * capital);
+    const auto symbols = tablet.symbols(kWindow);
+    const glm::vec2 middle =
+        glm::vec2(symbols[0].left_top_px) + static_cast<float>(symbols[0].image.width) / 2.0F;
+    const double px_per_km = 32.6 * capital / 120.0;
+
+    const glm::vec2 ship_px = middle + glm::vec2(ship_off_km * px_per_km);
+    click(ship_px); // Not for an aircraft without a hook.
+    click(first_row);
+    auto choice = tablet.take_choice();
+    REQUIRE(choice);
+    CHECK_FALSE(choice->ship);
+    tablet.offer_ship(true);
+    click(ship_px);
+    click(first_row);
+    choice = tablet.take_choice();
+    REQUIRE(choice);
+    CHECK(choice->ship);
+    CHECK_FALSE(choice->airfield);
+
+    click(second_row); // Nothing to add points to.
+    CHECK_FALSE(tablet.take_point_choice());
+    const world::Airfield& field = airfield("BSTR");
+    const game::CircuitGuide circuit(viper(), field.length_m, field.heading_rad, field.elevation_m);
+    const std::vector<game::RoutePoint> points{
+        {game::kOwnPointNames[0], own.position_km + glm::dvec2(30.0), 0.0}};
+    const game::RouteFollower route(
+        game::plan_route(terrain(), field, Arrival::kPattern, circuit, own.position_km, nullptr, points));
+    tablet.show_route(&route);
+    click(second_row);
+    const glm::vec2 chosen = middle + glm::vec2(60.0F, -60.0F);
+    click(chosen);
+    auto point = tablet.take_point_choice();
+    REQUIRE(point);
+    REQUIRE(point->add);
+    // A pixel is a quarter of a kilometre there.
+    const glm::dvec2 wanted = own.position_km + glm::dvec2(60.0, -60.0) / px_per_km;
+    CHECK_THAT(point->add->x, WithinAbs(wanted.x, 1.5 / px_per_km));
+    CHECK_THAT(point->add->y, WithinAbs(wanted.y, 1.5 / px_per_km));
+    // Dragging moves the chart as ever.
+    frame(chosen, true);
+    input.add_mouse_motion({40.0F, 0.0F});
+    frame(chosen + glm::vec2(40.0F, 0.0F), true);
+    frame(chosen + glm::vec2(40.0F, 0.0F), false);
+    CHECK_FALSE(tablet.take_point_choice());
+    // The last one goes again.
+    click(second_row + glm::vec2(10.0F * capital, 0.0F));
+    point = tablet.take_point_choice();
+    REQUIRE(point);
+    CHECK_FALSE(point->add);
 }
 
 TEST_CASE("A missed straight-in approach is followed by a circuit", "[game][route]") {

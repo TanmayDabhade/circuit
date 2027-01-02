@@ -53,6 +53,11 @@ Circuit keeps DEP and the glide path, and plans the rest itself (`game/route`):
 - On the way, at least 2,000 ft above the ground, as 14 CFR 91.177 asks for in mountains. The descent loses 1,000 ft in 3 miles, later
   and steeper where hills are in the way.
 - Who strays far from the line gets a new route from where they are. Who misses a straight-in approach goes on into the pattern.
+- The player's own points, up to six, come between the departure and the arrival, in the order in which they were added. Over each the
+  aircraft is 2,000 ft above everything on the legs to both sides of it.
+- To the ship, after the approach by instruments in CV NATOPS (Case III): level at 1,200 ft from 10 NM behind it, then down the 3.5° slope
+  of its landing light, which that altitude meets at 3 NM. Simplified: no marshal stack and no gate at 5,000 ft. The points move with
+  the ship every 500 m. Who passes it gets a new route from where they are.
 
 ## Tower
 
