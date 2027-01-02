@@ -13,6 +13,9 @@ constexpr std::size_t kEventsAtOnce = 8;
 /// Five lines at once, then one every two seconds.
 constexpr double kMostAllowance = 5.0;
 constexpr double kAllowancePerS = 0.5;
+/// Speech takes 25 a second. After a frame that took a second they come all at once.
+constexpr double kMostVoiceAllowance = 30.0;
+constexpr double kVoiceAllowancePerS = 30.0;
 
 std::uint8_t free_slot(const auto& players) {
     std::uint8_t slot = 0;
@@ -65,6 +68,8 @@ void Relay::receive(const Address& from, std::span<const std::uint8_t> bytes, do
         }
     } else if (const auto* const say = std::get_if<Say>(&*message)) {
         pass_on(*player, *say, now_s, out);
+    } else if (const auto* const voice = std::get_if<Voice>(&*message)) {
+        pass_on(*player, *voice, now_s, out);
     } else if (const auto* const acknowledge = std::get_if<Acknowledge>(&*message)) {
         while (!player->events.empty() && player->events.front().number <= acknowledge->number) {
             player->events.pop_front();
@@ -92,6 +97,8 @@ void Relay::join(const Address& from, const Hello& hello, double now_s, std::vec
         added.slot = free_slot(players_);
         added.allowance = kMostAllowance;
         added.allowance_s = now_s;
+        added.voice_allowance = kMostVoiceAllowance;
+        added.voice_allowance_s = now_s;
         added.asked = added.profile = hello.profile;
         players_.push_back(std::move(added));
         player = &players_.back();
@@ -149,6 +156,25 @@ void Relay::pass_on(Player& from, const Say& say, double now_s, std::vector<Data
         tell_others(from, std::move(event), now_s, out);
     }
     out.push_back({from.address, encode(Heard{say.serial})});
+}
+
+void Relay::pass_on(Player& from, Voice voice, double now_s, std::vector<Datagram>& out) const {
+    from.voice_allowance = std::min(
+        from.voice_allowance + (now_s - from.voice_allowance_s) * kVoiceAllowancePerS, kMostVoiceAllowance);
+    from.voice_allowance_s = now_s;
+    if (from.voice_allowance < 1.0) {
+        return;
+    }
+    from.voice_allowance -= 1.0;
+    voice.player = from.id;
+    const Bytes encoded = encode(voice);
+    for (const Player& other : players_) {
+        // The channel is the one that the speaker saw when speaking. Nobody else gets to hear it.
+        if (&other != &from && other.profile.channel == voice.channel &&
+            (voice.channel != kSquadChannel || other.profile.team == from.profile.team)) {
+            out.push_back({other.address, encoded});
+        }
+    }
 }
 
 void Relay::tell(Player& player, Event event, double now_s, std::vector<Datagram>& out) {

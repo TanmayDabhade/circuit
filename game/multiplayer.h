@@ -90,6 +90,14 @@ public:
     void fly(const simulation::AircraftState& state, double bay_opening, bool crashed, int steps);
     void say(net::Say::Kind kind, std::string_view text, int score = 0);
 
+    /// The radio's channel: net::kSquadChannel, a private one from 1, or net::kRadioOff. It stays from game
+    /// to game.
+    void tune(std::uint8_t channel) { channel_ = channel; }
+    std::uint8_t channel() const { return channel_; }
+    void talk(std::span<const net::Voice> voices);
+    /// What others said on this channel since the last call.
+    std::vector<net::Voice> take_voices();
+
     /// In a game, or on the way into one.
     bool active() const { return client_ != nullptr && !client_->given_up(); }
     bool joined() const { return active() && client_->status() != net::Client::Status::kJoining; }
@@ -125,6 +133,7 @@ private:
     bool listened_ = false;
     net::NearbyGames nearby_;
     std::vector<News> news_;
+    std::uint8_t channel_ = net::kSquadChannel;
     std::uint32_t step_ = 0;
     std::uint32_t sent_step_ = 0;
 };

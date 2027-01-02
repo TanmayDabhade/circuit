@@ -6,7 +6,8 @@ add_executable(circuit main.cpp application.cpp airfield_scene.cpp landscape.cpp
     panel_layer.cpp
     hangar_scene.cpp
     cockpit.cpp
-    effects_layer.cpp)
+    effects_layer.cpp
+    voice_link.cpp)
 set_target_properties(circuit PROPERTIES OUTPUT_NAME Circuit)
 target_compile_definitions(circuit PRIVATE CIRCUIT_VERSION="${PROJECT_VERSION}")
 target_link_libraries(circuit PRIVATE

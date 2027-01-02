@@ -50,6 +50,7 @@ add_library(circuit_game_logic STATIC
     head_tracking.cpp
     pilot_head.cpp
     radar_circle.cpp
+    radio_panel.cpp
     render_anchor.cpp
     route.cpp
     settings.cpp
@@ -68,6 +69,8 @@ add_library(circuit_game_logic STATIC
     typeface_data.cpp
     tower.cpp
     visor.cpp
+    voice_codec.cpp
+    voice_radio.cpp
     warnings.cpp)
 target_link_libraries(circuit_game_logic PUBLIC circuit_aircraft circuit_core circuit_net circuit_simulation circuit_world)
 

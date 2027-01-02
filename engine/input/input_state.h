@@ -40,6 +40,8 @@ enum class Key {
     kF,
     kG,
     kB,
+    kC,
+    kL,
     kMinus,
     kEquals,
     kLeftBracket,

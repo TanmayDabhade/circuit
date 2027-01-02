@@ -16,6 +16,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions fol
   Games in the same network are listed without one. Everybody chooses the blue or the red team. In flight there are the others'
   aircraft with moving gear and flaps, their names, their places on the map, messages (Enter to all, Y to the team, F5 to F8 for quick
   calls), the roster with the best landings (Tab), and a tower that knows about them. Players cannot collide with or hit each other.
+- Voice radio with others. Hold `C` and talk; `L` or a click on the panel at the left edge changes between the squad's channel, four
+  private ones and off. The panel shows who is on which channel and who speaks. The engine gets quieter while somebody does. Choose the
+  microphone under Setup. Everybody in a game needs this version.
 - Invitations work over the internet where the host's router opens a port when asked, by UPnP or NAT-PMP. For others there is
   `--public-address`.
 - Fly to any airfield. Click it on the map (M), then **SET DEST**. The game suggests a route: into the traffic pattern at 45 degrees from

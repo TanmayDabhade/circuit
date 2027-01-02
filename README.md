@@ -28,6 +28,11 @@ code. Then everybody picks an aircraft and a field and presses Fly. Up to 16 can
 In flight, `Enter` writes to all, `Y` to your team, `F5` to `F8` send a quick call, and `Tab` shows who is there. The names of the others
 stand over their aircraft and on the map (`M`) in the colour of their team. Players cannot collide with or hit each other.
 
+Hold `C` to talk on the radio. You begin on the **squad** channel, which only your team hears. `L`, or a click on the panel at the left
+edge, changes to one of four **private** channels or switches the radio off; the panel shows who is on which channel and who speaks. The
+first time, macOS asks whether Circuit may use the microphone: allow it. Another one can be chosen under Setup. If AirPods sound dull
+while you fly, choose the computer's own microphone there.
+
 Over the internet, Circuit asks the host's router to open a port; the page says whether it did. If not, forward UDP port 47800 to the
 host's computer in the settings of the router, and start the host's game with `Circuit --host --public-address ADDRESS`, the address of
 your connection on the internet. Where the provider shares one address among its customers, let somebody else host. The first time,
@@ -113,6 +118,7 @@ No version is published yet. How the owner publishes one, with a download page f
 | Joystick | Stick, twist for the rudder, lever for the throttle; buttons 1 brakes, 2 gear, 3 and 4 flaps |
 | T | Call the tower: taxi, takeoff, landing. In the air it says where the runway is |
 | M | Map on and off. Shift+M turns its pages; drag it, zoom with the wheel, click an airfield to choose it, then **SET DEST** to fly there by the suggested route |
+| C, L | With others: hold C to talk on the radio; L changes the channel |
 | N | Range of the round map at the upper left: 5, 10, 20, 40 or 80 miles, or off |
 | V | In the cockpit: visor of the helmet up or down. Down, it takes the reflections and the tint of the canopy away; choose a clear or tinted one under Setup, where the clouds of the next flight are chosen too |
 | Backspace | Start again, also after a crash |

@@ -3,6 +3,7 @@
 #include "engine/net/protocol.h"
 #include "engine/rendering/renderer.h"
 #include "game/multiplayer.h"
+#include "game/radio_panel.h"
 #include "game/ui_panel.h"
 
 #include <cstdint>
@@ -55,9 +56,11 @@ struct OnlineOverlay {
     bool show_roster = false;
     net::Roster roster;
     std::uint16_t own_id = 0;
+    std::optional<RadioView> radio; ///< The panel at the left edge.
 };
-/// Always as many panels, some of them empty: a tag for every other player, the messages and the roster.
-inline constexpr std::size_t kOnlinePanels = net::kMaxPlayers + 1;
+/// Always as many panels, some of them empty: a tag for every other player, the messages, the roster and the
+/// radio.
+inline constexpr std::size_t kOnlinePanels = net::kMaxPlayers + 2;
 std::vector<UiPanel> online_panels(const OnlineOverlay& overlay, glm::uvec2 window_px);
 
 /// Both teams with their pilots, in two columns from `top`. Returns where they end.

@@ -67,6 +67,9 @@ public:
     /// Offers to follow the player's head on the setup page. `status` says how the headphones are doing.
     void offer_head_tracking(std::string_view status) { head_status_ = status; }
 
+    /// The microphones to choose from on the setup page, as the system names them.
+    void offer_microphones(std::vector<std::string> names) { microphones_ = std::move(names); }
+
     /// What the online page shows. Time of day, and the airfield when a game or a side is joined, follow it.
     void set_online(OnlineView view);
     /// Whether typing writes into a line now.
@@ -105,6 +108,7 @@ private:
         kVisor,
         kClouds,
         kHeadTracking,
+        kMicrophone,
         kName,
         kTeam,
         kHost,
@@ -211,6 +215,7 @@ private:
     std::size_t nearby_ = 0;
 
     Orbit orbit_;
+    std::vector<std::string> microphones_;
     std::string head_status_; ///< Empty if this computer cannot follow a head.
     glm::vec2 pointer_px_{-1.0F};
     enum class Drag { kNone, kMap, kModel } drag_ = Drag::kNone;

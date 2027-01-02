@@ -345,6 +345,21 @@ void Multiplayer::say(net::Say::Kind kind, std::string_view text, int score) {
     news_.push_back({words_for(own), own.kind, own.team, now_s()});
 }
 
+void Multiplayer::talk(std::span<const net::Voice> voices) {
+    if (!active()) {
+        return;
+    }
+    std::vector<net::Datagram> out;
+    for (const net::Voice& each : voices) {
+        client_->send(each, out);
+    }
+    send(out);
+}
+
+std::vector<net::Voice> Multiplayer::take_voices() {
+    return active() ? client_->take_voices() : std::vector<net::Voice>();
+}
+
 std::vector<OtherPilot> Multiplayer::pilots() const {
     std::vector<OtherPilot> result;
     if (!active()) {

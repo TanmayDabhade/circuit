@@ -15,7 +15,7 @@
 /// What games say to each other. Every datagram is one message. docs/reference/MULTIPLAYER.md has the layout.
 namespace circuit::net {
 
-inline constexpr std::uint8_t kProtocolVersion = 3; ///< 1 was the old simulator's.
+inline constexpr std::uint8_t kProtocolVersion = 4; ///< 1 was the old simulator's.
 inline constexpr std::size_t kMaxDatagramBytes = 1200;
 inline constexpr std::size_t kMaxPlayers = 16;
 inline constexpr std::size_t kMaxNameBytes = 24;
@@ -23,6 +23,15 @@ inline constexpr std::size_t kMaxIdBytes = 8;
 inline constexpr std::size_t kMaxTextBytes = 120;
 inline constexpr int kMaxScore = 1000;
 inline constexpr double kStateStepsPerSecond = 60.0;
+
+/// What a player's radio is tuned to: the own team, one of the private channels, which both teams can use, or
+/// nothing.
+inline constexpr std::uint8_t kSquadChannel = 0;
+inline constexpr std::uint8_t kPrivateChannels = 4; ///< Numbered from 1.
+inline constexpr std::uint8_t kRadioOff = kPrivateChannels + 1;
+/// 40 ms at 8,000 samples a second with 4 bits for each.
+inline constexpr std::size_t kVoiceBytes = 160;
+inline constexpr double kVoiceFrameS = 0.04;
 
 enum class Team : std::uint8_t { kBlue, kRed };
 
@@ -32,6 +41,7 @@ struct Profile {
     Team team = Team::kBlue;
     std::string aircraft; ///< A folder in assets/aircraft.
     std::string airport;  ///< Its identifier.
+    std::uint8_t channel = kSquadChannel;
 
     bool operator==(const Profile&) const = default;
 };
@@ -161,8 +171,22 @@ struct Beacon {
     bool operator==(const Beacon&) const = default;
 };
 
+/// A moment of speech, in IMA ADPCM. It can be heard without the ones before it, for some get lost.
+struct Voice {
+    std::uint16_t player = 0; ///< The relay fills it in.
+    std::uint8_t channel = kSquadChannel;
+    std::uint16_t burst = 0;    ///< Another number each time the key is pressed.
+    std::uint16_t sequence = 0; ///< Within the burst, from 0.
+    bool last = false;          ///< The key was released.
+    std::int16_t predictor = 0; ///< The decoder's state before the first sample, as is the next.
+    std::uint8_t step_index = 0;
+    std::array<std::uint8_t, kVoiceBytes> samples{};
+
+    bool operator==(const Voice&) const = default;
+};
+
 using Message =
-    std::variant<Hello, Welcome, Reject, State, Roster, Say, Heard, Event, Acknowledge, Bye, Beacon>;
+    std::variant<Hello, Welcome, Reject, State, Roster, Say, Heard, Event, Acknowledge, Bye, Beacon, Voice>;
 using Bytes = std::vector<std::uint8_t>;
 
 Bytes encode(const Message& message);

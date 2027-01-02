@@ -11,6 +11,7 @@ constexpr double kSayAgainS = 0.4;
 constexpr double kSilentS = 5.0; ///< The relay speaks every second.
 constexpr double kGiveUpJoiningS = 12.0;
 constexpr double kGiveUpReconnectingS = 60.0;
+constexpr std::size_t kVoicesKept = 100; ///< While nobody listens, as when a flight loads.
 
 } // namespace
 
@@ -56,6 +57,12 @@ void Client::receive(const Address& from, std::span<const std::uint8_t> bytes, d
         if (!unheard_.empty() && unheard_.front().serial == heard->serial) {
             unheard_.pop_front();
             said_s_ = now_s - kSayAgainS; // The next one at once.
+        }
+    } else if (const auto* const voice = std::get_if<Voice>(&*message)) {
+        // The relay may not know yet that the channel was changed.
+        if (voice->channel == profile_.channel && player(voice->player) != nullptr &&
+            voices_.size() < kVoicesKept) {
+            voices_.push_back(*voice);
         }
     } else if (auto* const event = std::get_if<Event>(&*message)) {
         acknowledge_ = true; // Also for an old one: then the confirmation was lost.
@@ -135,6 +142,12 @@ void Client::send(const State& state, std::vector<Datagram>& out) const {
     }
 }
 
+void Client::send(const Voice& voice, std::vector<Datagram>& out) const {
+    if (status_ == Status::kJoined) {
+        out.push_back({relays_.front(), encode(voice)});
+    }
+}
+
 void Client::say(Say::Kind kind, std::string_view text, int score) {
     unheard_.push_back({++last_serial_, kind, static_cast<std::uint16_t>(std::clamp(score, 0, kMaxScore)),
                         cleaned(text, kMaxTextBytes)});
@@ -171,6 +184,10 @@ std::optional<double> Client::game_time_s(double now_s) const {
 
 std::vector<Event> Client::take_events() {
     return std::exchange(events_, {});
+}
+
+std::vector<Voice> Client::take_voices() {
+    return std::exchange(voices_, {});
 }
 
 } // namespace circuit::net

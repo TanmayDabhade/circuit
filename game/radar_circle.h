@@ -25,6 +25,8 @@ struct RadarCircle {
 /// Nautical miles that can be chosen, and the one that the next key press brings; 0 for no map.
 double next_radar_range(double range_nm);
 
+/// Where the picture ends, from its top and from its left edge.
+glm::vec2 radar_size_px(glm::uvec2 window_px);
 /// What stays the same under every picture of a window of this size. It takes longer than the rest.
 core::Image radar_glass(glm::uvec2 window_px);
 /// Drawn on that glass: with speed, altitude and the next point of the route below it, so it replaces the

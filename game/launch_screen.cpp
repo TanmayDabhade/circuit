@@ -659,6 +659,12 @@ void LaunchScreen::describe_setup(const Layout& at) {
           0.2F * c;
     top = choice_line(setup, top, {Item::kClouds, 0}, "Clouds", capitalised(name_of(settings_.clouds))) +
           0.2F * c;
+    if (!microphones_.empty()) {
+        const bool there = std::ranges::find(microphones_, settings_.microphone) != microphones_.end();
+        // Our letters have no curly apostrophes, which names of headphones often do.
+        const std::string name = there ? net::cleaned(settings_.microphone, 24) : "System's choice";
+        top = choice_line(setup, top, {Item::kMicrophone, 0}, "Microphone", name) + 0.2F * c;
+    }
     const auto paragraph = [&](std::string_view text) {
         for (const std::string& line :
              wrapped_print(text, 0.82F * c, static_cast<float>(setup.size_px.x) - 2.0F * kInset * c)) {
@@ -1019,6 +1025,7 @@ std::optional<LaunchScreen::Action> LaunchScreen::press(Choice choice) {
     case Item::kVisor:
     case Item::kClouds:
     case Item::kHeadTracking:
+    case Item::kMicrophone:
         return change(choice, 1);
     }
     return std::nullopt;
@@ -1078,6 +1085,15 @@ std::optional<LaunchScreen::Action> LaunchScreen::change(Choice choice, int dire
         settings_.clouds = static_cast<CloudCover>(
             next(static_cast<std::size_t>(settings_.clouds), direction, kCloudCoverNames.size()));
         break;
+    case Item::kMicrophone: {
+        // The system's choice, and then each of them.
+        const auto found = std::ranges::find(microphones_, settings_.microphone);
+        const std::size_t now =
+            found == microphones_.end() ? 0 : static_cast<std::size_t>(found - microphones_.begin()) + 1;
+        const std::size_t then = next(now, direction, microphones_.size() + 1);
+        settings_.microphone = then == 0 ? std::string() : microphones_[then - 1];
+        break;
+    }
     case Item::kHeadTracking: {
         const auto gain = static_cast<std::size_t>(std::lround(settings_.head_tracking_gain));
         settings_.head_tracking_gain = static_cast<double>(next(gain, direction, 5));

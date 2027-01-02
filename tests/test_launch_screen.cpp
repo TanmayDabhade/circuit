@@ -377,6 +377,28 @@ TEST_CASE("Following the head is offered only where it can work", "[launch]") {
     CHECK(player.screen.settings().head_tracking_gain == 0.0);
 }
 
+TEST_CASE("The microphone of the radio can be chosen", "[launch][radio]") {
+    Player player;
+    player.press(Key::k4);
+    CHECK_FALSE(player.shows("MICROPHONE")); // There is none.
+    player.screen.offer_microphones(
+        {"Built-in", "Kim\xE2\x80\x99s AirPods with a very long name of their own"});
+    player.frame();
+    CHECK(player.shows("MICROPHONE"));
+    CHECK(player.shows("SYSTEM'S CHOICE"));
+    for (int i = 0; i < 6; ++i) {
+        player.press(Key::kDown);
+    }
+    player.press(Key::kRight);
+    CHECK(player.screen.settings().microphone == "Built-in");
+    CHECK(player.shows("BUILT-IN"));
+    player.press(Key::kRight);
+    CHECK(player.screen.settings().microphone.starts_with("Kim"));
+    CHECK(player.shows("KIMS AIRPODS WITH A VERY"));
+    player.press(Key::kRight);
+    CHECK(player.screen.settings().microphone.empty());
+}
+
 TEST_CASE("Only an aircraft with a launch bar starts on the carrier", "[launch][carrier]") {
     game::CommandLine options;
     options.aircraft = "f18c";
