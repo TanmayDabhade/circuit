@@ -191,7 +191,7 @@ others, Circuit begins with its launch screen.
                                 chase, cockpit or flyby
   --aircraft ID                 f16c (default), f22a, f18c, f35a or f15e
   --airport IDENT               Where to fly, such as BSTR (default BHAL). A wrong one lists all
-  --start runway|stand|air|carrier
+  --start runway|stand|cold|air|carrier
                                 Stand on the runway or on the apron, fly level towards the runway, or
                                 stand on the catapult of the ship (F/A-18C only)
   --loadout NAME                What the aircraft carries. F-16C: dca (default), bags, dogfight, lgb,

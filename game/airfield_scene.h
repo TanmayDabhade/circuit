@@ -146,6 +146,7 @@ private:
     std::uint64_t ship_steps_ = 0;       ///< Since the start: where on its course the ship is.
     std::uint64_t first_ship_steps_ = 0; ///< Where a flight alone begins.
     bool shared_ship_ = false;
+    bool engine_on_ = true; ///< As last commanded.
     StartPlace start_place_ = StartPlace::kRunway;
     std::size_t slot_ = 0;
     bool launched_ = false; ///< By a catapult, and not back on land since.

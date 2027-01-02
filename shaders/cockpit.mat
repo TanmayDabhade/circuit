@@ -11,7 +11,10 @@ material {
     flipUV : false,
     requires : [ uv0, tangents, color ],
     variables : [ place ],
-    parameters : [ { type : float, name : detail } ]
+    parameters : [
+        { type : float, name : detail },
+        { type : float, name : lettering } // Added to the brightness of lit letters, which is 1.
+    ]
 }
 
 vertex {
@@ -141,7 +144,7 @@ fragment {
         material.ambientOcclusion = sky;
         // Up to one half, lettering lit from behind: seen in the dark, drowned by day, as on taxiway signs
         // (painted.mat). Above, a lamp, as bright in the picture at any hour. w = 0: already exposed.
-        float glow = paint.a > 0.5 ? 1.2 * paint.a : paint.a * min(200.0 * getExposure(), 0.7);
+        float glow = paint.a > 0.5 ? 1.2 * paint.a : paint.a * min(200.0 * getExposure(), 0.7) * (1.0 + materialParams.lettering);
         // Sunlight that the seat, the pilot and the other side throw back, which fills the shade. The renderer
         // knows only the light of the sky. A seventh of it, estimated; the light's intensity is already exposed.
         vec4 sun = frameUniforms.lightColorIntensity;

@@ -154,6 +154,8 @@ std::string_view words_for(StartPlace start) {
         return "On the runway";
     case StartPlace::kStand:
         return "Parked";
+    case StartPlace::kCold:
+        return "Parked, engine off";
     case StartPlace::kAir:
         return "In the air";
     case StartPlace::kCarrier:
@@ -1039,7 +1041,7 @@ std::optional<LaunchScreen::Action> LaunchScreen::change(Choice choice, int dire
     case Item::kStart:
         // The ship is the last of them, and takes only aircraft that fit its catapults.
         plan_.start = static_cast<StartPlace>(next(static_cast<std::size_t>(plan_.start), direction,
-                                                   aircraft().configuration.launch_bar ? 4 : 3));
+                                                   aircraft().configuration.launch_bar ? 5 : 4));
         chart_changed_ = true;
         break;
     case Item::kTime: {

@@ -15,11 +15,12 @@ namespace circuit::game {
 enum class StartPlace {
     kRunway,  ///< Standing on the centreline at the near end, facing along the runway.
     kStand,   ///< Parked at the middle of the apron, facing the taxiway.
+    kCold,    ///< The same with the engine off and the parking brake set.
     kAir,     ///< Level flight 600 m above the field, 6 km before the runway's middle, towards it.
     kCarrier, ///< On the first catapult of the ship. Only for aircraft with a launch bar.
 };
 
-/// "runway", "stand", "air" or "carrier".
+/// "runway", "stand", "cold", "air" or "carrier".
 std::optional<StartPlace> start_from_name(std::string_view name);
 std::string_view name_of(StartPlace start);
 

@@ -1,4 +1,5 @@
 #include "game/airfield_scene.h"
+#include "game/cockpit_design.h"
 #include "game/store_meshes.h"
 #include "game/warnings.h"
 
@@ -281,6 +282,7 @@ void AirfieldScene::step(const simulation::AircraftControls& controls, CombatInp
         ground_.move_to(track_.pose(static_cast<double>(ship_steps_) * simulation::kStepSeconds));
         ++ship_steps_;
     }
+    engine_on_ = controls.engine_on;
     const world::FieldFrame deck = ground_.carrier().landing_area();
     flight_.step(controls, ground_, &deck);
     const simulation::AircraftState& state = flight_.simulation().state();
@@ -362,6 +364,12 @@ AirfieldScene::Advice AirfieldScene::advice() const {
     }
     if (combat_.armed())
         return {combat_.status(loadout_, bay_opening_ >= 1.0 && bays_open_)};
+    if (const simulation::AircraftState& state = flight_.simulation().state();
+        state.on_ground && state.fuel_kg > 0.0 && state.engine_speed < 1.0) {
+        return {engine_on_ ? std::format("The engine starts: {:.0f}%", 100.0 * state.engine_speed)
+                           : std::format("The engine is off. In the cockpit, 9, click the switch at {}",
+                                         cockpit_design(definition_.configuration.id).labels.engine)};
+    }
     if (launched_ && !flight_.crash()) {
         // Also on the last metres between the shuttle and the edge of the deck.
         constexpr double kRollingM_s = 30.0;

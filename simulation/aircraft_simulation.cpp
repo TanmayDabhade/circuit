@@ -19,6 +19,10 @@ namespace {
 constexpr double kCableHeightM = 5.5 * 0.0254;
 constexpr double kCableLetsGoM_s = 0.5;
 
+/// From standstill to idle and back. Estimated: real jets take half a minute to a minute, and longer to stop.
+constexpr double kEngineStartS = 30.0;
+constexpr double kEngineStopS = 20.0;
+
 double approach(double current, double target, double full_travel_s) {
     if (full_travel_s <= 0.0) {
         return target;
@@ -300,7 +304,10 @@ void AircraftSimulation::move_actuators(AircraftState& state, const AircraftCont
     state.elevator = approach(state.elevator, controls.pitch, travel_s);
     state.aileron = approach(state.aileron, controls.roll, travel_s);
     state.rudder = approach(state.rudder, controls.yaw, travel_s);
-    state.throttle = controls.throttle;
+    const bool burns = controls.engine_on && state.fuel_kg > 0.0;
+    state.engine_speed =
+        approach(state.engine_speed, burns ? 1.0 : 0.0, burns ? kEngineStartS : kEngineStopS);
+    state.throttle = state.engine_speed == 1.0 ? controls.throttle : 0.0;
 
     if (const auto& brake = configuration_.speed_brake) {
         const bool nose_wheel_down = state.on_ground && state.wheels[0].normal_n > 0.0;

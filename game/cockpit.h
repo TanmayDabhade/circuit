@@ -34,12 +34,18 @@ public:
     /// Presses or turns a switch. It stays down until release().
     core::Result<void> press(std::size_t item);
     core::Result<void> release();
-    /// Puts the switch of the arresting hook where the hook is commanded, whoever moved it.
-    core::Result<void> show_hook(bool down);
+    /// Puts the switches that work something where that is commanded, whoever moved it.
+    struct Commands {
+        bool hook_down = false;
+        bool engine_on = true;
+        bool parking_brake = false;
+    };
+    core::Result<void> show(const Commands& commands);
 
 private:
     Cockpit(rendering::Renderer& renderer, const CockpitDesign& design)
         : renderer_(&renderer), design_(&design), positions_(untouched(design)),
+          working_(working_switches(design)), hook_(hook_switch(design)),
           pages_(design.first_pages.begin(), design.first_pages.end()) {}
 
     core::Result<void> rebuild_switches();
@@ -58,8 +64,11 @@ private:
     rendering::GroundMeshId hud_face_{};
     std::optional<SkyLight> light_;
     SwitchPositions positions_;
+    WorkingSwitches working_;
+    std::optional<std::size_t> hook_;
     std::vector<int> pages_; ///< What each display shows.
     bool visible_ = true;
+    bool powered_ = true;
     double until_displays_s_ = 0.0;
 };
 

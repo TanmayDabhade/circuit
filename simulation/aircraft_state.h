@@ -38,7 +38,8 @@ struct AircraftState {
     double elevator = 0.0;       ///< [-1, 1], same sign as AircraftControls::pitch.
     double aileron = 0.0;        ///< [-1, 1], same sign as AircraftControls::roll.
     double rudder = 0.0;         ///< [-1, 1], same sign as AircraftControls::yaw.
-    double throttle = 0.0;       ///< [0, 1]
+    double throttle = 0.0;       ///< [0, 1], 0 until the engine runs.
+    double engine_speed = 1.0;   ///< 0 stands still, 1 is idle and everything above it.
     double gear_extension = 1.0; ///< 0 is up and locked, 1 is down and locked.
 
     double speed_brake = 0.0; ///< 0 is shut, 1 is open as far as it goes in the air.

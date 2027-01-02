@@ -17,7 +17,7 @@
 namespace circuit::game {
 namespace {
 
-constexpr int kFormatVersion = 3;
+constexpr int kFormatVersion = 4;
 constexpr std::string_view kMagic = "circuit-controls";
 
 /// Compares bits, because 0.0 == -0.0 would let a replay differ from the flight.
@@ -29,7 +29,7 @@ bool identical(const simulation::AircraftControls& a, const simulation::Aircraft
             std::bit_cast<std::uint64_t>(c.brake_left), std::bit_cast<std::uint64_t>(c.brake_right)};
     };
     return bits(a) == bits(b) && a.flap_setting == b.flap_setting && a.gear_down == b.gear_down &&
-           a.speed_brake == b.speed_brake && a.hook_down == b.hook_down;
+           a.speed_brake == b.speed_brake && a.hook_down == b.hook_down && a.engine_on == b.engine_on;
 }
 
 bool at_end(std::istringstream& line) {
@@ -61,13 +61,13 @@ std::string ControlRecording::to_text() const {
     std::string text = std::format(
         "{} {}\ncontract {}\naircraft {} {}\nstart {}\n"
         "# step pitch roll yaw throttle brake_left brake_right flap_setting gear_down speed_brake "
-        "hook_down\n",
+        "hook_down engine_on\n",
         kMagic, kFormatVersion, simulation::kContractVersion, aircraft_id_, aircraft_sha256_, start_);
     for (const auto& [step, c] : changes_) {
         // {} writes the shortest text that reads back as the same double.
-        text += std::format("{} {} {} {} {} {} {} {} {} {} {}\n", step, c.pitch, c.roll, c.yaw, c.throttle,
+        text += std::format("{} {} {} {} {} {} {} {} {} {} {} {}\n", step, c.pitch, c.roll, c.yaw, c.throttle,
                             c.brake_left, c.brake_right, c.flap_setting, c.gear_down ? 1 : 0,
-                            c.speed_brake ? 1 : 0, c.hook_down ? 1 : 0);
+                            c.speed_brake ? 1 : 0, c.hook_down ? 1 : 0, c.engine_on ? 1 : 0);
     }
     text += std::format("end {}\n", steps_);
     return text;
@@ -142,15 +142,17 @@ core::Result<ControlRecording> ControlRecording::from_text(std::string_view text
         int gear = 0;
         int speed_brake = 0;
         int hook = 0;
+        int engine = 0;
         if (!(line >> change.step >> c.pitch >> c.roll >> c.yaw >> c.throttle >> c.brake_left >>
-              c.brake_right >> c.flap_setting >> gear >> speed_brake >> hook) ||
+              c.brake_right >> c.flap_setting >> gear >> speed_brake >> hook >> engine) ||
             !at_end(line) || (gear != 0 && gear != 1) || (speed_brake != 0 && speed_brake != 1) ||
-            (hook != 0 && hook != 1)) {
-            return error("expected a step and ten control positions");
+            (hook != 0 && hook != 1) || (engine != 0 && engine != 1)) {
+            return error("expected a step and eleven control positions");
         }
         c.gear_down = gear == 1;
         c.speed_brake = speed_brake == 1;
         c.hook_down = hook == 1;
+        c.engine_on = engine == 1;
         if (!identical(c, simulation::sanitized(c))) {
             return error("a control position is out of range");
         }

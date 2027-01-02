@@ -8,7 +8,7 @@ it, **Aircraft** with the 3D model and what hangs on its stations, **Pilot** wit
 **Online** for flying with friends. **Fly**, or Enter, loads the airport and the world. The aircraft starts on the runway in chase view. Hold `=` to
 reach full throttle, then hold **Down Arrow** to pull back. The nose rises as airspeed builds. Ease off after liftoff.
 Press `8` to return to chase view. `Circuit --airport BSTR --start air` skips the launch screen and begins in level
-flight, `--start stand` on the apron, and `--aircraft f18c --start carrier` on the catapult of the ship: hold `=` until it fires, then Down.
+flight, `--start stand` on the apron, `--start cold` there with the engine off, and `--aircraft f18c --start carrier` on the catapult of the ship: hold `=` until it fires, then Down.
 `--loadout lgb` hangs laser-guided bombs under the F-16C and `--loadout dogfight` eight Sidewinders and two tanks;
 `--aircraft f22a` takes the F-22A, whose weapon bays open on `O`, `--aircraft f18c` the F/A-18C, `--aircraft f35a` the F-35A, which has weapon bays too, and `--aircraft f15e` the F-15E. `--help` lists the others. Missiles and guided bombs can be released in training.
 
@@ -110,6 +110,7 @@ No version is published yet. How the owner publishes one, with a download page f
 | =, - | Throttle up, down while held |
 | ], [ | Flaps down, up by one setting; automatic on the F-16C |
 | G | Gear handle up or down |
+| Click in the cockpit | The gear handle, the hook, the switch that starts or stops the engine (the line at the top names it), the parking brake, the light of the letters on the panels |
 | K | Speed brake open or shut |
 | J | Arresting hook down or up. Military runways have a cable near both ends, marked by yellow discs. In the F/A-18C, 20 km south-east of Sterling Naval Air Station, a ship with four wires waits: see it on the map |
 | B; comma, period | Both wheel brakes; left, right brake |

@@ -52,6 +52,7 @@ Angular velocity is in body axes, right-handed, relative to the Earth.
 | `gear_down` | | handle down |
 | `speed_brake` | | open |
 | `hook_down` | | arresting hook down |
+| `engine_on` | | the engine starts and runs; the default |
 
 `sanitized()` clamps every field and turns NaN and infinity into neutral. The simulation applies it itself.
 
@@ -198,3 +199,10 @@ Version 6 recordings require re-recording.
 more than 1 rad/s, only on the ground, up to that speed over the ground, and no further than `nose_wheel_limit_rad`. From that speed on, in the
 air and on a catapult it is held straight. Without the key the pedals move it directly, as before. A castering wheel keeps 0. Numbers:
 [ground parameters](../reference/GROUND_PARAMETERS.md). Version 7 recordings require re-recording.
+
+## Version 9 engine start
+
+`AircraftControls` gains `engine_on`, which is true unless the caller says otherwise, and `AircraftState` gains `engine_speed`: 0 stands still, 1
+is idle and everything above it. It rises in 30 s while the engine is on and has fuel, and falls in 20 s otherwise; both times are estimated.
+`AircraftState::throttle` follows the lever only at 1 and is 0 below, so an engine that does not run gives no thrust and burns no fuel. An
+aircraft whose engine stays on flies exactly as before. Version 8 recordings require re-recording.

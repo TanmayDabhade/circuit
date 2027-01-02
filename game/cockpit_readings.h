@@ -101,6 +101,7 @@ struct CockpitReadings {
     double turbine_temperature_c = 0.0;
     double oil_pressure_psi = 0.0;
     double cabin_altitude_ft = 0.0;
+    bool powered = true; ///< The generator or, in the air, a battery feeds the displays.
 };
 
 /// Where to fly now: the next point of the route, or the runway.
